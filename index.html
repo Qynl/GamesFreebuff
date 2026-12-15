@@ -4,10 +4,10 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="theme-color" content="#07090d" />
-    <title>QYNL Games — three browser games, no installs</title>
+    <title>QYNL Games — four browser games, no installs</title>
     <meta
       name="description"
-      content="QYNL Games is a small browser arcade. Play RIVALS, a fan-made arena FPS, PARADISE VICE, an open-world crime sandbox, and PORTOVELA, a 5v5 tactical surge-core game. No downloads, no accounts."
+      content="QYNL Games is a small browser arcade. Play RIVALS, a fan-made arena FPS, PARADISE VICE, an open-world crime sandbox, PORTOVELA, a 5v5 tactical surge-core game, and HADAL, an endless procedural underwater world. No downloads, no accounts."
     />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -252,7 +252,7 @@
       }
       .grid {
         display: grid;
-        grid-template-columns: repeat(3, minmax(0, 1fr));
+        grid-template-columns: repeat(4, minmax(0, 1fr));
         gap: clamp(16px, 2vw, 24px);
       }
       .game {
@@ -485,11 +485,14 @@
       .game:nth-child(3) {
         animation-delay: 0.24s;
       }
-      .next {
+      .game:nth-child(4) {
         animation-delay: 0.3s;
       }
-      .foot {
+      .next {
         animation-delay: 0.36s;
+      }
+      .foot {
+        animation-delay: 0.42s;
       }
       @media (max-width: 1180px) {
         .grid {
@@ -566,7 +569,7 @@
     </style>
   </head>
   <body>
-    <!-- QYNL Games hub. RIVALS lives at /rivals/, Paradise Vice at /paradise-vice/, PORTOVELA at /portovela/. -->
+    <!-- QYNL Games hub. RIVALS lives at /rivals/, Paradise Vice at /paradise-vice/, PORTOVELA at /portovela/, HADAL at /hadal/. -->
     <div class="bg" aria-hidden="true">
       <img src="./rivals/art/home-bg.jpg" alt="" />
       <i></i>
@@ -585,7 +588,7 @@
         <section class="intro" aria-labelledby="hub-title">
           <div class="copy">
             <span class="kicker"><i></i>QYNL GAMES · THE LIBRARY</span>
-            <h1 id="hub-title">Three worlds.<br /><em>One tab.</em></h1>
+            <h1 id="hub-title">Four worlds.<br /><em>One tab.</em></h1>
             <p class="lede">
               Hand-built browser games. No downloads, no accounts. Pick a world and it runs in the tab.
             </p>
@@ -596,7 +599,7 @@
             </div>
           </div>
           <div class="stats" aria-label="Library facts">
-            <div><b>03</b><span>GAMES</span></div>
+            <div><b>04</b><span>GAMES</span></div>
             <div><b>0</b><span>INSTALLS</span></div>
             <div><b>100%</b><span>IN BROWSER</span></div>
           </div>
@@ -605,7 +608,7 @@
         <section class="library" id="library" aria-labelledby="library-title">
           <div class="library-head">
             <h2 id="library-title">The library</h2>
-            <span>3 PLAYABLE · MORE SOON</span>
+            <span>4 PLAYABLE · MORE SOON</span>
           </div>
 
           <div class="grid">
@@ -685,6 +688,32 @@
                   <li>PRACTICE + BOTS</li>
                 </ul>
                 <span class="play">PLAY PORTOVELA <i>→</i></span>
+              </div>
+            </a>
+
+            <a class="game" href="./hadal/" aria-label="Play HADAL — The Infinite Deep">
+              <div class="game-art">
+                <img
+                  src="./hadal/card.jpg"
+                  alt="HADAL diver gliding over a sunlit coral garden with a sea fan, sponges and ancient columns"
+                />
+                <span class="live"><i></i>LIVE</span>
+                <span class="season">ENDLESS OCEAN · DEPTHS</span>
+              </div>
+              <div class="game-body">
+                <span class="game-kicker">PROCEDURAL OCEAN · EXPLORATION</span>
+                <h3>HADAL</h3>
+                <p>
+                  Dive an endless ocean that builds itself as you swim — coral gardens, kelp forests, whale falls,
+                  black smokers and glowing trenches.
+                </p>
+                <ul class="tags">
+                  <li>PROCEDURAL</li>
+                  <li>INFINITE</li>
+                  <li>EXPLORATION</li>
+                  <li>3D</li>
+                </ul>
+                <span class="play">PLAY HADAL <i>→</i></span>
               </div>
             </a>
           </div>

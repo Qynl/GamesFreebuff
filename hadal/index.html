@@ -1,0 +1,197 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#03111c" />
+    <meta
+      name="description"
+      content="HADAL — The Infinite Deep. An endless procedural underwater world in the browser: sunlit coral reefs, kelp forests, whale falls and bioluminescent trenches. No installs, no downloads."
+    />
+    <title>HADAL — The Infinite Deep</title>
+    <link
+      rel="icon"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%2303111c'/%3E%3Cpath d='M10 26c7 0 7-6 14-6s7 6 14 6 7-6 14-6' fill='none' stroke='%236fe3ef' stroke-width='5' stroke-linecap='round'/%3E%3Ccircle cx='45' cy='44' r='5' fill='%23ffb454'/%3E%3Cpath d='M12 44c6 0 6 5 12 5s6-5 12-5' fill='none' stroke='%233c8fb0' stroke-width='4' stroke-linecap='round'/%3E%3C/svg%3E"
+    />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=Syne:wght@600;700;800&display=swap"
+      rel="stylesheet"
+    />
+    <script type="module" crossorigin src="./assets/index-CCj_irTw.js"></script>
+    <link rel="modulepreload" crossorigin href="./assets/three-DTXbmITg.js">
+    <link rel="stylesheet" crossorigin href="./assets/index-D4xD8YHC.css">
+  </head>
+  <body class="is-loading">
+    <div id="app">
+      <canvas id="scene" tabindex="0" aria-label="HADAL underwater world. Click to steer; WASD to swim."></canvas>
+      <div class="lens" aria-hidden="true"></div>
+
+      <!-- ------------------------------------------------------------ HUD -->
+      <div id="hud" class="hud" aria-hidden="true">
+        <header class="hud-top">
+          <div class="brand">
+            <span class="brand-mark">HADAL</span>
+            <span class="brand-zone" id="zone-label">SUNLIT REEF</span>
+          </div>
+
+          <div class="compass" aria-hidden="true">
+            <div class="compass-window">
+              <div class="compass-strip" id="compass-strip"></div>
+              <div class="compass-fade compass-fade-l"></div>
+              <div class="compass-fade compass-fade-r"></div>
+              <div class="compass-needle"></div>
+            </div>
+            <div class="compass-deg" id="compass-deg">000°</div>
+          </div>
+
+          <div class="hud-actions">
+            <button class="hud-btn" id="btn-log" type="button" aria-label="Open Field Log">
+              <span class="hud-btn-dot"></span>
+              <span class="hud-btn-label">FIELD LOG</span>
+              <span class="hud-btn-count" id="log-count">00/17</span>
+            </button>
+            <button class="hud-btn hud-btn-icon" id="btn-pause" type="button" aria-label="Pause dive">
+              <span class="pause-glyph"><i></i><i></i></span>
+            </button>
+          </div>
+        </header>
+
+        <aside class="depth-gauge" aria-label="Depth">
+          <div class="depth-top">
+            <span class="depth-num" id="depth-num">6.4</span>
+            <span class="depth-unit">m</span>
+          </div>
+          <div class="depth-sub" id="depth-zone">SUNLIT REEF</div>
+          <div class="depth-rail" aria-hidden="true">
+            <div class="depth-axis"></div>
+            <div class="depth-ticks" id="depth-ticks"></div>
+            <div class="depth-marker"><i></i></div>
+          </div>
+        </aside>
+
+        <div class="notice-stack" id="notice-stack" aria-live="polite"></div>
+        <div class="scan-layer" id="scan-layer" aria-hidden="true"></div>
+
+        <div class="hint" id="hint" aria-hidden="true">
+          <span><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> swim</span>
+          <span><kbd>Mouse</kbd> look</span>
+          <span><kbd>Shift</kbd> boost</span>
+          <span><kbd>Space</kbd><kbd>C</kbd> rise · sink</span>
+          <span><kbd>E</kbd> pulse scan</span>
+          <span><kbd>L</kbd> field log</span>
+        </div>
+
+        <div class="touch-ui" id="touch-ui" aria-hidden="true">
+          <div class="stick" id="stick"><div class="stick-knob" id="stick-knob"></div></div>
+          <div class="touch-buttons">
+            <div class="touch-col">
+              <button class="tbtn" data-touch="up" type="button" aria-label="Rise">▲</button>
+              <button class="tbtn" data-touch="down" type="button" aria-label="Sink">▼</button>
+            </div>
+            <div class="touch-col">
+              <button class="tbtn tbtn-accent" data-touch="scan" type="button" aria-label="Pulse scan">SCAN</button>
+              <button class="tbtn tbtn-boost" data-touch="boost" type="button" aria-label="Boost">BOOST</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ---------------------------------------------------------- intro -->
+      <div id="intro" class="intro">
+        <div class="intro-inner">
+          <div class="intro-kicker">QYNL GAMES <span>/</span> WORLD 04</div>
+          <h1 class="intro-title">HADAL</h1>
+          <div class="intro-rule"></div>
+          <div class="intro-sub">The Infinite Deep</div>
+        </div>
+        <div class="intro-prompt" id="intro-prompt">
+          <span class="prompt-dot"></span>
+          <span id="prompt-text">Click to dive — sound on</span>
+        </div>
+      </div>
+
+      <!-- ------------------------------------------------------ field log -->
+      <section id="log-panel" class="panel" hidden aria-label="Field Log">
+        <div class="panel-card">
+          <header class="panel-head">
+            <div>
+              <span class="panel-kicker">DIVE COMPUTER · RECORD</span>
+              <h2 class="panel-title">Field Log</h2>
+            </div>
+            <button class="panel-close" id="log-close" type="button" aria-label="Close Field Log">Close <span>✕</span></button>
+          </header>
+          <div class="log-stats" id="log-stats"></div>
+          <div class="log-body" id="log-body"></div>
+          <footer class="panel-foot">
+            <button class="ghost-btn" id="log-resume" type="button">Return to the water</button>
+            <span class="panel-note" id="log-note">Progress saves automatically in this browser.</span>
+          </footer>
+        </div>
+      </section>
+
+      <!-- ---------------------------------------------------------- pause -->
+      <section id="pause-panel" class="panel" hidden aria-label="Paused">
+        <div class="panel-card panel-card-narrow">
+          <header class="panel-head">
+            <div>
+              <span class="panel-kicker">DIVE ON HOLD</span>
+              <h2 class="panel-title">Paused</h2>
+            </div>
+            <button class="panel-close" id="pause-close" type="button" aria-label="Resume dive">Close <span>✕</span></button>
+          </header>
+
+          <p class="pause-line">The ocean keeps breathing. Your depth, discoveries and relics are saved.</p>
+
+          <div class="pause-primary">
+            <button class="primary-btn" id="pause-resume" type="button">Resume dive <span>→</span></button>
+            <button class="ghost-btn" id="pause-log" type="button">Open Field Log</button>
+          </div>
+
+          <div class="settings">
+            <div class="setting-row">
+              <div class="setting-copy">
+                <b>Water detail</b>
+                <span>Show adds denser life and sharper water. Light suits older laptops and phones.</span>
+              </div>
+              <div class="segmented" role="group" aria-label="Water detail">
+                <button type="button" data-tier="show">Show</button>
+                <button type="button" data-tier="balanced">Balanced</button>
+                <button type="button" data-tier="light">Light</button>
+              </div>
+            </div>
+            <div class="setting-row">
+              <div class="setting-copy">
+                <b>Sound</b>
+                <span>Synthesized ocean, bubbles, whale song and sonar.</span>
+              </div>
+              <div class="segmented" role="group" aria-label="Sound">
+                <button type="button" data-sound="on">On</button>
+                <button type="button" data-sound="off">Off</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="pause-actions">
+            <button class="ghost-btn" id="pause-return" type="button">Return to the reef</button>
+            <button class="ghost-btn ghost-danger" id="reset-log" type="button">Clear Field Log</button>
+          </div>
+
+          <div class="controls-grid" aria-label="Controls">
+            <div><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd><span>Swim &amp; strafe</span></div>
+            <div><kbd>Mouse</kbd><span>Look around (click to capture)</span></div>
+            <div><kbd>Space</kbd><kbd>C</kbd><span>Rise &amp; sink</span></div>
+            <div><kbd>Shift</kbd><span>Boost</span></div>
+            <div><kbd>E</kbd><span>Pulse scan</span></div>
+            <div><kbd>L</kbd><span>Field Log</span></div>
+            <div><kbd>Esc</kbd><span>Pause</span></div>
+            <div><kbd>Gamepad</kbd><span>Left stick look · right stick swim · RB boost</span></div>
+          </div>
+        </div>
+      </section>
+
+      <div id="fatal" class="fatal" hidden role="alert"></div>
+    </div>
+  </body>
+</html>
