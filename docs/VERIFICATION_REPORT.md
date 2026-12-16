@@ -85,8 +85,8 @@ Software-renderer variance: across five bench runs during this pass the averages
 
 ## Live publication
 
-- `gh-pages` remote tip for this pass: LIVE_SHA_PLACEHOLDER ("LAST RETURN: continuous SDF Still skin and organic jumpscare head, clean evidence and softer skin"). It sits on the previous live commit `11811b3` (rebased if HADAL moved; no force push); HADAL and the three earlier games are preserved.
-- Working branch: `freebuff/926e0463f7ed8990bc25a451` (final source and test commit noted in the log; this report update follows it).
+- `gh-pages` remote tip for this pass: `50b48ba` ("LAST RETURN: clean-dread evidence hook, softer Still skin and hands"). It sits on `dbca50d` (the new HADAL primitive realism pass), which sits on `11811b3` (first continuous-skin build) -> `ee2f74a` -> `bb8b40d`; the `.live` commit was rebased onto the new HADAL tip and pushed without force. HADAL and the three earlier games are preserved.
+- Working branch: `freebuff/926e0463f7ed8990bc25a451` (source, docs and test commit `1513bd9`; the report update that fills in this SHA follows it).
 - Live URLs checked after the push: `https://qynl.github.io/GamesFreebuff/` (HTTP 200) and `https://qynl.github.io/GamesFreebuff/last-return/` (HTTP 200).
 - GitHub Pages switches about 16 s after a push in earlier rounds. Final live check: `/last-return/` references `assets/index-CQ89e9pI.js` and `assets/index-BBRWMhX2.css`; both return HTTP 200, as do `card.jpg` and the hub images.
 - The live browser run (`qa-hub-live.log`) passed 13 / 13 checks with 0 console entries: five cards, HADAL card preserved, LAST RETURN fifth, card click -> `/last-return/`, game boots from the live path, live title populated with seed `BLACKWATER-01` and case `VL-04`, hub images loaded, no horizontal overflow on desktop or mobile. `60-hub-desktop.png`, `61-live-title.png` and `62-hub-mobile.png` were re-captured from this live run.
@@ -146,4 +146,4 @@ Honest limits of the visual result are listed under "Remaining gaps" below.
 - `generate_image` timed out repeatedly; every visual asset, including the reworked Still, point clouds, light shafts and jumpscare rig, is generated procedurally in code.
 - Active disposal of Still/jumpscare GPU buffers on world teardown, and the no-fallback overlay close, were verified by typecheck, build and the QA suites (no console errors across repeated runs), not by GPU memory measurement.
 - The one-time SDF meshing cost when a run starts (about 80 x 192 x 30 SDF samples, cached for the session and reused by the jumpscare rig) was not benchmarked on real hardware. On SwiftShader the click-to-playing wait was about 2.4 s including the first frames; the in-game bench runs after warm-up and does not show this cost.
-- `qa-hub-live.log` was produced on LIVE_SHA_PLACEHOLDER with the final bundle; the screenshots `60-hub-desktop.png`, `61-live-title.png` and `62-hub-mobile.png` come from that run. A real-hardware run of the whole suite was not possible in this VM (SwiftShader only).
+- `qa-hub-live.log` was produced on live commit `50b48ba` with the final bundle; the screenshots `60-hub-desktop.png`, `61-live-title.png` and `62-hub-mobile.png` come from that run. A real-hardware run of the whole suite was not possible in this VM (SwiftShader only).
