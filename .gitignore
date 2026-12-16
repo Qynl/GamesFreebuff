@@ -1,0 +1,9 @@
+# dependencies and build output
+node_modules/
+game/node_modules/
+game/dist/
+# staging worktree for gh-pages
+.live/
+# logs and temp files
+*.log
+.DS_Store

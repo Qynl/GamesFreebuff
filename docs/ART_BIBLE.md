@@ -1,0 +1,38 @@
+# LAST RETURN — Art Bible
+
+**Fantasy:** One surveyor, one scanner, and an abandoned relay annex that only exists where the pulse has reached.
+
+**Signature frame:** Eye-level view down a flooded brutalist corridor. Wet concrete mirrors a single amber emergency lamp and the cyan rings of a LiDAR pulse. At the far end, just inside the last return, stands a tall humanoid silhouette, half dissolved into measured points of light. The fog is black. The floor is a second, broken copy of the room.
+
+**Palette**
+
+| Token | Hex | Role |
+| --- | --- | --- |
+| Void | `#05080a` | Fog, unlit rooms, page ground |
+| Wet concrete | `#5f6b6c` | Walls, floors, neutral mid-tone |
+| Return cyan | `#8cf3ff` | Scanner points, measured edges, primary instrument accent |
+| Sodium amber | `#ffa34d` | Emergency lamps, warm practical light, primary action |
+| Lockdown red | `#ff5145` | Danger, third beacon, attack warning |
+| Bone | `#ece6d6` | Titles, body copy, readable labels |
+
+**Type**
+
+- Display: **Big Shoulders Display** (condensed industrial signage). Sizes 20 / 28 / 40 / 64 / clamp(56–132) px.
+- Instrument and body: **IBM Plex Mono** (readouts, labels, notes). Sizes 10 / 12 / 14 / 16 px. Uppercase only in true instrument labels, never in paragraphs.
+
+**Light key:** Near-black exponential fog. Low hemisphere fill so silhouettes survive. A tight handheld spot for the flashlight. Sparse warm sodium lamps for rest points. Emissive-only cyan for scan returns and beacon screens. Lockdown moves all practicals to red. Single tone map (ACES) in the final composite pass.
+
+**Material key:** Three families: (1) wet, puddled concrete with planar reflection; (2) oxidised steel, painted and chipped; (3) stained plaster and mould. Every prop uses one of these families plus imported colour. Glass, cloth and paper are exceptions with their own roughness. LiDAR points use additive cyan on top of real light, never replace it.
+
+**Camera:** 1.68 m eye height, 1.05 m crouched. Base FOV 68°, sprint 74°, damped. Subtle footstep bob and breathing sway. No camera roll beyond 0.7°. Title camera is a 0.25 m/s drift through the live site, not a static menu.
+
+**Boldness:** The LiDAR pulse is the one loud thing. It is a real 3D point cloud lit by an expanding sphere, a depth wavefront rim, and a matching reflection in the wet floor. HUD, hub card and menus stay quiet around it.
+
+**Never**
+
+1. No cartoon gore, no synthesised "spooky" purple gradients, no neon synthwave palette.
+2. No wall of equal rounded cards; HUD uses hairline rules, instrument type and open space.
+3. No jump-scare-only design; the main scare is a rule the player can learn, test and survive.
+4. No pure black frame without a readable exit, lamp or scan return.
+
+**Quality bar:** Any paused frame should be screenshot-worthy: a bright measured edge, a dark place to rest, a warm practical, and a wet reflection.

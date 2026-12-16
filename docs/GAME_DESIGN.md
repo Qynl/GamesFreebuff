@@ -1,0 +1,123 @@
+# LAST RETURN — Game Design
+
+## Pitch
+
+**LAST RETURN** is a first-person procedural LiDAR horror game. You are a contract surveyor entering a facility that is missing from every map. Your scanner is the only instrument that can measure the place. It is also the only thing that can hold back what walks there.
+
+The dark is not empty. It is unmeasured.
+
+## Route and collection fit
+
+- Live route: `https://qynl.github.io/GamesFreebuff/last-return/`
+- Hub: fifth card in the QYNL library on `https://qynl.github.io/GamesFreebuff/` (shown in the centred second row of a 3 + 2 grid on wide screens)
+- Title: **LAST RETURN** — *LiDAR Horror*
+- One run: 8–15 minutes. No install, no account, no network calls at runtime.
+
+## Player verbs
+
+| Input | Action |
+| --- | --- |
+| `W A S D` | Walk |
+| Mouse | Look (click canvas to capture pointer) |
+| `Shift` | Sprint (noisy, wakes the Still faster) |
+| `C` or `Ctrl` | Crouch (quiet) |
+| `F` | Flashlight on/off |
+| `Q` or right mouse | Fire a LiDAR pulse (costs charge, cooldown) |
+| `E` | Interact, hold for beacons/breaker/lift, hide in lockers |
+| `M` or `Tab` | Survey map and objectives |
+| `Escape` | Pause, settings, quit to hub |
+| `1` / `2` / `3` | Difficulty on title screen |
+
+Touch devices get a left stick, right swipe look, and buttons for pulse, interact, torch, sprint and map.
+
+## Main loop
+
+1. **Enter the annex.** The entry room contains the extraction lift, one note and one supply cache.
+2. **Reset the distribution board.** Find the power room. Before this, beacons report *NO BUS POWER*.
+3. **Align three survey beacons.** Each sits in a different generated room. Aligning one restores 35% charge, 40 composure, turns on a room lamp, and wakes the Still further.
+4. **Measure or avoid the Still.** It closes distance only while unobserved. Looking at it or catching it in a LiDAR return freezes it. A close pulse staggers and pushes it back. Lockers hide you.
+5. **Complete optional work.** Recover echoes, read field notes, open the sealed archive, collect caches.
+6. **Reach the extraction lift.** The third beacon starts lockdown. Hold `E` at the entry lift to finish the survey and see which ending you earned.
+
+## Generated sites
+
+- 25 × 25 logical tile grid, 3.2 m per tile. Generator produces 9 themed rooms joined by 1-tile corridors plus extra loops. Generator tests enforce exactly 9 rooms across 600 seeds.
+- Every seed produces a site name, station code, survey date, room graph, props, lights, hazards, echoes, notes, caches, archive room, breaker room, three beacon rooms and extraction room.
+- Six room themes: **Intake**, **Containment Lab**, **Hydroponics**, **Dormitories**, **Chapel**, **Utility**. A run uses at least five of them where room count allows.
+- The sealed **Survey Archive** has a closed keypad door. Its 4-digit code is written on a random field note. Opening it yields the **Anomaly Core** and a unique archive note. The core upgrades the ending.
+- Modes: **Daily site** (date seed), **New site** (random seed), **Custom seed** (typed code). Seed is shown in HUD pause and summary so runs can be shared.
+
+## Optional objectives and rewards
+
+| Thing | Per run | What it does |
+| --- | --- | --- |
+| Echo traces | 5–6 | Short recovered audio log and vignette, apparition flash, score, ending quality |
+| Field notes | 7–8 | Lore, practical hints, one carries the archive code |
+| Supply caches | 3–4 | Restore battery and composure, one may be a spare fuse for the archive panel |
+| Survey Archive | 1 room | Keypad puzzle, Anomaly Core, rare note, extra cache |
+| Lockers | 5–8 | Enter with `E`; the Still loses you if it did not see you enter |
+| Survey map | Always | Blueprint of scanned layout, player heading, known objectives, legend |
+
+## Echoes (one per theme, chosen for the run)
+
+- **Intake — "Forty-One Seconds"**: the intercom keeps calling a name that is not yours.
+- **Containment — "Subject Nine"**: a tank breathes when the scanner is off.
+- **Hydroponics — "Root Memory"**: something learned to grow towards the pulse.
+- **Dormitory — "Lullaby"**: a bed still holds the shape of someone measured.
+- **Chapel — "Vigil"**: the candles burn cold when you enter the return.
+- **Utility — "Last Broadcast"**: a dead radio repeats your own footsteps.
+
+Each echo shows a short vignette, then adds its title to the survey archive.
+
+## Field notes (lore threads)
+
+1. Survey protocol: scanner, pulse, observation rule.
+2. Blackwater Annex history: closed after the 1994 "deep return".
+3. Incident: personnel imaged *after* their last heartbeat.
+4. The Still: it closes distance while outside the return.
+5. How to survive: pulse repels, gaze holds, lockers hide.
+6. Archive notice plus the 4-digit code.
+7. Handwritten addendum: "It cannot close a gap you keep measured."
+8. Archive-only: what the anomaly core really is.
+
+## The Still — rules and AI
+
+- **Physical:** 2.55 m tall, gaunt, matte void body with cyan-white point cloud revealed under scan. Pinprick eyes, elongated jaw, long fingers. No gore.
+- **Observation:** frozen while inside the central 26° of the camera view with clear line of sight, or while a recent LiDAR return is on it. When not observed, it navigates the grid toward the player.
+- **Stalk state:** speed 0.9–1.3 m/s (mode-dependent), prefers edge-of-fog appearances. It periodically relocates to an unseen cell 8–14 m from the player.
+- **Chase state:** triggered within 6.5 m or by loud sprinting at close range. Speed 2.9–3.8 m/s, slowed to 0.7 m/s while observed until it is within 3.2 m.
+- **LiDAR pulse:** a pulse with a line of sight and within 15 m freezes it for 3–4 s and teleports it to a retreat cell 9–14 m away. Cooldown prevents stun-locking.
+- **Flashlight:** does not stop it. It only helps you see.
+- **Lockers:** entering hides the player. The Still knows the player entered when it is active, not stunned, within 14 m with line of sight and either observing the player or chasing within 6 m; it then attacks the locker. Otherwise it searches near the locker for about 4 s and relocates away.
+- **Attack:** within 1.15 m. Jumpscare, screen tear, stinger, −45 composure, entity retreats 10–16 m, 8 s grace. At 0 composure the survey fails.
+- **Composure:** 0–100. Drains near the Still, regenerates after 8 s away from it. Beacons restore 40. At low composure the image warps, the heartbeat rises and the HUD loses signal.
+- **Escalation:** breaker wakes it; first beacon starts stalking; second beacon adds relocations and a scripted apparition; third beacon starts lockdown with faster movement, red lamps and louder audio.
+
+## Scare direction
+
+- Opening 30 s: no threat, only wind, drips, distant metal, flickering tube, and small scanner tells. One early chair/object shift when the player looks away.
+- Scripted beats: breaker blackout, first beacon silhouette, second beacon corridor apparition with whisper, third beacon red lockdown and announcement.
+- Ambient events on a cooldown: lamp flicker, radio whisper panned to one side, apparition at a corridor end that dissolves if looked at directly, props nudged while in an unobserved room, HUD ghost text.
+- Sound is the primary scare: synthesised wind, room drone, adaptive heartbeat, directional entity footsteps, scanner chirp, pulse echo, distant bangs, stinger cluster.
+
+## Endings
+
+| Ending | Requirement |
+| --- | --- |
+| **Unaccounted** | Escape with 0–2 echoes |
+| **Witnessed** | Escape with 3–4 echoes, or 5 echoes without the core |
+| **Last Return** | Escape with 5+ echoes and the Anomaly Core from the archive |
+
+Failure state: composure reaches zero. Summary shows seed, time, echoes, notes, caches, pulses, distance and rank, with **Retry site**, **New site**, **Return to title**.
+
+## Accessibility and settings
+
+- Quality: Ultra / High / Medium / Low (reflection, AO, bloom, render scale).
+- Mouse sensitivity, invert Y, master volume, reduced camera motion, reduced flashes, HUD scale.
+- All menus keyboard-operable with visible focus; `prefers-reduced-motion` respected on the hub and menus.
+- Colour is never the only signal: icons and labels accompany cyan/amber/red states.
+- Pause on Escape; pointer-lock loss opens pause after a short grace.
+
+## Cut list (not shipped)
+
+- Multiplayer, accounts, cloud saves, voice acting, open-world exterior, weapon combat, procedural narrative generation beyond seeded templates, bespoke controller remapping. These would dilute the single-surveyor scanner fantasy.

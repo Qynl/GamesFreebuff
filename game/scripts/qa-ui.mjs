@@ -1,0 +1,111 @@
+// Title modals, settings persistence, seed rebuild, pause settings flow.
+import { openGame, shot, snap, reportLogs } from './harness.mjs';
+
+const { browser, page, logs } = await openGame({
+  params: 'adaptive=0&mute=1&seed=BLACKWATER-01&quality=medium',
+  width: 1280,
+  height: 720,
+});
+let failures = 0;
+const check = (name, ok, detail = '') => {
+  console.log(`${ok ? 'PASS' : 'FAIL'} ${name}${detail ? ' · ' + detail : ''}`);
+  if (!ok) failures++;
+};
+const waitFor = async (fn, timeout = 30000, arg = null) => page.waitForFunction(fn, arg, { timeout, polling: 100 });
+
+await page.waitForTimeout(2300);
+check('boot overlay hidden', await page.evaluate(() => document.querySelector('#boot')?.classList.contains('hidden')));
+check('title visible', await page.isVisible('#title'));
+const titleSeedStart = await page.evaluate(() => window.__LR.snapshot().titleSeed);
+await shot(page, '40-title');
+
+// Field manual.
+await page.click('#btn-title-help');
+await waitFor(() => window.__LR.modal === 'help');
+check('field manual opens', true);
+await shot(page, '41-manual');
+await page.evaluate(() => window.__LR.closeModal());
+await waitFor(() => window.__LR.modal === null);
+
+// Settings: change quality, reduced flashes, HUD scale; verify persistence.
+await page.click('#btn-title-settings');
+await waitFor(() => window.__LR.modal === 'settings');
+check('settings opens', true);
+await page.click('[data-seg="quality"][data-val="low"]');
+await page.click('[data-setting="reducedFlashes"]');
+await page.evaluate(() => {
+  const el = document.querySelector('[data-setting="hudScale"]');
+  el.value = '1.15';
+  el.dispatchEvent(new Event('input', { bubbles: true }));
+});
+await page.waitForTimeout(300);
+const settings = await page.evaluate(() => {
+  const raw = localStorage.getItem('last-return.save.v1');
+  return raw ? JSON.parse(raw).settings : null;
+});
+check('quality setting applies', settings?.quality === 'low', settings?.quality);
+check('reduced flashes applies', settings?.reducedFlashes === true);
+check('HUD scale applies', Math.abs((settings?.hudScale ?? 0) - 1.15) < 0.01, String(settings?.hudScale));
+const hudScaleVar = await page.evaluate(() => getComputedStyle(document.querySelector('#hud')).getPropertyValue('--hud-scale').trim());
+check('HUD scale variable set', hudScaleVar === '1.15', hudScaleVar);
+await shot(page, '42-settings');
+await page.evaluate(() => window.__LR.closeModal());
+await waitFor(() => window.__LR.modal === null);
+
+// Archive (empty in a fresh context).
+await page.click('#btn-title-archive');
+await waitFor(() => window.__LR.modal === 'archive');
+check('archive opens', true);
+const lockedCount = await page.locator('.archive-entry.locked').count();
+check('archive lists locked slots', lockedCount > 0, `${lockedCount} slots`);
+await shot(page, '43-archive');
+await page.evaluate(() => window.__LR.closeModal());
+await waitFor(() => window.__LR.modal === null);
+
+// Seed rebuild.
+await page.fill('#seed-input', 'NIGHT-SHIFT-99');
+await page.press('#seed-input', 'Enter');
+await waitFor(() => window.__LR.snapshot().titleSeed === 'NIGHT-SHIFT-99' && window.__LR.snapshot().seed === 'NIGHT-SHIFT-99', 45000);
+const s1 = await snap(page);
+check('seed rebuilds site', s1.titleSeed === 'NIGHT-SHIFT-99', `${s1.siteName} / ${s1.seed}`);
+check('seed changed', titleSeedStart !== 'NIGHT-SHIFT-99');
+
+// Mode select and start.
+await page.click('[data-mode="deep"]');
+check('mode button activates', await page.evaluate(() => document.querySelector('.mode-btn.active')?.dataset.mode === 'deep'));
+await page.click('#btn-start');
+await waitFor(() => window.__LR.snapshot().phase === 'playing', 60000);
+await page.waitForTimeout(700);
+let s2 = await snap(page);
+check('deep mode starts', s2.mode === 'deep', s2.mode);
+check('rebuild used low quality', s2.render.quality === 'low', s2.render.quality);
+
+// Pause -> settings -> back -> resume.
+await page.keyboard.press('Escape');
+await waitFor(() => window.__LR.modal === 'pause');
+check('pause opens', true);
+await page.click('[data-action="pause-settings"]');
+await waitFor(() => window.__LR.modal === 'settings');
+check('pause settings opens', true);
+await page.evaluate(() => window.__LR.closeModal());
+await waitFor(() => window.__LR.modal === 'pause');
+check('settings returns to pause', true);
+await page.click('[data-action="pause-resume"]');
+await waitFor(() => window.__LR.modal === null);
+await page.waitForTimeout(400);
+s2 = await snap(page);
+check('resume returns to play', s2.phase === 'playing' && s2.modal === null);
+
+// Pause -> title keeps settings.
+await page.keyboard.press('Escape');
+await waitFor(() => window.__LR.modal === 'pause');
+await page.click('[data-action="pause-title"]');
+await waitFor(() => window.__LR.snapshot().phase === 'title', 45000);
+check('return to title works', (await snap(page)).phase === 'title');
+const persisted = await page.evaluate(() => JSON.parse(localStorage.getItem('last-return.save.v1') || '{}').settings?.quality);
+check('settings persist across runs', persisted === 'low', persisted);
+
+reportLogs(logs);
+console.log('FAILURES', failures);
+await browser.close();
+process.exit(failures ? 1 : 0);
