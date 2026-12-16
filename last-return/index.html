@@ -1,0 +1,231 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="theme-color" content="#05080a" />
+    <meta
+      name="description"
+      content="LAST RETURN — a procedural LiDAR horror game. Scan the dark, align three beacons and survive the thing that moves when it is not measured. A QYNL Games original."
+    />
+    <title>LAST RETURN — LiDAR Horror · QYNL Games</title>
+    <link
+      rel="icon"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%2305080a'/%3E%3Ccircle cx='16' cy='16' r='9' fill='none' stroke='%238cf3ff' stroke-width='2'/%3E%3Ccircle cx='16' cy='16' r='3' fill='%23ffa34d'/%3E%3Cpath d='M16 2v6M16 24v6M2 16h6M24 16h6' stroke='%238cf3ff' stroke-width='2'/%3E%3C/svg%3E"
+    />
+    <script type="module" crossorigin src="./assets/index-CIdGz_vj.js"></script>
+    <link rel="stylesheet" crossorigin href="./assets/index-DqMFd66T.css">
+  </head>
+  <body>
+    <div id="app" data-state="boot">
+      <canvas id="scene" tabindex="0" aria-label="LAST RETURN 3D world"></canvas>
+      <div id="fx" aria-hidden="true">
+        <div class="fx-scan"></div>
+        <div class="fx-vignette"></div>
+        <div id="fx-fear"></div>
+        <div id="fx-hit"></div>
+      </div>
+
+      <!-- Boot screen -->
+      <section id="boot" class="screen boot" aria-live="polite">
+        <div class="boot-grid" aria-hidden="true"></div>
+        <header class="boot-top">
+          <span class="brand"><b>QYNL</b><i>/</i>MERIDIAN SURVEY</span>
+          <span class="boot-build">CASE 04 · LIDAR RETURN SYSTEM</span>
+        </header>
+        <div class="boot-center">
+          <span class="kicker">A QYNL GAMES ORIGINAL</span>
+          <div class="boot-title">LAST RETURN</div>
+          <div class="boot-sub">LIDAR HORROR · PROCEDURAL SITE</div>
+          <div class="boot-track"><i id="boot-bar"></i></div>
+          <div class="boot-row"><span id="boot-status">CALIBRATING RETURN</span><span id="boot-pct">0%</span></div>
+        </div>
+        <footer class="boot-foot">
+          <span>NO INSTALL · NO ACCOUNT · NO RUNTIME NETWORK</span>
+          <span>HEADPHONES RECOMMENDED</span>
+        </footer>
+      </section>
+
+      <!-- Title screen over the live 3D attract scene -->
+      <section id="title" class="screen title hidden" aria-label="LAST RETURN main menu">
+        <header class="title-top">
+          <div class="brand"><b>QYNL</b><i>/</i>MERIDIAN SURVEY</div>
+          <div class="title-top-right">
+            <span class="live-tag"><i></i>LIVE SCENE</span>
+            <a class="top-link" href="../">← QYNL LIBRARY</a>
+          </div>
+        </header>
+
+        <div class="title-main">
+          <div class="title-copy">
+            <div class="title-kicker"><span>CASE <b id="title-case">04</b></span><em>LIDAR HORROR</em><span>PROCEDURAL SITE</span></div>
+            <h1 class="logo" aria-label="Last Return">
+              <span class="logo-top">LAST</span>
+              <span class="logo-bottom">RETURN</span>
+            </h1>
+            <p class="tagline">The dark is not empty. It is unmeasured.</p>
+            <p class="blurb">
+              One surveyor. One scanner. A facility that generates differently every time. Measure what moves in the
+              dark. Align the beacons. Come back with proof — or do not come back.
+            </p>
+
+            <div class="seed-console cut">
+              <div class="seed-row">
+                <label class="field-label" for="seed-input">SITE SEED</label>
+                <div class="seed-controls">
+                  <input id="seed-input" type="text" maxlength="24" spellcheck="false" autocomplete="off" value="BLACKWATER-01" aria-label="Site seed" />
+                  <button id="btn-random" class="btn-ghost" type="button">RANDOM</button>
+                  <button id="btn-daily" class="btn-ghost" type="button">TODAY</button>
+                </div>
+              </div>
+              <div id="title-site" class="site-line">
+                <b>BLACKWATER RELAY STATION</b><span id="title-code">BW-04</span><span id="title-theme-line">GENERATING SITE GRAPH…</span>
+              </div>
+              <div class="mode-row" role="group" aria-label="Difficulty">
+                <button class="mode-btn" data-mode="guided" type="button"><b>GUIDED</b><span>Softer Still · more charge</span></button>
+                <button class="mode-btn active" data-mode="field" type="button"><b>FIELD</b><span>The intended survey</span></button>
+                <button class="mode-btn" data-mode="deep" type="button"><b>DEEP</b><span>Faster Still · less mercy</span></button>
+              </div>
+              <div class="start-row">
+                <button id="btn-start" class="btn-primary cut" type="button">
+                  <span class="btn-glyph">▶</span>
+                  <span class="btn-text"><b>BEGIN SURVEY</b><small id="mode-desc">FIELD · THE INTENDED SURVEY</small></span>
+                  <span class="btn-arrow">→</span>
+                </button>
+                <div class="start-note">
+                  <span>CLICK TO CAPTURE MOUSE</span>
+                  <span>8–15 MIN · HEADPHONES RECOMMENDED</span>
+                </div>
+              </div>
+            </div>
+
+            <div class="title-links">
+              <button id="btn-title-archive" class="link-btn" type="button">SURVEY ARCHIVE <b id="title-archive-count">00 / 14</b></button>
+              <button id="btn-title-help" class="link-btn" type="button">FIELD MANUAL</button>
+              <button id="btn-title-settings" class="link-btn" type="button">SETTINGS</button>
+              <span class="best-line">BEST SURVEY <b id="title-best">—</b></span>
+            </div>
+          </div>
+
+          <aside class="title-side" aria-label="Live survey feed">
+            <div class="feed cut">
+              <div class="feed-head"><span class="live-tag"><i></i>RETURN FEED</span><span>ATTACHED</span></div>
+              <div class="feed-main"><b id="title-feed-primary">NO SUBJECT</b><span id="title-feed-secondary">AWAITING PULSE</span></div>
+              <div class="feed-bars" aria-hidden="true">
+                <i style="--h: 22%"></i><i style="--h: 44%"></i><i style="--h: 31%"></i><i style="--h: 72%"></i><i style="--h: 52%"></i><i style="--h: 88%"></i><i style="--h: 61%"></i><i style="--h: 36%"></i><i style="--h: 18%"></i><i style="--h: 47%"></i><i style="--h: 70%"></i><i style="--h: 29%"></i>
+              </div>
+              <dl class="feed-data">
+                <div><dt>MODE</dt><dd>PROCEDURAL BSP</dd></div>
+                <div><dt>SCANNER</dt><dd>3D POINT RETURN</dd></div>
+                <div><dt>THREAT</dt><dd>UNMEASURED</dd></div>
+              </dl>
+            </div>
+          </aside>
+        </div>
+
+        <footer class="title-footer">
+          <div class="controls-line">
+            <span><kbd>WASD</kbd> MOVE</span><span><kbd>MOUSE</kbd> LOOK</span><span><kbd>Q</kbd> LIDAR PULSE</span><span><kbd>F</kbd> TORCH</span><span><kbd>E</kbd> USE</span><span><kbd>M</kbd> MAP</span><span><kbd>ESC</kbd> PAUSE</span>
+          </div>
+          <div class="footer-meta"><span>QYNL GAMES · 2026</span><span>ORIGINAL GAME · PROCEDURAL ART &amp; AUDIO</span></div>
+        </footer>
+      </section>
+
+      <!-- In-game HUD -->
+      <section id="hud" class="hud hidden" aria-label="Survey HUD">
+        <div class="hud-tl">
+          <div class="hud-brand"><i></i>LAST RETURN <span>/ LIVE RETURN</span></div>
+          <div class="hud-site"><b id="hud-site">SITE</b><span id="hud-room">—</span></div>
+          <div class="objective">
+            <div class="objective-label">CURRENT TASK</div>
+            <div class="objective-text" id="hud-obj-label">FIND THE DISTRIBUTION BOARD</div>
+            <div class="objective-detail" id="hud-obj-detail">—</div>
+            <div class="thin-bar"><i id="hud-obj-bar"></i></div>
+          </div>
+        </div>
+
+        <div class="hud-compass" aria-hidden="true">
+          <div class="compass-view">
+            <div id="compass-strip" class="compass-strip"></div>
+            <div id="compass-markers" class="compass-markers"></div>
+          </div>
+          <div class="compass-pointer"></div>
+          <div class="compass-bearing" id="hud-bearing">000</div>
+        </div>
+
+        <div class="hud-tr">
+          <div class="cell-row">
+            <div class="cell-copy">
+              <span class="micro-label">SCANNER CELL</span>
+              <b id="hud-battery">100<span>%</span></b>
+            </div>
+            <div class="cell-visual">
+              <div class="seg-bar"><i id="hud-battery-fill"></i></div>
+              <div class="cell-states"><span id="hud-torch">TORCH ON</span><span id="hud-pulse-status">PULSE READY</span></div>
+            </div>
+          </div>
+          <div class="key-hints"><span><kbd>Q</kbd> PULSE</span><span><kbd>F</kbd> TORCH</span><span><kbd>E</kbd> USE</span><span><kbd>M</kbd> MAP</span><span><kbd>ESC</kbd> PAUSE</span></div>
+        </div>
+
+        <div class="hud-bl">
+          <div class="composure-row">
+            <div class="heartbeat" aria-hidden="true"><svg viewBox="0 0 96 26" preserveAspectRatio="none"><polyline id="hud-heart-line" points="0,13 20,13 26,6 32,20 39,13 58,13 65,10 72,16 78,13 96,13" /></svg></div>
+            <div class="composure-copy">
+              <span class="micro-label">COMPOSURE</span>
+              <div class="composure-value"><b id="hud-composure">100</b><span id="hud-composure-note">STABLE</span></div>
+            </div>
+          </div>
+          <div class="thin-bar composure-bar"><i id="hud-composure-fill"></i></div>
+        </div>
+
+        <div class="hud-br">
+          <div class="collect-row"><span><b id="hud-echoes">0/5</b> ECHOES</span><span><b id="hud-notes">0/8</b> NOTES</span><span><b id="hud-caches">0/3</b> CACHES</span></div>
+          <div class="archive-line">ARCHIVE <b id="hud-archive">SEALED</b></div>
+        </div>
+
+        <div class="reticle" id="hud-reticle" aria-hidden="true"><i></i><i></i><i></i><i></i><span></span></div>
+
+        <div id="hud-prompt" class="prompt hidden" role="status">
+          <span class="prompt-key" id="hud-prompt-key">E</span>
+          <span class="prompt-copy"><b id="hud-prompt-text">USE</b><small id="hud-prompt-detail"></small></span>
+          <div class="prompt-bar"><i id="hud-prompt-fill"></i></div>
+        </div>
+
+        <div id="comms" class="comms" role="status" aria-live="polite">
+          <span class="comms-speaker" id="comms-speaker">MARA · CONTROL</span>
+          <span class="comms-text" id="comms-text"></span>
+        </div>
+        <div id="toast" class="toast" role="status"></div>
+      </section>
+
+      <!-- Locker and jumpscare overlays -->
+      <div id="locker-view" class="locker-view hidden" aria-hidden="true">
+        <div class="locker-label"><b>LOCKER SEALED</b><span>STAY QUIET · <kbd>E</kbd> TO EXIT</span></div>
+      </div>
+      <div id="jumpscare" class="jumpscare hidden" aria-hidden="true">
+        <img id="js-img" alt="" />
+        <div class="js-glitch"></div>
+        <div class="js-code">RETURN 041 // TOO CLOSE</div>
+      </div>
+
+      <!-- Modal host: pause, settings, archive, notes, echoes, keypad, map, summary -->
+      <div id="modal-root" class="modal-root hidden">
+        <div class="modal-backdrop" id="modal-backdrop"></div>
+        <div class="modal-panel cut" id="modal-panel" role="dialog" aria-modal="true" tabindex="-1"></div>
+      </div>
+
+      <!-- Touch controls -->
+      <div id="touch" class="touch hidden" aria-hidden="true">
+        <div id="touch-look" class="touch-look"></div>
+        <div id="touch-stick" class="touch-stick"><div id="touch-knob" class="touch-knob"></div></div>
+        <div class="touch-buttons">
+          <button class="touch-btn" data-touch="map" type="button">MAP</button>
+          <button class="touch-btn" data-touch="torch" type="button">TORCH</button>
+          <button class="touch-btn" data-touch="sprint" type="button">RUN</button>
+          <button class="touch-btn" data-touch="pulse" type="button">PULSE</button>
+          <button class="touch-btn primary" data-touch="interact" type="button">USE</button>
+        </div>
+      </div>
+    </div>
+  </body>
+</html>
