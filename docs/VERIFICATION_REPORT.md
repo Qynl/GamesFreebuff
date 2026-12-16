@@ -44,12 +44,15 @@ Date: 2026-12-16. Seed `BLACKWATER-01` unless stated. Live URL: `https://qynl.gi
 | `qa-hub.mjs` (local, `.live` on :4174) | 15 PASS, 0 FAIL, 0 logs (`qa-hub-local.log`) |
 | `qa-dread.mjs` | 11 PASS, 0 FAIL, 0 logs (`qa-dread.log`) |
 | `qa-audio.mjs` (new) | 27 PASS, 0 FAIL, 0 logs (`qa-audio.log`) |
+| `qa-hub.mjs` (live) | 15 PASS, 0 FAIL, 0 logs (`qa-hub-live.log`) |
+| `qa-rooms.mjs` (live) | 50 PASS, 0 FAIL, 0 logs (`qa-rooms-live.log`) |
+| `qa-audio.mjs` (live) | 27 PASS, 0 FAIL, 0 logs (`qa-audio-live.log`) |
 
-Audio meter readings from the saved `qa-audio.mjs` run (`AnalyserNode` after the master compressor, linear RMS; 0 logs; readings vary a little between runs): title rms 0.0333 / peak 0.1019; explore rms 0.0386 / peak 0.0958, music bus 0.68; chase rms 0.0857 / peak 0.2914; silence rms 0.0050 against explore 0.0386, music bus 0.0341; release rms 0.0435, music bus 0.6761; ended-good rms 0.0375 / peak 0.1145, fresh section, bus 0.6799; ended-bad rms 0.0403 / peak 0.1067; title returns on a fresh section at bus 0.6799. Scheduled notes: title 14, explore 29, chase 45, ending cues +14 and +28, title +13. The new checks also confirm the score section count rises on every mode change (chase, ending, retry, title).
+Audio meter readings from the saved `qa-audio.mjs` run (`AnalyserNode` after the master compressor, linear RMS; 0 logs; readings vary a little between runs): title rms 0.0333 / peak 0.1019; explore rms 0.0386 / peak 0.0958, music bus 0.68; chase rms 0.0857 / peak 0.2914; silence rms 0.0050 against explore 0.0386, music bus 0.0341; release rms 0.0435, music bus 0.6761; ended-good rms 0.0375 / peak 0.1145, fresh section, bus 0.6799; ended-bad rms 0.0403 / peak 0.1067; title returns on a fresh section at bus 0.6799. Scheduled notes: title 14, explore 29, chase 45, ending cues +14 and +28, title +13. The new checks also confirm the score section count rises on every mode change (chase, ending, retry, title). The live run (`qa-audio-live.log`) passed all 27 checks with matching readings: explore rms 0.0429, silence 0.0047 / bus 0.0341, release 0.0403 / bus 0.6758, ended-good 0.0393, ended-bad 0.0409.
 
 ### Frame-time evidence (SwiftShader, relative only)
 
-`evidence/last-return/bench.json` (`adaptive=0`, 4 s per tier): low 4.1 fps / 246.86 ms avg / 142 draw calls (before 2.5 / 393.15 / 91); medium 1.3 / 771.27 / 143 (before 1.6 / 632.4 / 91); high 0.7 / 1356.27 / 492 (before 0.8 / 1230.7 / 280). SwiftShader timings are noisy (0.7–4 fps) and are not hardware FPS. Draw calls rise because lamp halos, cone shafts and mist sprites add meshes, and the wet-floor reflector draws them a second time. Low keeps halation off and uses fewer mist puffs.
+`evidence/last-return/bench.json` (`adaptive=0`, 4 s per tier; captured earlier in this pass before the shader-falloff rewrite, with the same meshes and draw calls): low 4.1 fps / 246.86 ms avg / 142 draw calls (before 2.5 / 393.15 / 91); medium 1.3 / 771.27 / 143 (before 1.6 / 632.4 / 91); high 0.7 / 1356.27 / 492 (before 0.8 / 1230.7 / 280). SwiftShader timings are noisy (0.7–4 fps) and are not hardware FPS. Draw calls rise because lamp halos, cone shafts and mist sprites add meshes, and the wet-floor reflector draws them a second time. Low keeps halation off and uses fewer mist puffs.
 
 ### Evidence (viewed)
 
@@ -57,7 +60,7 @@ Audio meter readings from the saved `qa-audio.mjs` run (`AnalyserNode` after the
 
 ### Live publication
 
-@@LIVE@@
+Published to `gh-pages` as `b1c08c1` (committed in `.live`, rebased over the HADAL commits `ae073e6` and `2e698ea`, pushed without force; parent chain includes `dbd8e95`). Live `https://qynl.github.io/GamesFreebuff/last-return/` serves `assets/index-CC2g6SF5.js` (HTTP 200); the previous `index-DF8Hf-_z.js` returns HTTP 404; `qa-BYJoswl0.js` and `index-BBRWMhX2.css` return HTTP 200. The hub lists five games: HADAL, LAST RETURN, PARADISE VICE, PORTOVELA, RIVALS. Live checks on the published bundle: `qa-hub.mjs` 15 PASS (`qa-hub-live.log`), `qa-rooms.mjs` 50 PASS (`qa-rooms-live.log`), `qa-audio.mjs` 27 PASS (`qa-audio-live.log`), all 0 FAIL and 0 console logs. Local full suite on the same bundle: typecheck clean, vitest 9/9, qa-core 34, qa-ui 25, qa-still 12, qa-mobile 11, qa-scan 24, qa-rooms 50, qa-hub local 15, qa-dread 11, qa-audio 27. Work-branch commits: `ca87a54` (score, soundscape and atmosphere pass) and `ab481a5` (audit hardening), plus this docs and evidence record.
 
 ### Limits
 
