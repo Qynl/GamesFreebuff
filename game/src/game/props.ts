@@ -10,8 +10,9 @@ import {
   type LockerSpec,
   type NoteSpec,
   type Room,
+  type RoomFeature,
   type Spot,
-  type Tile,
+  Tile,
   type WallSpot,
   CORRIDOR_H,
   GRID,
@@ -19,13 +20,14 @@ import {
   TILE,
   WALL_T,
   cellCenter,
+  planRoomProps,
   roomCells,
   tileAt,
 } from './generator';
-import { THEME_LABEL, type Theme } from './lore';
+import { FEATURE_LABEL, THEME_LABEL, type Theme } from './lore';
 import { type BucketKey, WorldBuilder, makeLabelPlane } from './geometry';
 import { makeLabelTexture } from './textures';
-import { chance, pick, range, type RNG } from './rng';
+import { chance, mulberry32, pick, range, type RNG } from './rng';
 
 const PI = Math.PI;
 const HALF = PI / 2;
@@ -121,6 +123,15 @@ function wallSpotFromCell(room: Room, cell: { x: number; z: number }, side: 'n' 
 // Architecture: floors, ceilings, walls, pipes, door frames
 // ---------------------------------------------------------------------------
 
+const THEME_WALL: Record<Theme, BucketKey> = {
+  intake: 'plaster',
+  lab: 'plasterLab',
+  hydro: 'plasterHydro',
+  dorm: 'plasterDorm',
+  chapel: 'plasterChapel',
+  utility: 'plasterUtility',
+};
+
 export function buildArchitecture(b: WorldBuilder, layout: Layout): void {
   const grid = layout.grid;
   const dirs: Array<[number, number]> = [
@@ -129,20 +140,16 @@ export function buildArchitecture(b: WorldBuilder, layout: Layout): void {
     [0, 1],
     [0, -1],
   ];
-  // Upper walls take a finish per room theme so each place has its own colour and mood.
-  const themeWall: Record<Theme, BucketKey> = {
-    intake: 'plaster',
-    lab: 'plasterLab',
-    hydro: 'plasterHydro',
-    dorm: 'plasterDorm',
-    chapel: 'plasterChapel',
-    utility: 'plasterUtility',
-  };
+  // Upper walls and ceiling height are per room: every room has its own volume and finish.
   const wallBucket = new Array<BucketKey>(GRID * GRID).fill('plaster');
+  const ceilOf = new Float32Array(GRID * GRID).fill(ROOM_H);
   for (const room of layout.rooms) {
     for (let z = room.z; z < room.z + room.h; z++) {
       for (let x = room.x; x < room.x + room.w; x++) {
-        if (x >= 0 && z >= 0 && x < GRID && z < GRID) wallBucket[z * GRID + x] = themeWall[room.theme];
+        if (x >= 0 && z >= 0 && x < GRID && z < GRID) {
+          wallBucket[z * GRID + x] = THEME_WALL[room.theme];
+          ceilOf[z * GRID + x] = room.ceiling;
+        }
       }
     }
   }
@@ -150,7 +157,7 @@ export function buildArchitecture(b: WorldBuilder, layout: Layout): void {
     for (let x = 0; x < GRID; x++) {
       const t = tileAt(grid, x, z);
       if (t === 0) continue;
-      const h = t === 2 ? CORRIDOR_H : ROOM_H;
+      const h = t === 2 ? CORRIDOR_H : ceilOf[z * GRID + x];
       const upperKey: BucketKey = t === 2 ? 'plaster' : wallBucket[z * GRID + x];
       const { x: wx, z: wz } = cellCenter(x, z);
       b.addBox('floor', TILE, 0.08, TILE, wx, -0.04, wz, { uv: 0.29 });
@@ -207,8 +214,10 @@ export function buildArchitecture(b: WorldBuilder, layout: Layout): void {
     }
   }
 
-  // Door frames, lintels and hazard thresholds.
+  // Door frames, lintels and hazard thresholds. Lintels fill up to the room's own ceiling.
   for (const room of layout.rooms) {
+    const lintelH = Math.max(0.1, room.ceiling - 2.86);
+    const lintelKey: BucketKey = THEME_WALL[room.theme];
     for (const d of room.doors) {
       if (tileAt(grid, d.x, d.z) === 3) continue; // archive gets its own frame
       const dx = Math.sign(d.nx - d.x);
@@ -218,12 +227,12 @@ export function buildArchitecture(b: WorldBuilder, layout: Layout): void {
       if (dx !== 0) {
         for (const sz of [-1, 1]) b.addBox('darkMetal', 0.44, 2.62, 0.3, bx, 1.31, bz + sz * (TILE / 2 - 0.14), { uv: 0.6 });
         b.addBox('hazard', 0.46, 0.18, TILE - 0.5, bx, 2.68, bz, { uv: 0.9 });
-        b.addBox('plaster', 0.28, ROOM_H - 2.86, TILE, bx, 2.86 + (ROOM_H - 2.86) / 2, bz, { uv: 0.4 });
+        b.addBox(lintelKey, 0.28, lintelH, TILE, bx, 2.86 + lintelH / 2, bz, { uv: 0.4 });
         b.addBox('hazard', 0.56, 0.025, TILE - 0.34, bx, 0.025, bz, { uv: 0.8 });
       } else {
         for (const sx of [-1, 1]) b.addBox('darkMetal', 0.3, 2.62, 0.44, bx + sx * (TILE / 2 - 0.14), 1.31, bz, { uv: 0.6 });
         b.addBox('hazard', TILE - 0.5, 0.18, 0.46, bx, 2.68, bz, { uv: 0.9 });
-        b.addBox('plaster', TILE, ROOM_H - 2.86, 0.28, bx, 2.86 + (ROOM_H - 2.86) / 2, bz, { uv: 0.4 });
+        b.addBox(lintelKey, TILE, lintelH, 0.28, bx, 2.86 + lintelH / 2, bz, { uv: 0.4 });
         b.addBox('hazard', TILE - 0.34, 0.025, 0.56, bx, 0.025, bz, { uv: 0.8 });
       }
     }
@@ -498,6 +507,9 @@ export function coreInteractPos(s: Spot): [number, number, number] {
 }
 
 function buildArchiveFrame(b: WorldBuilder, layout: Layout, labels: THREE.Object3D[]): void {
+  const archiveRoom = layout.rooms[layout.archiveRoomId];
+  const lintelH = Math.max(0.1, archiveRoom.ceiling - 2.86);
+  const lintelKey: BucketKey = THEME_WALL[archiveRoom.theme];
   for (const d of layout.archive.doors) {
     const dx = Math.sign(d.nx - d.cx);
     const dz = Math.sign(d.nz - d.cz);
@@ -507,16 +519,16 @@ function buildArchiveFrame(b: WorldBuilder, layout: Layout, labels: THREE.Object
         b.addBox('darkMetal', 0.45, 2.67, 0.34, bx, 1.335, bz + sz * (TILE / 2 - 0.13), { uv: 0.6 });
         b.addBox('rust', 0.5, 0.42, 0.36, bx - dx * 0.02, 0.21, bz + sz * (TILE / 2 - 0.13), { uv: 0.8 });
       }
-      b.addBox('hazard', 0.46, 0.22, TILE - 0.46, bx, 2.65, bz, { uv: 0.9 });
-      b.addBox('plaster', 0.28, ROOM_H - 2.86, TILE, bx, 2.86 + (ROOM_H - 2.86) / 2, bz, { uv: 0.4 });
+      b.addBox('hazard', 0.46, 0.2, TILE - 0.46, bx, 2.77, bz, { uv: 0.9 });
+      b.addBox(lintelKey, 0.28, lintelH, TILE, bx, 2.86 + lintelH / 2, bz, { uv: 0.4 });
       b.addBox('hazard', 0.62, 0.025, TILE - 0.34, bx, 0.028, bz, { uv: 0.8 });
     } else {
       for (const sx of [-1, 1]) {
         b.addBox('darkMetal', 0.34, 2.67, 0.45, bx + sx * (TILE / 2 - 0.13), 1.335, bz, { uv: 0.6 });
         b.addBox('rust', 0.36, 0.42, 0.5, bx + sx * (TILE / 2 - 0.13), 0.21, bz - dz * 0.02, { uv: 0.8 });
       }
-      b.addBox('hazard', TILE - 0.46, 0.22, 0.46, bx, 2.65, bz, { uv: 0.9 });
-      b.addBox('plaster', TILE, ROOM_H - 2.86, 0.28, bx, 2.86 + (ROOM_H - 2.86) / 2, bz, { uv: 0.4 });
+      b.addBox('hazard', TILE - 0.46, 0.2, 0.46, bx, 2.77, bz, { uv: 0.9 });
+      b.addBox(lintelKey, TILE, lintelH, 0.28, bx, 2.86 + lintelH / 2, bz, { uv: 0.4 });
       b.addBox('hazard', TILE - 0.34, 0.025, 0.62, bx, 0.028, bz, { uv: 0.8 });
     }
     // Black/yellow bulkhead base panels flanking the door.
@@ -545,10 +557,509 @@ function buildArchiveFrame(b: WorldBuilder, layout: Layout, labels: THREE.Object
 }
 
 // ---------------------------------------------------------------------------
+// Structural room features: one per room, built before the themed kits
+// ---------------------------------------------------------------------------
+
+interface FeatureCtx {
+  b: WorldBuilder;
+  room: Room;
+  layout: Layout;
+  labels: THREE.Object3D[];
+  rng: RNG;
+  grid: Uint8Array;
+  /** True when the cell is a real room floor cell that is free, not by a door and not the center. */
+  free: (x: number, z: number) => boolean;
+  claim: (x: number, z: number) => void;
+}
+
+function shuffled<T>(rng: RNG, arr: T[]): T[] {
+  const out = arr.slice();
+  for (let i = out.length - 1; i > 0; i--) {
+    const j = Math.floor(rng() * (i + 1));
+    const t = out[i];
+    out[i] = out[j];
+    out[j] = t;
+  }
+  return out;
+}
+
+/** Pillars: a colonnade at the four inset quadrants of the room. */
+function featPillars(ctx: FeatureCtx): boolean {
+  const { b, room, rng } = ctx;
+  const gx = Math.floor(room.wx / TILE);
+  const gz = Math.floor(room.wz / TILE);
+  const offX = room.w >= 7 ? 2 : 1;
+  const offZ = room.h >= 6 ? 2 : 1;
+  const cells: Array<{ x: number; z: number }> = [];
+  for (const dx of [-offX, offX]) {
+    for (const dz of [-offZ, offZ]) {
+      if (ctx.free(gx + dx, gz + dz)) cells.push({ x: gx + dx, z: gz + dz });
+    }
+  }
+  if (cells.length < 2) {
+    cells.length = 0;
+    for (const dx of [-1, 1]) {
+      for (const dz of [-1, 0, 1]) {
+        if (ctx.free(gx + dx, gz + dz)) {
+          cells.push({ x: gx + dx, z: gz + dz });
+          break;
+        }
+      }
+    }
+  }
+  if (cells.length === 0) return false;
+  const h = room.ceiling;
+  for (const c of cells) {
+    const p = cellCenter(c.x, c.z);
+    const tilt = (rng() - 0.5) * 0.05;
+    ctx.claim(c.x, c.z);
+    b.addBox('concrete', 0.84, 0.22, 0.84, p.x, 0.11, p.z, { uv: 0.4, ry: tilt });
+    b.addBox('concrete', 0.58, h - 0.52, 0.58, p.x, 0.22 + (h - 0.52) / 2, p.z, { uv: 0.34, ry: tilt });
+    b.addBox('darkMetal', 0.66, 0.14, 0.66, p.x, 1.0, p.z, { uv: 0.6 });
+    b.addBox('hazard', 0.665, 0.24, 0.665, p.x, 1.21, p.z, { uv: 0.9 });
+    b.addBox('trimMetal', 0.72, 0.16, 0.72, p.x, h - 0.38, p.z, { uv: 0.6 });
+    b.addBox('concrete', 0.9, 0.28, 0.9, p.x, h - 0.14, p.z, { uv: 0.4 });
+    if (rng() < 0.6) b.addCylinder('rust', 0.035, 0.035, h, 6, p.x + 0.32, h / 2, p.z - 0.12, { uv: 0.6 });
+    b.colliders.push({ minX: p.x - 0.36, maxX: p.x + 0.36, minZ: p.z - 0.36, maxZ: p.z + 0.36, minY: 0, maxY: h, tag: 'pillar' });
+  }
+  return true;
+}
+
+/** Suspended ceiling: a dropped tile grid below the real slab with missing and sagging panels. */
+function featSuspended(ctx: FeatureCtx): boolean {
+  const { b, room, grid, rng } = ctx;
+  const yDrop = room.ceiling - 0.62;
+  const step = 1.6;
+  const roomW = room.w * TILE;
+  const roomD = room.h * TILE;
+  const nx = Math.max(1, Math.floor((roomW - 0.2) / step));
+  const nz = Math.max(1, Math.floor((roomD - 0.2) / step));
+  const mx = (roomW - nx * step) / 2;
+  const mz = (roomD - nz * step) / 2;
+  const x0 = room.minX + mx;
+  const z0 = room.minZ + mz;
+  const holeX = Math.floor(rng() * nx);
+  const holeZ = Math.floor(rng() * nz);
+  const panelKey: BucketKey = THEME_WALL[room.theme];
+  const cellHas = (wx: number, wz: number): boolean => tileAt(grid, Math.floor(wx / TILE), Math.floor(wz / TILE)) === Tile.Room;
+  // Main runners (T-bars).
+  for (let ix = 0; ix <= nx; ix++) b.addBox('trimMetal', 0.055, 0.07, nz * step, x0 + ix * step, yDrop, z0 + (nz * step) / 2, { uv: 0.7 });
+  for (let iz = 0; iz <= nz; iz++) b.addBox('trimMetal', nx * step, 0.06, 0.055, x0 + (nx * step) / 2, yDrop - 0.03, z0 + iz * step, { uv: 0.7 });
+  let panels = 0;
+  for (let ix = 0; ix < nx; ix++) {
+    for (let iz = 0; iz < nz; iz++) {
+      const px = x0 + (ix + 0.5) * step;
+      const pz = z0 + (iz + 0.5) * step;
+      if (!cellHas(px, pz)) continue;
+      const roll = rng();
+      if ((ix === holeX && iz === holeZ) || roll < 0.18) continue;
+      const droop = roll > 0.88 ? 0.18 + rng() * 0.34 : 0;
+      b.addBox(panelKey, step - 0.1, 0.045, step - 0.1, px, yDrop - 0.07 - droop, pz, { uv: 0.3 });
+      panels++;
+      if (droop > 0) {
+        b.addCylinder('darkMetal', 0.012, 0.012, 0.55, 5, px - 0.5, yDrop - 0.1, pz + 0.3, { uv: 0.6 });
+        b.addCylinder('darkMetal', 0.012, 0.012, 0.4, 5, px + 0.52, yDrop - 0.06, pz - 0.35, { uv: 0.6 });
+      }
+    }
+  }
+  if (panels === 0) return false;
+  // Open dark cavity above the missing tile, plus a loose hanging fixture.
+  const hx = x0 + (Math.min(holeX, nx - 1) + 0.5) * step;
+  const hz = z0 + (Math.min(holeZ, nz - 1) + 0.5) * step;
+  b.addBox('rubber', step - 0.06, yDrop + 0.5 - 0.1, step - 0.06, hx, (yDrop + room.ceiling) / 2 + 0.08, hz, { uv: 0.4 });
+  b.addCylinder('rust', 0.03, 0.03, 1.25, 6, hx + 0.4, yDrop - 0.5, hz - 0.3, { uv: 0.6, rz: 0.22 });
+  b.addBox('darkMetal', 0.5, 0.1, 0.14, hx + 0.52, yDrop - 1.14, hz - 0.42, { uv: 0.6, ry: 0.4 });
+  // Loose wires from the slab to the grid.
+  for (let i = 0; i < 3; i++) {
+    const wx = room.minX + 0.6 + rng() * (roomW - 1.2);
+    const wz = room.minZ + 0.6 + rng() * (roomD - 1.2);
+    if (!cellHas(wx, wz)) continue;
+    b.addCylinder('rubber', 0.014, 0.014, 0.64, 5, wx, yDrop + 0.32, wz, { uv: 0.6 });
+  }
+  return true;
+}
+
+/** Flooded floor: a shallow water sheet with silt, ripples, a sump pump and floating debris. */
+function featFlooded(ctx: FeatureCtx): boolean {
+  const { b, room, grid, rng } = ctx;
+  let wet = 0;
+  for (let z = room.z; z < room.z + room.h; z++) {
+    for (let x = room.x; x < room.x + room.w; x++) {
+      if (tileAt(grid, x, z) !== Tile.Room) continue;
+      const p = cellCenter(x, z);
+      b.addBox('glass', TILE - 0.04, 0.03, TILE - 0.04, p.x, 0.075, p.z, { uv: 0.3 });
+      wet++;
+    }
+  }
+  if (wet === 0) return false;
+  for (let i = 0; i < 14; i++) {
+    const wx = room.minX + 0.4 + rng() * (room.w * TILE - 0.8);
+    const wz = room.minZ + 0.4 + rng() * (room.h * TILE - 0.8);
+    if (tileAt(grid, Math.floor(wx / TILE), Math.floor(wz / TILE)) !== Tile.Room) continue;
+    const k: BucketKey = rng() < 0.5 ? 'rubber' : 'trimMetal';
+    b.addBox(k, 0.35 + rng() * 0.9, 0.012, 0.25 + rng() * 0.5, wx, 0.096, wz, { ry: rng() * PI, uv: 0.4 });
+  }
+  // Sump pump on a claimed floor cell.
+  const gx = Math.floor(room.wx / TILE);
+  const gz = Math.floor(room.wz / TILE);
+  let pump: { x: number; z: number } | null = null;
+  for (const dx of [1, -1, 2, -2]) {
+    for (const dz of [1, -1, 0, 2, -2]) {
+      if (ctx.free(gx + dx, gz + dz)) {
+        pump = { x: gx + dx, z: gz + dz };
+        break;
+      }
+    }
+    if (pump) break;
+  }
+  if (pump) {
+    ctx.claim(pump.x, pump.z);
+    const p = cellCenter(pump.x, pump.z);
+    const h = room.ceiling;
+    b.addBox('greenMetal', 0.62, 0.72, 0.56, p.x, 0.42, p.z, { uv: 0.5 });
+    b.addBox('rust', 0.5, 0.06, 0.46, p.x, 0.8, p.z, { uv: 0.7 });
+    b.addCylinder('rust', 0.075, 0.075, h - 0.5, 8, p.x + 0.1, 0.8 + (h - 0.5) / 2, p.z - 0.14, { uv: 0.6 });
+    b.addCylinder('darkMetal', 0.11, 0.11, 0.09, 10, p.x + 0.1, 1.35, p.z - 0.14, { uv: 0.7 });
+    b.addBox('hazard', 0.36, 0.16, 0.02, p.x - 0.05, 0.5, p.z + 0.29, { uv: 0.9 });
+    b.colliders.push({ minX: p.x - 0.36, maxX: p.x + 0.36, minZ: p.z - 0.33, maxZ: p.z + 0.33, minY: 0, maxY: 0.9, tag: 'pump' });
+  }
+  // Floating pallets slowly turning in the water.
+  for (let i = 0; i < 2; i++) {
+    const p = roomCells(room).filter((c) => tileAt(grid, c.x, c.z) === Tile.Room && Math.floor(rng() * 5) === 0)[0];
+    if (!p) continue;
+    const w = cellCenter(p.x, p.z);
+    const ry = rng() * PI;
+    for (let k = 0; k < 5; k++) {
+      b.addBox('wood', 1.15, 0.035, 0.16, w.x, 0.12, w.z + (k - 2) * 0.22, { ry, uv: 0.5 });
+    }
+    for (let k = 0; k < 3; k++) b.addBox('wood', 0.12, 0.05, 1.02, w.x + (k - 1) * 0.45, 0.16, w.z, { ry, uv: 0.5 });
+  }
+  return true;
+}
+
+/** Catwalk: an overhead steel walkway with railings, hangers and a ladder. */
+function featCatwalk(ctx: FeatureCtx): boolean {
+  const { b, room, rng } = ctx;
+  const y = room.ceiling - 1.42;
+  if (y < 2.6) return false;
+  const ax = room.w >= room.h;
+  const a0 = ax ? room.wx : room.wz;
+  const cBase = (ax ? room.wz : room.wx) + (rng() - 0.5) * 1.1;
+  const span = ((ax ? room.w : room.h) * TILE) - 0.7;
+  const deckW = 1.25;
+  const put = (key: BucketKey, len: number, h: number, wid: number, a: number, yc: number, c: number, opts: { uv?: number } = {}): void => {
+    if (ax) b.addBox(key, len, h, wid, a, yc, c, { uv: opts.uv ?? 0.6 });
+    else b.addBox(key, wid, h, len, c, yc, a, { uv: opts.uv ?? 0.6 });
+  };
+  const beamA = (key: BucketKey, r: number, a1: number, y1: number, c1: number, a2: number, y2: number, c2: number): void => {
+    if (ax) b.addBeam(key, r, a1, y1, c1, a2, y2, c2, 6);
+    else b.addBeam(key, r, c1, y1, a1, c2, y2, a2, 6);
+  };
+  // Girders and tread plate.
+  put('darkMetal', span, 0.18, 0.1, a0, y, cBase - deckW / 2, { uv: 0.6 });
+  put('darkMetal', span, 0.18, 0.1, a0, y, cBase + deckW / 2, { uv: 0.6 });
+  put('trimMetal', span, 0.07, deckW, a0, y + 0.11, cBase, { uv: 0.45 });
+  for (let i = -4; i <= 4; i++) put('darkMetal', 0.055, 0.03, deckW - 0.1, a0 + (i / 4.4) * (span / 2), y + 0.16, cBase, { uv: 0.7 });
+  put('hazard', span, 0.05, 0.12, a0, y + 0.13, cBase - deckW / 2 + 0.06, { uv: 1 });
+  put('hazard', span, 0.05, 0.12, a0, y + 0.13, cBase + deckW / 2 - 0.06, { uv: 1 });
+  // Railings.
+  for (const sz of [-1, 1]) {
+    const c = cBase + sz * (deckW / 2 - 0.02);
+    put('trimMetal', span, 0.055, 0.055, a0, y + 1.16, c, { uv: 0.6 });
+    put('trimMetal', span, 0.045, 0.045, a0, y + 0.64, c, { uv: 0.6 });
+    for (let i = 0; i <= 6; i++) put('trimMetal', 0.055, 1.06, 0.055, a0 - span / 2 + (i / 6) * span, y + 0.64, c, { uv: 0.6 });
+  }
+  // Hangers to the ceiling.
+  for (const fa of [-0.36, 0.36]) {
+    for (const sz of [-1, 1]) {
+      const len = room.ceiling - y - 0.12;
+      const c = cBase + sz * deckW / 2;
+      if (ax) b.addCylinder('rust', 0.022, 0.022, len, 5, a0 + fa * span, y + 0.14 + len / 2, c, { uv: 0.6 });
+      else b.addCylinder('rust', 0.022, 0.022, len, 5, c, y + 0.14 + len / 2, a0 + fa * span, { uv: 0.6 });
+    }
+  }
+  // Ladder at one end, down to the floor.
+  const la = a0 + span / 2 - 0.35;
+  const lc = cBase + deckW / 2 - 0.12;
+  const ladderH = y + 0.1;
+  for (const o of [-0.22, 0.22]) {
+    if (ax) b.addCylinder('rust', 0.026, 0.026, ladderH, 6, la, ladderH / 2 + 0.06, lc + o, { uv: 0.6 });
+    else b.addCylinder('rust', 0.026, 0.026, ladderH, 6, lc + o, ladderH / 2 + 0.06, la, { uv: 0.6 });
+  }
+  for (let yy = 0.36; yy < ladderH - 0.1; yy += 0.32) put('trimMetal', 0.04, 0.035, 0.44, la, yy, lc, { uv: 0.7 });
+  beamA('hazard', 0.018, a0 - span / 2, y + 0.2, cBase, a0 - span / 2, y + 0.2, cBase + deckW / 2);
+  return true;
+}
+
+/** Stairwell: a steel staircase climbing to a ceiling hatch landing, with railings and fence. */
+function featStairwell(ctx: FeatureCtx): boolean {
+  const { b, room, rng } = ctx;
+  const ax = room.w >= room.h;
+  const L = (ax ? room.w : room.h) * TILE;
+  const W = (ax ? room.h : room.w) * TILE;
+  const run = Math.min(4.3, L - 1.7);
+  if (run < 2.4) return false;
+  const stripW = 1.16;
+  const aCenter = ax ? room.wx : room.wz;
+  const cCenter = ax ? room.wz : room.wx;
+  const lanes = W >= 3 * TILE - 0.2 ? [-1.02, 1.02] : [0, -0.85, 0.85];
+  let chosen: { start: number; lane: number; dir: 1 | -1 } | null = null;
+  for (const dir of shuffled<1 | -1>(rng, [1, -1])) {
+    for (const lane of lanes) {
+      const startEdge = dir > 0 ? aCenter - L / 2 + 0.4 : aCenter + L / 2 - 0.4;
+      const cs: Array<{ x: number; z: number }> = [];
+      let ok = true;
+      const n = Math.ceil((run + 0.4) / TILE) + 1;
+      for (let k = 0; k <= n; k++) {
+        const along = startEdge + dir * Math.min(run, k * TILE + 0.4);
+        const wx = ax ? along : cCenter + lane;
+        const wz = ax ? cCenter + lane : along;
+        const gx = Math.floor(wx / TILE);
+        const gz = Math.floor(wz / TILE);
+        if (!ctx.free(gx, gz)) {
+          ok = false;
+          break;
+        }
+        cs.push({ x: gx, z: gz });
+      }
+      if (ok) {
+        chosen = { start: startEdge, lane, dir };
+        for (const c of cs) ctx.claim(c.x, c.z);
+        break;
+      }
+    }
+    if (chosen) break;
+  }
+  if (!chosen) return false;
+  const { start, lane, dir } = chosen;
+  const cMid = cCenter + lane;
+  const put = (key: BucketKey, len: number, h: number, wid: number, a: number, yc: number, c: number, opts: { uv?: number } = {}): void => {
+    if (ax) b.addBox(key, len, h, wid, a, yc, c, { uv: opts.uv ?? 0.6 });
+    else b.addBox(key, wid, h, len, c, yc, a, { uv: opts.uv ?? 0.6 });
+  };
+  const steps = 11;
+  const tread = run / steps;
+  const rise = 2.55 / steps;
+  const yTop = 2.55;
+  for (const off of [-stripW / 2 - 0.03, stripW / 2 + 0.03]) {
+    const c = cMid + off;
+    const a1 = start, a2 = start + dir * run;
+    if (ax) b.addBeam('darkMetal', 0.075, a1, 0.08, c, a2, yTop + 0.05, c, 6);
+    else b.addBeam('darkMetal', 0.075, c, 0.08, a1, c, yTop + 0.05, a2, 6);
+  }
+  for (let i = 0; i < steps; i++) {
+    const a = start + dir * (i + 0.5) * tread;
+    const y = (i + 1) * rise;
+    put('trimMetal', tread + 0.05, 0.05, stripW, a, y, cMid, { uv: 0.5 });
+    put(i % 2 === 0 ? 'hazard' : 'darkMetal', 0.04, 0.04, stripW, a + dir * (tread / 2 - 0.03), y - 0.045, cMid, { uv: 0.9 });
+    if (i % 2 === 0) {
+      for (const off of [-stripW / 2 + 0.05, stripW / 2 - 0.05]) put('darkMetal', 0.06, 0.98, 0.06, a, y + 0.5, cMid + off, { uv: 0.6 });
+    }
+  }
+  // Handrails and newel posts at the base.
+  for (const off of [-stripW / 2 + 0.05, stripW / 2 - 0.05]) {
+    const c = cMid + off;
+    const aBase = start + dir * 0.16;
+    const aEnd = start + dir * run;
+    put('trimMetal', 0.075, 1.12, 0.075, aBase, 0.6, c, { uv: 0.6 });
+    for (const ry of [0.98, 0.52]) {
+      if (ax) b.addBeam('trimMetal', 0.032, aBase, 1.16 + ry - 0.5, c, aEnd, yTop + ry, c, 6);
+      else b.addBeam('trimMetal', 0.032, c, 1.16 + ry - 0.5, aBase, c, yTop + ry, aEnd, 6);
+    }
+  }
+  put('hazard', 0.1, 0.05, stripW, start + dir * 0.12, 0.06, cMid, { uv: 1 });
+  // Top landing.
+  const landLen = 1.55;
+  const landA = start + dir * (run + landLen / 2 - 0.06);
+  const landEnd = start + dir * (run + landLen);
+  put('trimMetal', landLen, 0.07, stripW + 0.12, landA, yTop, cMid, { uv: 0.45 });
+  put('hazard', landLen, 0.06, stripW + 0.16, landA, yTop - 0.055, cMid, { uv: 0.9 });
+  for (const da of [-landLen / 2 + 0.1, landLen / 2 - 0.1]) {
+    for (const off of [-stripW / 2, stripW / 2]) put('rust', 0.07, yTop, 0.07, landA + dir * da, yTop / 2, cMid + off, { uv: 0.6 });
+  }
+  for (const off of [-stripW / 2 + 0.02, stripW / 2 - 0.02]) {
+    const c = cMid + off;
+    const a1 = start + dir * run;
+    for (const ry of [0.5, 1.0]) {
+      if (ax) b.addBeam('trimMetal', 0.03, a1, yTop + ry, c, landEnd, yTop + ry, c, 6);
+      else b.addBeam('trimMetal', 0.03, c, yTop + ry, a1, c, yTop + ry, landEnd, 6);
+    }
+    put('trimMetal', 0.06, 1.05, 0.06, landEnd - dir * 0.04, yTop + 0.52, c, { uv: 0.6 });
+    put('trimMetal', 0.06, 1.05, 0.06, landA, yTop + 0.52, c, { uv: 0.6 });
+  }
+  for (const ry of [0.5, 1.0]) put('trimMetal', 0.055, 0.055, stripW + 0.06, landEnd, yTop + ry, cMid, { uv: 0.6 });
+  // Ceiling hatch above the landing with a short ladder.
+  const ceilY = room.ceiling;
+  put('rubber', 1.15, 0.06, 0.95, landA, ceilY - 0.05, cMid, { uv: 0.4 });
+  for (const sc of [-1, 1]) put('trimMetal', 1.3, 0.14, 0.09, landA, ceilY - 0.12, cMid + sc * 0.52, { uv: 0.6 });
+  for (const sa of [-1, 1]) put('trimMetal', 0.09, 0.14, 1.1, landA + sa * 0.62, ceilY - 0.12, cMid, { uv: 0.6 });
+  const ladderTop = ceilY - 0.2;
+  const ladderH = ladderTop - yTop;
+  for (const off of [-0.21, 0.21]) put('trimMetal', 0.035, ladderH, 0.035, landA - dir * 0.36, yTop + ladderH / 2 + 0.03, cMid + off, { uv: 0.6 });
+  for (let yy = yTop + 0.36; yy < ladderTop - 0.08; yy += 0.32) put('trimMetal', 0.04, 0.035, 0.46, landA - dir * 0.36, yy, cMid, { uv: 0.7 });
+  // Floor collider under the run so the player cannot walk through the staircase.
+  const aMin = Math.min(start, landEnd) - 0.15;
+  const aMax = Math.max(start, landEnd) + 0.15;
+  const cMin = cMid - stripW / 2 - 0.08;
+  const cMax = cMid + stripW / 2 + 0.08;
+  if (ax) b.colliders.push({ minX: aMin, maxX: aMax, minZ: cMin, maxZ: cMax, minY: 0, maxY: 1.2, tag: 'stairwell' });
+  else b.colliders.push({ minX: cMin, maxX: cMax, minZ: aMin, maxZ: aMax, minY: 0, maxY: 1.2, tag: 'stairwell' });
+  return true;
+}
+
+/** Collapsed wall: a dark breach in a corner, broken blocks and a rubble mound with rebar. */
+function featCollapsed(ctx: FeatureCtx): boolean {
+  const { b, room, rng } = ctx;
+  const gx = Math.floor(room.wx / TILE);
+  const gz = Math.floor(room.wz / TILE);
+  let corner: { x: number; z: number; sx: 1 | -1; sz: 1 | -1 } | null = null;
+  for (const [sx, sz] of shuffled<[1 | -1, 1 | -1]>(rng, [[-1, -1], [1, -1], [-1, 1], [1, 1]])) {
+    for (const inset of [0, 1]) {
+      const cx = (sx < 0 ? room.x + inset : room.x + room.w - 1 - inset);
+      const cz = (sz < 0 ? room.z + inset : room.z + room.h - 1 - inset);
+      if (ctx.free(cx, cz)) {
+        corner = { x: cx, z: cz, sx, sz };
+        break;
+      }
+    }
+    if (corner) break;
+  }
+  if (!corner) return false;
+  ctx.claim(corner.x, corner.z);
+  const p = cellCenter(corner.x, corner.z);
+  const ox = corner.sx < 0 ? 1 : -1;
+  const oz = corner.sz < 0 ? 1 : -1;
+  const wallX = corner.sx < 0 ? room.minX : room.maxX;
+  const wallZ = corner.sz < 0 ? room.minZ : room.maxZ;
+  const bx = p.x + ox * 0.62;
+  const bz = p.z + oz * 0.62;
+  // Dark breach on the boundary wall behind the rubble.
+  b.addBox('rubber', 0.22, 2.55, 2.5, wallX - corner.sx * 0.02, 1.32, p.z + oz * 0.2, { uv: 0.3 });
+  b.addBox('rubber', 2.3, 2.35, 0.22, p.x + ox * 0.2, 1.42, wallZ - corner.sz * 0.02, { uv: 0.3 });
+  // Jagged broken blocks framing the breach.
+  for (let i = 0; i < 9; i++) {
+    const along = (rng() - 0.5) * 2.5;
+    const y = 0.3 + rng() * 2.7;
+    const onX = rng() < 0.5;
+    if (onX) b.addBox(rng() < 0.5 ? 'concrete' : 'plaster', 0.34, 0.28 + rng() * 0.3, 0.34, wallX - corner.sx * 0.12, y, p.z + oz * 0.2 + along, { ry: rng() * 0.8, uv: 0.4 });
+    else b.addBox(rng() < 0.5 ? 'concrete' : 'plaster', 0.3 + rng() * 0.34, 0.3 + rng() * 0.26, 0.34, p.x + ox * 0.2 + along, y, wallZ - corner.sz * 0.12, { ry: rng() * 0.8, uv: 0.4 });
+  }
+  // Dust drift on the floor.
+  b.addBox('plaster', 2.5, 0.016, 2.0, bx, 0.018, bz, { ry: 0.3, uv: 0.35 });
+  b.addBox('plaster', 1.3, 0.014, 1.6, p.x - ox * 0.5, 0.02, p.z - oz * 0.35, { ry: -0.5, uv: 0.35 });
+  // Rubble mound: stacked, rotated concrete chunks.
+  for (let i = 0; i < 18; i++) {
+    const layer = i < 11 ? 0 : 1;
+    const s = 0.28 + rng() * 0.46;
+    const rx = (rng() - 0.5) * 1.9 * (layer ? 0.62 : 1);
+    const rz = (rng() - 0.5) * 1.7 * (layer ? 0.62 : 1);
+    const key: BucketKey = i % 4 === 0 ? 'rust' : i % 5 === 0 ? 'plaster' : 'concrete';
+    b.addBox(key, s * 1.3, s * 0.7, s, bx + rx, s * 0.34 + layer * 0.42, bz + rz, { ry: rng() * PI, uv: 0.45 });
+  }
+  // A fallen slab leaning on the heap, and bent rebar.
+  b.addBox('concrete', 1.5, 0.12, 0.95, bx - ox * 0.25, 0.72, bz - oz * 0.2, { ry: 0.55, uv: 0.4 });
+  b.addBox('concrete', 1.1, 0.1, 0.7, bx + ox * 0.15, 0.98, bz - oz * 0.1, { ry: 1.15, uv: 0.4 });
+  for (let i = 0; i < 6; i++) {
+    const sx = bx + (rng() - 0.5) * 1.2;
+    const sz = bz + (rng() - 0.5) * 1.1;
+    const dirX = ox * (0.35 + rng() * 0.55) + (rng() - 0.5) * 0.4;
+    const dirZ = oz * (0.35 + rng() * 0.55) + (rng() - 0.5) * 0.4;
+    b.addBeam('rust', 0.022, sx, 0.45 + rng() * 0.5, sz, sx + dirX, 1.2 + rng() * 0.9, sz + dirZ, 5);
+  }
+  // Exposed rebar curling out of the broken wall.
+  for (let i = 0; i < 4; i++) {
+    const y = 1.2 + rng() * 1.4;
+    if (i % 2 === 0) b.addBeam('rust', 0.02, wallX, y, p.z + oz * 0.2 + (rng() - 0.5) * 1.4, wallX - corner.sx * (0.6 + rng() * 0.5), y + (rng() - 0.3) * 0.7, p.z + oz * 0.2 + (rng() - 0.5) * 1.6, 5);
+    else b.addBeam('rust', 0.02, p.x + ox * 0.2 + (rng() - 0.5) * 1.4, y, wallZ, p.x + ox * 0.2 + (rng() - 0.5) * 1.6, y + (rng() - 0.3) * 0.7, wallZ - corner.sz * (0.6 + rng() * 0.5), 5);
+  }
+  b.colliders.push({ minX: bx - 1.05, maxX: bx + 1.05, minZ: bz - 1.0, maxZ: bz + 1.0, minY: 0, maxY: 1.05, tag: 'rubble' });
+  return true;
+}
+
+/** Dead end: a doorway bricked shut with missing bricks, crooked boards and a warning sign. */
+function featDeadend(ctx: FeatureCtx): boolean {
+  const { b, room, grid, rng, labels } = ctx;
+  const dirs: Array<{ dx: number; dz: number; side: 'n' | 'e' | 's' | 'w' }> = [
+    { dx: 0, dz: -1, side: 'n' },
+    { dx: 1, dz: 0, side: 'e' },
+    { dx: 0, dz: 1, side: 's' },
+    { dx: -1, dz: 0, side: 'w' },
+  ];
+  const options: Array<{ x: number; z: number; side: 'n' | 'e' | 's' | 'w' }> = [];
+  for (let z = room.z; z < room.z + room.h; z++) {
+    for (let x = room.x; x < room.x + room.w; x++) {
+      if (!ctx.free(x, z)) continue;
+      for (const d of dirs) {
+        if (tileAt(grid, x + d.dx, z + d.dz) === Tile.Void) options.push({ x, z, side: d.side });
+      }
+    }
+  }
+  if (options.length === 0) return false;
+  const c = pick(rng, options);
+  ctx.claim(c.x, c.z);
+  const s = wallSpotFromCell(room, c, c.side, 0.14);
+  // Black recess behind the brickwork.
+  lb(b, 'rubber', s, 1.62, 2.62, 0.05, 0, 1.31, 0.015, { uv: 0.3 });
+  // Steel frame.
+  for (const sx of [-1, 1]) lb(b, 'darkMetal', s, 0.17, 2.66, 0.3, sx * 0.9, 1.33, 0.08, { uv: 0.6 });
+  lb(b, 'darkMetal', s, 2.0, 0.19, 0.3, 0, 2.72, 0.08, { uv: 0.6 });
+  lb(b, 'rust', s, 1.86, 0.3, 0.1, 0, 0.17, 0.1, { uv: 0.8 });
+  // Brick infill with a ragged missing patch.
+  const holeX = 0.05 + (rng() - 0.5) * 0.35;
+  const holeY = 1.1 + rng() * 0.55;
+  const rowH = 0.155;
+  for (let row = 0; row < 14; row++) {
+    const y = 0.36 + row * rowH;
+    const cols = 5;
+    for (let col = 0; col < cols; col++) {
+      const lx = -0.68 + col * 0.34 + (row % 2 === 0 ? -0.06 : 0.08);
+      if (lx < -0.8 || lx > 0.8) continue;
+      const d2 = ((lx - holeX) / 0.46) ** 2 + ((y - holeY) / 0.62) ** 2;
+      if (d2 < 1 && rng() < 0.82) continue;
+      if (rng() < 0.06) continue;
+      const key: BucketKey = rng() < 0.7 ? 'rust' : rng() < 0.5 ? 'concrete' : 'wood';
+      lb(b, key, s, 0.315, rowH - 0.022, 0.15, lx + (rng() - 0.5) * 0.025, y, 0.1 + rng() * 0.04, { ry: (rng() - 0.5) * 0.04, uv: 0.7 });
+    }
+  }
+  // Broken bricks and mortar dust on the floor.
+  for (let i = 0; i < 6; i++) {
+    const lx = (rng() - 0.5) * 1.5;
+    const lz = 0.35 + rng() * 0.55;
+    lb(b, i % 2 === 0 ? 'rust' : 'concrete', s, 0.16, 0.09, 0.14, lx, 0.055, lz, { ry: rng() * PI, uv: 0.6 });
+  }
+  lb(b, 'plaster', s, 1.7, 0.012, 0.7, 0, 0.03, 0.42, { uv: 0.35 });
+  // Crooked planks nailed across the frame.
+  lb(b, 'wood', s, 2.05, 0.2, 0.055, 0.02, 1.0, 0.24, { ry: 0.09, uv: 0.55 });
+  lb(b, 'wood', s, 2.0, 0.18, 0.05, -0.03, 1.36, 0.25, { ry: -0.14, uv: 0.55 });
+  lb(b, 'wood', s, 1.7, 0.17, 0.05, 0.04, 0.68, 0.24, { ry: 0.2, uv: 0.55 });
+  lb(b, 'hazard', s, 1.9, 0.12, 0.02, 0, 1.88, 0.2, { ry: -0.07, uv: 1 });
+  // Warning plate above the frame.
+  const tex = makeLabelTexture(['NO EXIT', 'SEALED 1998'], {
+    width: 512,
+    height: 192,
+    sub: `STRUCTURAL FAILURE · ${FEATURE_LABEL.deadend}`,
+    accent: '#ff5145',
+  });
+  const [px, pz] = localXZ(s, 0, 0.22);
+  labels.push(makeLabelPlane(tex, 1.25, 0.47, px, 2.52 + 0.03, pz, s.rot));
+  return true;
+}
+
+const FEATURE_BUILDERS: Record<RoomFeature, (ctx: FeatureCtx) => boolean> = {
+  pillars: featPillars,
+  suspended: featSuspended,
+  flooded: featFlooded,
+  catwalk: featCatwalk,
+  stairwell: featStairwell,
+  collapsed: featCollapsed,
+  deadend: featDeadend,
+};
+
+// ---------------------------------------------------------------------------
 // Decorative themed kits
 // ---------------------------------------------------------------------------
 
-type KitFn = (b: WorldBuilder, s: WallSpot, rng: RNG) => void;
+type KitFn = (b: WorldBuilder, s: WallSpot, rng: RNG, ceiling: number) => void;
 
 const chair = (b: WorldBuilder, s: WallSpot, rng: RNG, lx = 0, lz = 0, collide = true): void => {
   const seatKey: BucketKey = rng() < 0.35 ? 'fabric' : 'plastic';
@@ -727,16 +1238,16 @@ const kitHydro: KitFn[] = [
     lcyl(b, 'trimMetal', s, 0.07, 0.07, 0.06, 12, 0.78, 1.2, -0.24, { rx: HALF });
     for (let i = 0; i < 4; i++) lb(b, 'foliage', s, 0.2, 0.02, 0.12, -0.6 + i * 0.4, 0.6, 0.34, { ry: i * 0.7 });
   },
-  (b, s, rng) => {
-    // Hanging vines from ceiling (non-solid, adds depth).
+  (b, s, rng, ceiling) => {
+    // Hanging vines from this room's own ceiling (non-solid, adds depth).
     for (let i = 0; i < 7; i++) {
       const lx = (rng() - 0.5) * 1.8;
       const lz = (rng() - 0.5) * 0.5;
-      const len = 0.8 + rng() * 1.4;
-      lbeam(b, 'foliage', s, 0.022, lx, ROOM_H - 0.05, lz - 0.2, lx + (rng() - 0.5) * 0.4, ROOM_H - len, lz + (rng() - 0.5) * 0.3, 5);
-      lb(b, 'foliage', s, 0.14, 0.02, 0.2, lx * 0.9, ROOM_H - len, lz, { ry: rng() * 3 });
+      const len = 0.8 + rng() * Math.max(0.8, ceiling - 1.6);
+      lbeam(b, 'foliage', s, 0.022, lx, ceiling - 0.05, lz - 0.2, lx + (rng() - 0.5) * 0.4, ceiling - len, lz + (rng() - 0.5) * 0.3, 5);
+      lb(b, 'foliage', s, 0.14, 0.02, 0.2, lx * 0.9, ceiling - len, lz, { ry: rng() * 3 });
     }
-    lb(b, 'rust', s, 1.7, 0.06, 0.08, 0, ROOM_H - 0.28, -0.22);
+    lb(b, 'rust', s, 1.7, 0.06, 0.08, 0, ceiling - 0.28, -0.22);
   },
   (b, s) => {
     // Wheelbarrow / cart with soil sacks.
@@ -942,7 +1453,7 @@ function buildWallPoster(b: WorldBuilder, s: WallSpot, theme: Theme, labels: THR
 // ---------------------------------------------------------------------------
 
 export function buildProps(b: WorldBuilder, layout: Layout, seed: number, labels: THREE.Object3D[]): void {
-  const rng = mulberryish(seed & 0xffff, (layout.seedNum & 0xffff) + 3.7);
+  void seed;
   const grid = layout.grid;
   const occupied = new Set(layout.reserved);
   const blocked = new Set<string>();
@@ -967,7 +1478,7 @@ export function buildProps(b: WorldBuilder, layout: Layout, seed: number, labels
   buildCorePedestal(b, layout.archive.core);
   buildArchiveFrame(b, layout, labels);
 
-  const takeCell = (room: Room, wallOnly: boolean, allowWallInset = 0.42): WallSpot | null => {
+  const takeCell = (rng: RNG, room: Room, wallOnly: boolean, allowWallInset = 0.42): WallSpot | null => {
     const candidates: Array<{ x: number; z: number; sides: Array<'n' | 'e' | 's' | 'w'> }> = [];
     for (const c of roomCells(room)) {
       const key = `${c.x},${c.z}`;
@@ -987,48 +1498,60 @@ export function buildProps(b: WorldBuilder, layout: Layout, seed: number, labels
     if (c.sides.length > 0) {
       const side = pick(rng, c.sides);
       const inset = allowWallInset + range(rng, -0.08, 0.16);
-      const s = wallSpotFromCell(room, c, side, Math.max(0.06, inset));
-      // Small slip along the wall stays inside the cell footprint.
-      return s;
+      return wallSpotFromCell(room, c, side, Math.max(0.06, inset));
     }
     const p = cellCenter(c.x, c.z);
     const spot: WallSpot = { x: p.x + range(rng, -0.14, 0.14), z: p.z + range(rng, -0.14, 0.14), rot: rng() * PI * 2, side: 'free', roomId: room.id, cellX: c.x, cellZ: c.z };
     return spot;
   };
 
-  // Room signs, wall posters and themed decoration.
+  // Each room is dressed from its own seed: structural feature, poster, then its planned prop kits.
   for (const room of layout.rooms) {
+    const rng = mulberry32((room.layoutSeed ^ 0x9e3779b9) >>> 0);
     if (room.id !== layout.archiveRoomId) addRoomSign(labels, room, layout);
-    // Prefer a wall cell for the poster if available.
-    const posterSpot = takeCell(room, true, 0.07);
-    if (posterSpot) {
-      buildWallPoster(b, posterSpot, room.theme, labels);
-    }
-  }
 
-  for (const room of layout.rooms) {
+    const freeCell = (x: number, z: number): boolean => {
+      if (x < 0 || z < 0 || x >= GRID || z >= GRID) return false;
+      if (tileAt(grid, x, z) !== Tile.Room) return false;
+      if (x === room.cx && z === room.cz) return false;
+      const key = `${x},${z}`;
+      return !occupied.has(key) && !blocked.has(key);
+    };
+    const claimCell = (x: number, z: number): void => {
+      occupied.add(`${x},${z}`);
+    };
+    const ctx: FeatureCtx = { b, room, layout, labels, rng, grid, free: freeCell, claim: claimCell };
+    const built = FEATURE_BUILDERS[room.feature](ctx);
+    if (!built) {
+      // Fallback geometry: a pillar hall always fits. Identity fields stay as planned.
+      FEATURE_BUILDERS.pillars(ctx);
+    }
+
+    const posterSpot = takeCell(rng, room, true, 0.07);
+    if (posterSpot) buildWallPoster(b, posterSpot, room.theme, labels);
+
+    // The sealed archive also gets a shelving unit alongside its feature and kit.
     if (room.id === layout.archiveRoomId) {
-      // Sparse sealed archive dressing.
-      const spot = takeCell(room, true, 0.46);
+      const spot = takeCell(rng, room, true, 0.46);
       if (spot) {
         lb(b, 'wood', spot, 1.2, 1.9, 0.36, 0, 0.95, 0, { collide: true, tag: 'archive-shelf' });
-        for (let r = 0; r < 4; r++) {
-          lb(b, 'darkMetal', spot, 1.08, 0.035, 0.04, 0, 0.3 + r * 0.4, 0.18);
-        }
+        for (let r = 0; r < 4; r++) lb(b, 'darkMetal', spot, 1.08, 0.035, 0.04, 0, 0.3 + r * 0.4, 0.18);
         for (let i = 0; i < 6; i++) lb(b, 'paper', spot, 0.13 + (i % 2) * 0.04, 0.25, 0.2, -0.42 + (i % 3) * 0.36, 0.5 + Math.floor(i / 3) * 0.4, 0.06);
       }
-      continue;
     }
+
     const kit = KITS[room.theme];
-    const freeCount = roomCells(room).filter((c) => !occupied.has(`${c.x},${c.z}`) && !blocked.has(`${c.x},${c.z}`) && tileAt(grid, c.x, c.z) === 1).length;
-    const wanted = Math.max(1, Math.min(4, Math.floor(freeCount / 5) + 1));
-    const order = kit.slice().sort(() => rng() - 0.5);
+    const plan = planRoomProps(room);
+    const freeCount = roomCells(room).filter((c) => tileAt(grid, c.x, c.z) === Tile.Room && !occupied.has(`${c.x},${c.z}`) && !blocked.has(`${c.x},${c.z}`)).length;
+    const cap = room.id === layout.archiveRoomId ? 2 : plan.count;
+    const wanted = Math.max(1, Math.min(cap, Math.floor(freeCount / 3.4) + 1));
     let placed = 0;
-    for (const fn of order) {
-      if (placed >= wanted) break;
-      const spot = takeCell(room, true, 0.46) ?? takeCell(room, false, 0.42);
+    for (let k = 0; k < plan.kitIndices.length && placed < wanted; k++) {
+      const fn = kit[plan.kitIndices[k]];
+      if (!fn) continue;
+      const spot = takeCell(rng, room, true, 0.46) ?? takeCell(rng, room, false, 0.42);
       if (!spot) break;
-      fn(b, spot, rng);
+      fn(b, spot, rng, room.ceiling);
       placed++;
     }
   }

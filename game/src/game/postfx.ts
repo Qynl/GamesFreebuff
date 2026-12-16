@@ -82,12 +82,13 @@ export const FinalGradeShader = {
     uGlitch: { value: 0 },
     uFlash: { value: 0 },
     uExposure: { value: 1.18 },
-    uVignette: { value: 0.38 },
-    uGrain: { value: 0.045 },
+    uVignette: { value: 0.46 },
+    uGrain: { value: 0.05 },
     uAberration: { value: 0.0016 },
     uReduced: { value: 0 },
     uBlackout: { value: 0 },
     uScare: { value: 0 },
+    uRoomTint: { value: new THREE.Vector3(1, 1, 1) },
   },
   vertexShader: /* glsl */ `
     varying vec2 vUv;
@@ -109,6 +110,7 @@ export const FinalGradeShader = {
     uniform float uReduced;
     uniform float uBlackout;
     uniform float uScare;
+    uniform vec3 uRoomTint;
     varying vec2 vUv;
 
     float hash(vec2 p) {
@@ -191,6 +193,8 @@ export const FinalGradeShader = {
       vec3 warm = vec3(1.06, 1.0, 0.9);
       vec3 grade = mix(cold, warm, smoothstep(0.32, 0.9, l2));
       col *= mix(vec3(1.0), grade, 0.55);
+      // Per-room colour grade: every room has its own tint (teal flooded, rust collapsed, cold stairwell...).
+      col *= uRoomTint;
       col = (col - 0.5) * 1.075 + 0.5;
       col = mix(col, vec3(l2), uFear * 0.26);
       // Push color toward cyan in shadows when scanner is active would be done by wave pass.

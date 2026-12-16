@@ -1,24 +1,24 @@
 PASS layout has hydro and chapel rooms · hydro,dorm,utility,chapel,dorm,lab,chapel,intake,hydro
-PASS world point budget raised at low · 22467 points
+PASS world point budget raised at low · 29425 points
 PASS start room is measured · surveyed 7
 PASS HUD room shows measured state · INTAKE · LIFT · MEASURED
 PASS pulse in hydro room maps it · surveyed 0,7
 PASS hydro HUD shows measured state · HYDROPONICS · MEASURED
-PASS hydro pulse is active with returns · pulse true, 22467 points
-PASS pulse in chapel room maps it · surveyed 0,3,7
-PASS two rooms mapped by pulses · 3 / 9
+PASS hydro pulse is active with returns · pulse true, 29425 points
+PASS pulse in chapel room maps it · surveyed 0,3,5,7
+PASS two rooms mapped by pulses · 4 / 9
 PASS map opens
-PASS map lists measured room count · 3 / 9
-PASS map labels unmapped rooms UNMEASURED · 6 unmapped
-PASS map labels measured rooms by name · 3 measured
+PASS map lists measured room count · 4 / 9
+PASS map labels unmapped rooms UNMEASURED · 5 unmapped
+PASS map labels measured rooms by name · 4 measured
 PASS surveyAll maps every room · 9 / 9
 PASS blackout scare fires · blackout true
 PASS all six theme events run
 PASS apparition places in view
-PASS apparition is held by the stare · dist 8 m
-PASS apparition stays frozen while observed · 8 -> 8
+PASS apparition is held by the stare · dist 10.24 m
+PASS apparition stays frozen while observed · 10.24 -> 10.24
 PASS pulse dissolves the apparition · glimpse false
-PASS scare bag cycles distinct kinds · 9 distinct: whisperSweep > ghostAhead > blackout > hudGhost > glimpse > rush > stepsBehind > ghostGaze > lightKill
+PASS scare bag cycles distinct kinds · 9 distinct: hudGhost > lightKill > ghostGaze > whisperSweep > glimpse > stepsBehind > blackout > ghostAhead > rush
 PASS scare bag avoids immediate repeats · repeats 0
 PASS new audio / theme scare triggers respond
 PASS no console errors · 0 logs

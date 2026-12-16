@@ -129,3 +129,10 @@ Failure state: composure reaches zero. Summary shows seed, time, echoes, notes, 
 ## Cut list (not shipped)
 
 - Multiplayer, accounts, cloud saves, voice acting, open-world exterior, weapon combat, procedural narrative generation beyond seeded templates, bespoke controller remapping. These would dilute the single-surveyor scanner fantasy.
+
+## Final pass: room identity, scanner coverage and dread (latest)
+
+- **Scanner coverage:** a pulse now surveys the room the player is in and every room reachable within 5 walkable tiles (about 16 m) through doors and corridors. Entering a room and pulsing always measures it; the HUD shows `NAME · MEASURED`, the map and labels name it, and its dense point cloud stays lit for the rest of the run and across quality changes.
+- **Room identity:** every room differs in carved footprint, structural feature, ceiling height, fog colour and density, colour grade, prop set, event text, layout seed and geometry signature. Features: pillars, suspended ceiling, flooded floor, catwalk, stairwell, collapsed wall, dead end. No two rooms share a seed, signature or prop plan (enforced in the generator).
+- **Horror rhythm:** long quiet stretches, then a build (6.5–9.5 s) where the Still peeks at the edge of the beam, a hard silence (about 1.2 s) with ducked audio, one scare from the 9-kind shuffle bag, then a 38–62 s release. The opening quiet is 32–48 s. Theme events fire only on first visit during a quiet beat. No whisper loop, no random scan-reveal ghost.
+- **Light and atmosphere:** tighter warm breathing torch (cone 0.46 rad, reach 5.6 m), beam-aware dust, per-room practical lamp (dim, flickering), room-tinted grade, stronger vignette and grain.

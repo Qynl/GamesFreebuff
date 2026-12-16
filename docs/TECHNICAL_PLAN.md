@@ -131,3 +131,12 @@ Adaptive scale: with `?adaptive=0` absent, the game tracks a rolling FPS average
 - Headless Chromium here uses software WebGL (SwiftShader). Frame timings are relative evidence only, not real-GPU FPS.
 - Phones and Safari are not available here; responsive CSS, touch controls and reduced effects are implemented but must be labelled unverified on real devices unless tested.
 - Procedural audio varies by browser autoplay policy; first gesture unlocks it.
+
+## Final pass notes: survey memory, spatial point budget, director
+
+- **Survey reach:** `surveyReachableRooms(player, 5)` runs a walkable BFS over grid tiles (Room, Corridor, ArchiveDoor) and calls `world.surveyRoom(id)` for each reached room. `surveyRoom` marks the room rectangle (padded 0.42 m) in `LidarSystem` via `surveyRect()`: `seen = 1`, `persist = 1` on a second per-point attribute `aPersist`. Persistent points skip decay and are restored through `World.surveyedRooms` after `rebuildPointCloud`.
+- **Point budget:** low 34,000 / medium 48,000 / high 68,000 / ultra 92,000. `samplePointCloud` allocates 84% of the budget across rooms (72% by area, 28% equal share per room) using region-filtered `sampleGeometryPoints` on each room bucket, and 16% to a global bucket for corridors. Actual low total is 29,425 points; high 58,045 points; per-room low counts 2,314–4,128; medium 3,273–5,791.
+- **Room identity data:** `Room` adds `layoutSeed, shape, feature, ceiling, carved, fogDensity, fogColor, grade, lampScale, eventLine, eventCaption, signature`. `applyRoomIdentity` runs after room naming and before placement. `roomList` exposes all fields plus `plan`.
+- **Director fields:** `dreadPhase` (`quiet | build | silence | hit | release`), `dreadBuildStart/Until`, `dreadPhaseUntil`, `dreadCycles`, `dreadLastKind`, `nextScareAt` (quiet-end time). `debug.dread()`, `debug.dreadNow()`, `debug.clearDread()`.
+- **New debug hooks (`window.__LR`):** top-level `setQuality(q)`; under `debug`: `roomPoints(id)` → `{id, name, total, seen, persistent, surveyed, rect, mapped, label}`, `roomIdentities()`, `dread()`, `dreadNow()`, `viewRoom(id, yawOffset, pitch, attempt)`. `snapshot()` adds `dread { phase, cycles, lastKind, nextScareIn }` and `world.roomPoints[]`.
+- **QA scripts:** `scripts/qa-rooms.mjs` (identity, every-room mapping with measured point counts, persistence, rhythm), `scripts/qa-rooms-shots.mjs` (high-quality screenshot per room with luminance check and vantage retry). Run `qa-rooms.mjs` with `LR_URL=https://qynl.github.io/GamesFreebuff/last-return/` to check the live build.

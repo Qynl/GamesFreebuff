@@ -19,11 +19,29 @@ import {
   THEME_NAMES,
   buildSiteMeta,
   noteContent,
+  roomEventContent,
   type EchoContent,
   type NoteType,
+  type RoomFeature,
   type SiteMeta,
   type Theme,
 } from './lore';
+
+/** Structural plan of a room floor: carved corners and notches cut into the rectangle. */
+export type RoomShape = 'hall' | 'alcove' | 'l-wing' | 'clipped' | 'waist';
+export const ROOM_SHAPES: RoomShape[] = ['hall', 'alcove', 'l-wing', 'clipped', 'waist'];
+export const ROOM_FEATURES: RoomFeature[] = ['pillars', 'suspended', 'flooded', 'catwalk', 'stairwell', 'collapsed', 'deadend'];
+export type { RoomFeature };
+
+/** Number of themed prop kits per theme (prop order is shuffled per room). */
+export const KIT_LENGTHS: Record<Theme, number> = { intake: 6, lab: 5, hydro: 4, dorm: 4, chapel: 4, utility: 5 };
+
+export interface RoomPropPlan {
+  /** Full shuffled kit order for this room. */
+  kitIndices: number[];
+  /** How many kits from the front of the order are built. */
+  count: number;
+}
 
 export const GRID = 25;
 export const TILE = 3.2;
@@ -68,6 +86,23 @@ export interface Room {
   theme: Theme;
   name: string;
   doors: DoorEdge[];
+  /** Unique per room and per layout: seeds prop jitter, kit order and feature placement. */
+  layoutSeed: number;
+  shape: RoomShape;
+  feature: RoomFeature;
+  /** Floor-to-ceiling height in meters. */
+  ceiling: number;
+  /** Removed cells, stored as local offsets `dx,dz` from the room origin. */
+  carved: string[];
+  fogDensity: number;
+  fogColor: number;
+  /** Multiplicative RGB colour grade for this room. */
+  grade: [number, number, number];
+  lampScale: number;
+  eventLine: string;
+  eventCaption: string;
+  /** Geometry signature: footprint, shape, feature, ceiling and carve pattern. */
+  signature: string;
 }
 
 export interface Spot {
@@ -347,7 +382,371 @@ function makeRoomDraft(id: number, leaf: Leaf, rng: RNG): RoomDraft {
     theme: 'intake',
     name: '',
     doors: [],
+    layoutSeed: 0,
+    shape: 'hall',
+    feature: 'pillars',
+    ceiling: ROOM_H,
+    carved: [],
+    fogDensity: 0.032,
+    fogColor: 0x04080b,
+    grade: [1, 1, 1],
+    lampScale: 1,
+    eventLine: '',
+    eventCaption: '',
+    signature: '',
   };
+}
+
+/** Shuffle-free prop plan derived only from the room theme and its unique layout seed. */
+export function planRoomProps(room: Pick<Room, 'layoutSeed' | 'theme'>): RoomPropPlan {
+  const n = KIT_LENGTHS[room.theme];
+  const rng = mulberry32((room.layoutSeed ^ 0x51a7c0de) >>> 0);
+  const kitIndices = Array.from({ length: n }, (_, i) => i);
+  for (let i = n - 1; i > 0; i--) {
+    const j = Math.floor(rng() * (i + 1));
+    const t = kitIndices[i];
+    kitIndices[i] = kitIndices[j];
+    kitIndices[j] = t;
+  }
+  const count = Math.max(2, Math.min(n, 2 + Math.floor(rng() * (n - 1))));
+  return { kitIndices, count };
+}
+
+export function propPlanKey(theme: Theme, plan: RoomPropPlan): string {
+  const subset = plan.kitIndices.slice(0, plan.count).slice().sort((a, b) => a - b);
+  return `${theme}:${plan.count}:${subset.join(',')}`;
+}
+
+function round3(v: number): number {
+  return Math.round(v * 1000) / 1000;
+}
+
+function round2(v: number): number {
+  return Math.round(v * 100) / 100;
+}
+
+function clampVal(v: number, lo: number, hi: number): number {
+  return Math.max(lo, Math.min(hi, v));
+}
+
+const DIRS4: Array<[number, number]> = [
+  [1, 0],
+  [-1, 0],
+  [0, 1],
+  [0, -1],
+];
+
+/** Check that all remaining Room cells in the rect are 4-connected to the center. */
+function roomRemaining(grid: Uint8Array, room: Room, startX: number, startZ: number): { ok: boolean; count: number } {
+  const seen = new Set<string>();
+  const queue: Cell[] = [];
+  if (tileAt(grid, startX, startZ) === Tile.Room) {
+    seen.add(`${startX},${startZ}`);
+    queue.push({ x: startX, z: startZ });
+  }
+  while (queue.length > 0) {
+    const c = queue.pop() as Cell;
+    for (const [dx, dz] of DIRS4) {
+      const nx = c.x + dx;
+      const nz = c.z + dz;
+      if (nx < room.x || nx >= room.x + room.w || nz < room.z || nz >= room.z + room.h) continue;
+      const key = `${nx},${nz}`;
+      if (seen.has(key)) continue;
+      if (tileAt(grid, nx, nz) !== Tile.Room) continue;
+      seen.add(key);
+      queue.push({ x: nx, z: nz });
+    }
+  }
+  let total = 0;
+  for (let z = room.z; z < room.z + room.h; z++) {
+    for (let x = room.x; x < room.x + room.w; x++) {
+      if (tileAt(grid, x, z) === Tile.Room) total++;
+    }
+  }
+  return { ok: seen.size === total, count: total };
+}
+
+/** Carve a shape into the room rectangle. Never touches doors, corridors or the center cell. */
+function tryCarveShape(grid: Uint8Array, room: Room, shape: RoomShape): boolean {
+  if (shape === 'hall') return true;
+  const w = room.w;
+  const h = room.h;
+  const abs = (dx: number, dz: number): Cell => ({ x: room.x + dx, z: room.z + dz });
+  const canCarve = (c: Cell): boolean => {
+    if (c.x === room.cx && c.z === room.cz) return false;
+    if (tileAt(grid, c.x, c.z) !== Tile.Room) return false;
+    for (const [dx, dz] of DIRS4) {
+      const t = tileAt(grid, c.x + dx, c.z + dz);
+      if (t === Tile.Corridor || t === Tile.ArchiveDoor) return false;
+    }
+    return true;
+  };
+  const carveSet = (cells: Cell[]): boolean => {
+    const uniq: Cell[] = [];
+    const keys = new Set<string>();
+    for (const c of cells) {
+      const k = `${c.x},${c.z}`;
+      if (keys.has(k) || !canCarve(c)) continue;
+      keys.add(k);
+      uniq.push(c);
+    }
+    if (uniq.length === 0) return false;
+    for (const c of uniq) grid[idx(c.x, c.z)] = Tile.Void;
+    const rem = roomRemaining(grid, room, room.cx, room.cz);
+    if (!rem.ok || rem.count < 10 || rem.count < w * h * 0.55) {
+      for (const c of uniq) grid[idx(c.x, c.z)] = Tile.Room;
+      return false;
+    }
+    for (const c of uniq) room.carved.push(`${c.x - room.x},${c.z - room.z}`);
+    return true;
+  };
+  const variants: Cell[][] = [];
+  if (shape === 'clipped') {
+    variants.push([abs(0, 0), abs(w - 1, h - 1)]);
+    variants.push([abs(w - 1, 0), abs(0, h - 1)]);
+  } else if (shape === 'l-wing') {
+    if (w >= 4 && h >= 4) {
+      variants.push([abs(0, 0), abs(1, 0), abs(0, 1), abs(1, 1)]);
+      variants.push([abs(w - 1, 0), abs(w - 2, 0), abs(w - 1, 1), abs(w - 2, 1)]);
+      variants.push([abs(0, h - 1), abs(1, h - 1), abs(0, h - 2), abs(1, h - 2)]);
+      variants.push([abs(w - 1, h - 1), abs(w - 2, h - 1), abs(w - 1, h - 2), abs(w - 2, h - 2)]);
+    }
+  } else if (shape === 'alcove') {
+    if (w >= 4) {
+      const ax = Math.floor((w - 2) / 2);
+      variants.push([abs(ax, 0), abs(ax + 1, 0), abs(ax, 1), abs(ax + 1, 1)]);
+      variants.push([abs(ax, h - 1), abs(ax + 1, h - 1), abs(ax, h - 2), abs(ax + 1, h - 2)]);
+    }
+    if (h >= 4) {
+      const az = Math.floor((h - 2) / 2);
+      variants.push([abs(0, az), abs(0, az + 1), abs(1, az), abs(1, az + 1)]);
+      variants.push([abs(w - 1, az), abs(w - 1, az + 1), abs(w - 2, az), abs(w - 2, az + 1)]);
+    }
+  } else if (shape === 'waist') {
+    if (w >= 6 && h >= 4) {
+      const mx = Math.floor(w / 2) - 1;
+      variants.push([abs(mx, 0), abs(mx + 1, 0), abs(mx, h - 1), abs(mx + 1, h - 1)]);
+    }
+    if (h >= 6 && w >= 4) {
+      const mz = Math.floor(h / 2) - 1;
+      variants.push([abs(0, mz), abs(0, mz + 1), abs(w - 1, mz), abs(w - 1, mz + 1)]);
+    }
+  }
+  for (const v of variants) {
+    if (carveSet(v)) return true;
+  }
+  return false;
+}
+
+function assignShapes(grid: Uint8Array, rooms: Room[], rng: RNG): void {
+  const order = shuffle(rng, ROOM_SHAPES);
+  const ids = shuffle(rng, rooms.map((r) => r.id));
+  const used = new Set<RoomShape>();
+  for (let k = 0; k < ids.length; k++) {
+    const room = rooms[ids[k]];
+    const want = order[k % order.length];
+    let got: RoomShape = 'hall';
+    if (tryCarveShape(grid, room, want)) got = want;
+    else {
+      for (const alt of shuffle(rng, ROOM_SHAPES)) {
+        if (alt === 'hall') continue;
+        if (tryCarveShape(grid, room, alt)) {
+          got = alt;
+          break;
+        }
+      }
+    }
+    room.shape = got;
+    used.add(got);
+  }
+  // Guarantee at least four distinct shapes when the rooms allow it.
+  for (const missing of shuffle(rng, ROOM_SHAPES)) {
+    if (used.size >= 4) break;
+    if (missing === 'hall' || used.has(missing)) continue;
+    for (const room of shuffle(rng, rooms.slice())) {
+      if (room.shape !== 'hall') continue;
+      if (tryCarveShape(grid, room, missing)) {
+        room.shape = missing;
+        used.add(missing);
+        break;
+      }
+    }
+  }
+  computeDoors(grid, rooms);
+}
+
+const FEATURE_PREFS: Record<Theme, RoomFeature[]> = {
+  hydro: ['flooded', 'suspended', 'pillars', 'stairwell', 'collapsed', 'catwalk', 'deadend'],
+  utility: ['catwalk', 'pillars', 'stairwell', 'collapsed', 'suspended', 'flooded', 'deadend'],
+  lab: ['suspended', 'pillars', 'deadend', 'flooded', 'collapsed', 'catwalk', 'stairwell'],
+  dorm: ['deadend', 'suspended', 'flooded', 'pillars', 'collapsed', 'catwalk', 'stairwell'],
+  chapel: ['stairwell', 'collapsed', 'pillars', 'catwalk', 'suspended', 'deadend', 'flooded'],
+  intake: ['pillars', 'catwalk', 'suspended', 'deadend', 'flooded', 'collapsed', 'stairwell'],
+};
+
+const FEATURE_CEIL: Record<RoomFeature, [number, number]> = {
+  pillars: [4.15, 4.75],
+  suspended: [3.25, 3.65],
+  flooded: [3.05, 3.4],
+  catwalk: [4.4, 4.9],
+  stairwell: [4.2, 4.8],
+  collapsed: [3.45, 4.05],
+  deadend: [3.05, 3.5],
+};
+
+const THEME_FOG_COLOR: Record<Theme, number> = {
+  intake: 0x060a0c,
+  lab: 0x050b11,
+  hydro: 0x04110d,
+  dorm: 0x0c0806,
+  chapel: 0x0e0705,
+  utility: 0x0b0906,
+};
+
+const FEATURE_FOG: Record<RoomFeature, number> = {
+  pillars: 0.03,
+  suspended: 0.036,
+  flooded: 0.048,
+  catwalk: 0.034,
+  stairwell: 0.055,
+  collapsed: 0.044,
+  deadend: 0.027,
+};
+
+const THEME_FOG_MOD: Record<Theme, number> = {
+  intake: 0.0,
+  lab: -0.004,
+  hydro: 0.006,
+  dorm: 0.002,
+  chapel: 0.008,
+  utility: 0.004,
+};
+
+const FEATURE_FOG_TINT: Record<RoomFeature, [number, number, number]> = {
+  pillars: [1, 1, 1],
+  suspended: [0.88, 0.96, 1.08],
+  flooded: [0.78, 1.06, 1.0],
+  catwalk: [0.9, 1.0, 1.08],
+  stairwell: [0.8, 0.88, 1.12],
+  collapsed: [1.16, 0.96, 0.84],
+  deadend: [1.04, 0.94, 0.9],
+};
+
+const THEME_GRADE: Record<Theme, [number, number, number]> = {
+  intake: [1.0, 1.0, 1.03],
+  lab: [0.9, 0.99, 1.09],
+  hydro: [0.9, 1.06, 0.98],
+  dorm: [1.08, 1.0, 0.9],
+  chapel: [1.1, 0.98, 0.88],
+  utility: [1.03, 1.0, 0.92],
+};
+
+const FEATURE_GRADE: Record<RoomFeature, [number, number, number]> = {
+  pillars: [1, 1, 1],
+  suspended: [0.96, 0.99, 1.04],
+  flooded: [0.88, 1.02, 1.07],
+  catwalk: [0.95, 1.0, 1.04],
+  stairwell: [0.88, 0.94, 1.08],
+  collapsed: [1.07, 0.97, 0.9],
+  deadend: [1.03, 0.97, 0.94],
+};
+
+function tintHex(hex: number, tint: [number, number, number]): number {
+  const r = clampVal(Math.round(((hex >> 16) & 255) * tint[0]), 0, 255);
+  const g = clampVal(Math.round(((hex >> 8) & 255) * tint[1]), 0, 255);
+  const b = clampVal(Math.round((hex & 255) * tint[2]), 0, 255);
+  return (r << 16) | (g << 8) | b;
+}
+
+/** Give every room its own shape, feature, height, atmosphere, event text, seed and prop plan. */
+function applyRoomIdentity(grid: Uint8Array, rooms: Room[], seedNum: number, rng: RNG): void {
+  assignShapes(grid, rooms, rng);
+
+  const featureUse = new Map<RoomFeature, number>();
+  for (const room of rooms) {
+    const prefs = FEATURE_PREFS[room.theme];
+    const rot = int(rng, 0, prefs.length - 1);
+    let chosen: RoomFeature | null = null;
+    for (const strict of [true, false]) {
+      for (let k = 0; k < prefs.length; k++) {
+        const f = prefs[(k + rot) % prefs.length];
+        if (strict && (featureUse.get(f) ?? 0) > 0) continue;
+        chosen = f;
+        break;
+      }
+      if (chosen) break;
+    }
+    room.feature = chosen ?? 'deadend';
+    featureUse.set(room.feature, (featureUse.get(room.feature) ?? 0) + 1);
+  }
+  // Guarantee at least six distinct features across the site.
+  const usedFeatures = new Set(rooms.map((r) => r.feature));
+  for (const feat of ROOM_FEATURES) {
+    if (usedFeatures.size >= 6) break;
+    if (usedFeatures.has(feat)) continue;
+    const dupes = rooms
+      .filter((r) => (featureUse.get(r.feature) ?? 0) > 1)
+      .sort((a, b) => (featureUse.get(b.feature) ?? 0) - (featureUse.get(a.feature) ?? 0));
+    if (dupes.length === 0) break;
+    const host = dupes[0];
+    featureUse.set(host.feature, (featureUse.get(host.feature) ?? 0) - 1);
+    host.feature = feat;
+    featureUse.set(feat, (featureUse.get(feat) ?? 0) + 1);
+    usedFeatures.add(feat);
+  }
+
+  for (const room of rooms) {
+    const [lo, hi] = FEATURE_CEIL[room.feature];
+    room.ceiling = round2(lo + rng() * (hi - lo));
+    room.fogColor = tintHex(THEME_FOG_COLOR[room.theme], FEATURE_FOG_TINT[room.feature]);
+    room.fogDensity = round3(clampVal(FEATURE_FOG[room.feature] + THEME_FOG_MOD[room.theme] + (rng() - 0.5) * 0.005, 0.022, 0.066));
+    const tg = THEME_GRADE[room.theme];
+    const fg = FEATURE_GRADE[room.feature];
+    room.grade = [
+      round2(tg[0] * fg[0] + (rng() - 0.5) * 0.04),
+      round2(tg[1] * fg[1] + (rng() - 0.5) * 0.04),
+      round2(tg[2] * fg[2] + (rng() - 0.5) * 0.04),
+    ];
+    room.lampScale = round2(clampVal(1.22 - room.fogDensity * 6 + (rng() - 0.5) * 0.08, 0.78, 1.3));
+  }
+
+  const usedLines = new Set<string>();
+  const usedSeeds = new Set<number>();
+  const usedSigs = new Set<string>();
+  const usedPlans = new Set<string>();
+  for (const room of rooms) {
+    let ev = roomEventContent(room.theme, room.feature, 0);
+    for (let k = 0; k < 24 && usedLines.has(ev.line); k++) {
+      ev = roomEventContent(room.theme, room.feature, k + 1);
+    }
+    if (usedLines.has(ev.line)) ev = { line: `${ev.line} [${room.name.toUpperCase()}]`, caption: ev.caption };
+    usedLines.add(ev.line);
+    room.eventLine = ev.line;
+    room.eventCaption = ev.caption;
+
+    let assigned = false;
+    for (let tries = 0; tries < 96 && !assigned; tries++) {
+      const localCarved = room.carved.slice().sort().join(';');
+      const sig = `${room.w}x${room.h}:${room.shape}:${room.feature}:${room.ceiling.toFixed(2)}:${localCarved}`;
+      let seed = (hashString(`ROOM::${seedNum}::${room.id}::${tries}`) ^ Math.floor(rng() * 0xffffffff)) >>> 0;
+      if (seed === 0) seed = 1;
+      if (usedSeeds.has(seed)) continue;
+      if (usedSigs.has(sig)) {
+        room.ceiling = round2(clampVal(room.ceiling + (tries % 2 === 0 ? 0.05 : -0.1), 3.0, 4.95));
+        continue;
+      }
+      const plan = planRoomProps({ layoutSeed: seed, theme: room.theme });
+      const pk = propPlanKey(room.theme, plan);
+      if (usedPlans.has(pk)) continue;
+      room.layoutSeed = seed;
+      room.signature = sig;
+      usedSeeds.add(seed);
+      usedSigs.add(sig);
+      usedPlans.add(pk);
+      assigned = true;
+    }
+    if (!assigned) throw new GenerationError(`room identity collision in room ${room.id}`);
+  }
 }
 
 function carveCorridorBetween(grid: Uint8Array, rooms: RoomDraft[], a: number, b: number, rng: RNG, avoidRooms = false): boolean {
@@ -402,7 +801,9 @@ function computeDoors(grid: Uint8Array, rooms: RoomDraft[]): void {
     r.doors = [];
     for (let z = r.z; z < r.z + r.h; z++) {
       for (let x = r.x; x < r.x + r.w; x++) {
-        if (tileAt(grid, x, z) !== Tile.Room) continue;
+        const t = tileAt(grid, x, z);
+        // Archive door tiles still count as the archive's doorway after sealing.
+        if (t !== Tile.Room && t !== Tile.ArchiveDoor) continue;
         const neighbours: Cell[] = [
           { x: x + 1, z },
           { x: x - 1, z },
@@ -620,6 +1021,9 @@ function generateAttempt(seedNum: number, rng: RNG): Omit<Layout, 'seed' | 'meta
       r.name = name;
     }
   }
+
+  // 8b. Per-room identity: shape, feature, height, atmosphere, event text, seed, prop plan.
+  applyRoomIdentity(grid, rooms, seedNum, rng);
 
   // 9. Placement.
   const placer = new Placer(grid, rooms);

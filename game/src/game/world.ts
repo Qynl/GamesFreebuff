@@ -21,6 +21,7 @@ import {
   sampleGeometryPoints,
   type BucketKey,
   type PointSample,
+  type SampleRegion,
 } from './geometry';
 import {
   beaconLampPosition,
@@ -166,14 +167,17 @@ const WetFloorShader = {
   `,
 };
 
+// Practical lamps are weak pools in the dark: the torch and the LiDAR pulse carry the scene.
 const ROOM_LIGHT: Record<Theme, { color: number; intensity: number; distance: number }> = {
-  intake: { color: 0xffc58a, intensity: 58, distance: 16 },
-  lab: { color: 0xc4e4ff, intensity: 50, distance: 16 },
-  hydro: { color: 0x9de8ce, intensity: 46, distance: 15 },
-  dorm: { color: 0xffb578, intensity: 40, distance: 13 },
-  chapel: { color: 0xffb15c, intensity: 46, distance: 14 },
-  utility: { color: 0xffd08a, intensity: 44, distance: 15 },
+  intake: { color: 0xffc58a, intensity: 46, distance: 16 },
+  lab: { color: 0xc4e4ff, intensity: 35, distance: 15 },
+  hydro: { color: 0x9de8ce, intensity: 33, distance: 14 },
+  dorm: { color: 0xffbb80, intensity: 36, distance: 14 },
+  chapel: { color: 0xffb15c, intensity: 33, distance: 13 },
+  utility: { color: 0xffd08a, intensity: 31, distance: 14 },
 };
+const FOG_DEFAULT_COLOR = 0x04080b;
+const FOG_DEFAULT_DENSITY = 0.036;
 
 interface Lamp {
   kind: 'room' | 'corridor' | 'beacon' | 'core';
@@ -271,6 +275,12 @@ export class World {
   private now = 0;
   private beaconStates = [false, false, false];
   blackoutUntil = 0;
+  /** Rooms that have been surveyed by the scanner: permanent in the cloud, restored after a quality rebuild. */
+  private readonly surveyedRooms = new Map<number, { minX: number; maxX: number; minZ: number; maxZ: number }>();
+  private fogColorCur = new THREE.Color(FOG_DEFAULT_COLOR);
+  private fogDensityCur = FOG_DEFAULT_DENSITY;
+  private fogColorTarget = new THREE.Color(FOG_DEFAULT_COLOR);
+  private fogDensityTarget = FOG_DEFAULT_DENSITY;
 
   constructor(
     layout: Layout,
@@ -293,11 +303,11 @@ export class World {
 
     const scene = new THREE.Scene();
     scene.name = `Site_${layout.meta.siteCode}`;
-    scene.background = new THREE.Color(0x030608);
-    scene.fog = new THREE.FogExp2(0x04080b, 0.032);
+    scene.background = new THREE.Color(0x020405);
+    scene.fog = new THREE.FogExp2(FOG_DEFAULT_COLOR, FOG_DEFAULT_DENSITY);
     this.scene = scene;
 
-    this.hemisphere = new THREE.HemisphereLight(0x7d96a3, 0x0d1012, 0.52);
+    this.hemisphere = new THREE.HemisphereLight(0x6d8494, 0x090b0d, 0.26);
     scene.add(this.hemisphere);
 
     for (let i = 0; i < 5; i++) {
@@ -587,20 +597,88 @@ export class World {
     };
   }
 
+  /** Box (with wall padding) that defines a room's cloud points. */
+  roomSurveyRect(room: Room): { minX: number; maxX: number; minZ: number; maxZ: number } {
+    const pad = 0.42;
+    return { minX: room.minX - pad, maxX: room.maxX + pad, minZ: room.minZ - pad, maxZ: room.maxZ + pad };
+  }
+
+  /**
+   * Point cloud budgets: 84% of points are split between the rooms by their own surface area
+   * (so small rooms are never thin), 16% cover corridors and anything outside rooms.
+   */
   private samplePointCloud(pointBudget: number): { sample: PointSample; triangles: number } {
     const samples: PointSample[] = [];
     const entries = this.pointGeos;
     const areas = entries.map(([, geo]) => geometryArea(geo));
     const totalArea = areas.reduce((a, c) => a + c, 0) || 1;
     let triTotal = 0;
-    for (let i = 0; i < entries.length; i++) {
-      const [key, geo] = entries[i];
-      triTotal += Math.floor(geo.getAttribute('position').count / 3);
+    for (const [, geo] of entries) triTotal += Math.floor(geo.getAttribute('position').count / 3);
+    const rooms = this.layout.rooms;
+    const regions: SampleRegion[] = rooms.map((room) => ({
+      minX: room.minX - 0.42,
+      maxX: room.maxX + 0.42,
+      minZ: room.minZ - 0.42,
+      maxZ: room.maxZ + 0.42,
+      maxY: room.ceiling + 0.45,
+    }));
+    // One pass over every bucket: attribute each triangle's area to the room whose box holds it.
+    const roomBucketAreas = rooms.map(() => new Array<number>(entries.length).fill(0));
+    for (let bi = 0; bi < entries.length; bi++) {
+      const [key, geo] = entries[bi];
+      if (getBucketDef(key).samplePoints === false) continue;
+      const pos = geo.getAttribute('position') as THREE.BufferAttribute;
+      for (let i = 0; i + 2 < pos.count; i += 3) {
+        const x1 = pos.getX(i + 1) - pos.getX(i);
+        const y1 = pos.getY(i + 1) - pos.getY(i);
+        const z1 = pos.getZ(i + 1) - pos.getZ(i);
+        const x2 = pos.getX(i + 2) - pos.getX(i);
+        const y2 = pos.getY(i + 2) - pos.getY(i);
+        const z2 = pos.getZ(i + 2) - pos.getZ(i);
+        const cx = y1 * z2 - z1 * y2;
+        const cy = z1 * x2 - x1 * z2;
+        const cz = x1 * y2 - y1 * x2;
+        const area = 0.5 * Math.sqrt(cx * cx + cy * cy + cz * cz);
+        if (!Number.isFinite(area) || area <= 0) continue;
+        const tx = (pos.getX(i) + pos.getX(i + 1) + pos.getX(i + 2)) / 3;
+        const ty = (pos.getY(i) + pos.getY(i + 1) + pos.getY(i + 2)) / 3;
+        const tz = (pos.getZ(i) + pos.getZ(i + 1) + pos.getZ(i + 2)) / 3;
+        for (let ri = 0; ri < regions.length; ri++) {
+          const g = regions[ri];
+          if (tx >= g.minX && tx <= g.maxX && tz >= g.minZ && tz <= g.maxZ && ty <= g.maxY) roomBucketAreas[ri][bi] += area;
+        }
+      }
+    }
+    const roomAreaTotals = roomBucketAreas.map((row) => row.reduce((a, c) => a + c, 0));
+    const roomAreaSum = roomAreaTotals.reduce((a, c) => a + c, 0) || 1;
+    const roomBudget = Math.floor(pointBudget * 0.84);
+    const globalBudget = pointBudget - roomBudget;
+    for (let ri = 0; ri < rooms.length; ri++) {
+      const room = rooms[ri];
+      const wRoom = roomAreaTotals[ri];
+      if (wRoom <= 0) continue;
+      // Blend area share with an equal share so the smallest room still gets a dense cloud.
+      const share = 0.72 * (wRoom / roomAreaSum) + 0.28 / rooms.length;
+      const budget = roomBudget * share;
+      for (let bi = 0; bi < entries.length; bi++) {
+        const area = roomBucketAreas[ri][bi];
+        if (area <= 0) continue;
+        const [key, geo] = entries[bi];
+        const def = getBucketDef(key);
+        let count = Math.max(16, Math.round((budget * area) / wRoom));
+        if (key === 'ceiling') count = Math.max(12, Math.round(count * 0.45));
+        samples.push(sampleGeometryPoints(geo, count, def.pointColor, hashString(`${this.layout.seed}|room${room.id}|${key}`), 0.035, regions[ri]));
+      }
+    }
+    // Corridors and out-of-room geometry.
+    for (let bi = 0; bi < entries.length; bi++) {
+      const [key, geo] = entries[bi];
       const def = getBucketDef(key);
       if (def.samplePoints === false) continue;
-      let count = Math.max(300, Math.round((pointBudget * areas[i]) / totalArea));
+      let count = Math.round((globalBudget * areas[bi]) / totalArea);
+      if (count < 24) continue;
       if (key === 'ceiling') count = Math.round(count * 0.45);
-      samples.push(sampleGeometryPoints(geo, count, def.pointColor, hashString(`${this.layout.seed}|${key}`)));
+      samples.push(sampleGeometryPoints(geo, count, def.pointColor, hashString(`${this.layout.seed}|global|${key}`)));
     }
     return { sample: mergePointSamples(samples), triangles: triTotal };
   }
@@ -612,7 +690,32 @@ export class World {
     this.pointSample = sample;
     this.lidar = new LidarSystem(sample, this.lidarOpts(sample));
     this.scene.add(this.lidar.points);
+    // A quality change must never erase survey memory: re-apply every surveyed room as permanent.
+    for (const [, rect] of this.surveyedRooms) this.lidar.surveyRect(rect.minX, rect.maxX, rect.minZ, rect.maxZ);
     this.buildStats.points = sample.count;
+  }
+
+  /** Permanently survey a room: its cloud points never decay and survive quality changes. */
+  surveyRoom(roomId: number): { total: number; seen: number; persistent: number } {
+    const room = this.layout.rooms.find((r) => r.id === roomId);
+    if (!room) return { total: 0, seen: 0, persistent: 0 };
+    const rect = this.roomSurveyRect(room);
+    this.surveyedRooms.set(roomId, rect);
+    this.lidar.surveyRect(rect.minX, rect.maxX, rect.minZ, rect.maxZ);
+    return this.lidar.rectStats(rect.minX, rect.maxX, rect.minZ, rect.maxZ);
+  }
+
+  isRoomSurveyed(roomId: number): boolean {
+    return this.surveyedRooms.has(roomId);
+  }
+
+  /** Live measured point counts for a room's cloud box. */
+  roomPointStats(roomId: number): { total: number; seen: number; persistent: number; surveyed: boolean; rect: { minX: number; maxX: number; minZ: number; maxZ: number } | null } {
+    const room = this.layout.rooms.find((r) => r.id === roomId);
+    if (!room) return { total: 0, seen: 0, persistent: 0, surveyed: false, rect: null };
+    const rect = this.roomSurveyRect(room);
+    const stats = this.lidar.rectStats(rect.minX, rect.maxX, rect.minZ, rect.maxZ);
+    return { ...stats, surveyed: this.surveyedRooms.has(roomId), rect };
   }
 
   /** More points need less per-point energy: keep the surveyed/white-hot look readable at every tier. */
@@ -643,21 +746,22 @@ export class World {
       }
       positions.forEach((p, idx) => {
         const isStart = room.id === this.layout.startRoomId;
-        // Start room always has at least one working warm lamp so the opening frame reads.
-        // Other rooms fail more often now: darkness is the default, the scanner is the light.
-        const working = isStart ? idx === 0 || rng() < 0.8 : rng() < 0.68;
+        // Every room keeps one dim practical lamp so its palette and props read in the dark;
+        // extra lamps are mostly dead, and non-start rooms get a heavier flicker on that first lamp.
+        const rollWork = rng();
+        const working = isStart ? idx === 0 || rollWork < 0.7 : idx === 0 || rollWork < 0.52;
         const roll = rng();
-        const flicker = !working ? 0 : roll < 0.14 ? 2 : roll < 0.44 ? 1 : 0;
+        const flicker = !working ? 0 : idx === 0 && !isStart ? (roll < 0.3 ? 2 : roll < 0.72 ? 1 : 0) : roll < 0.24 ? 2 : roll < 0.62 ? 1 : 0;
         const maxW = room.w * TILE - 2.4;
         const maxD = room.h * TILE - 2.4;
         defs.push({
           kind: 'room',
           x: p.x,
-          y: ROOM_H - 0.24,
+          y: room.ceiling - 0.24,
           z: p.z,
           axis: p.axis,
           color: light.color,
-          intensity: light.intensity * 0.84 * (area >= 34 ? 0.78 : 1),
+          intensity: light.intensity * 0.84 * (area >= 34 ? 0.78 : 1) * room.lampScale,
           distance: light.distance,
           working,
           flicker: isStart && idx === 0 ? 0 : flicker,
@@ -680,9 +784,9 @@ export class World {
       const c = corridorCells[i];
       const p = cellCenter(c.x, c.z);
       const alongX = tileAt(this.layout.grid, c.x + 1, c.z) === Tile.Corridor || tileAt(this.layout.grid, c.x - 1, c.z) === Tile.Corridor;
-      const working = rng() < 0.6;
+      const working = rng() < 0.46;
       const roll = rng();
-      const flicker = !working ? 0 : roll < 0.26 ? 2 : roll < 0.6 ? 1 : 0;
+      const flicker = !working ? 0 : roll < 0.34 ? 2 : roll < 0.72 ? 1 : 0;
       defs.push({
         kind: 'corridor',
         x: p.x,
@@ -690,8 +794,8 @@ export class World {
         z: p.z,
         axis: alongX ? 'x' : 'z',
         color: 0xffc98b,
-        intensity: 15,
-        distance: 11.5,
+        intensity: 11,
+        distance: 10.5,
         working,
         flicker,
         phase: rng() * 20,
@@ -924,9 +1028,32 @@ export class World {
       mat.uniforms.uLockdown.value = state.lockdown ? 1 : 0;
     }
 
+    // Per-room atmosphere: fog colour and density blend as the camera crosses thresholds.
+    const here = this.roomAt(cameraPos.x, cameraPos.z);
+    if (here) {
+      this.fogDensityTarget = here.fogDensity * (state.lockdown ? 1.12 : 1);
+      this.fogColorTarget.setHex(here.fogColor);
+    } else {
+      this.fogDensityTarget = FOG_DEFAULT_DENSITY * (state.lockdown ? 1.12 : 1);
+      this.fogColorTarget.setHex(FOG_DEFAULT_COLOR);
+    }
+    const k = Math.min(1, dt * 1.7);
+    this.fogDensityCur += (this.fogDensityTarget - this.fogDensityCur) * k;
+    this.fogColorCur.lerp(this.fogColorTarget, k);
+    if (this.scene.fog instanceof THREE.FogExp2) {
+      this.scene.fog.density = this.fogDensityCur;
+      this.scene.fog.color.copy(this.fogColorCur);
+    }
+    this.scene.background = this.fogColorCur.clone().multiplyScalar(0.45);
+
     // Keep the hemisphere low in lockdown for stronger red contrast.
-    this.hemisphere.intensity = state.lockdown ? 0.34 : 0.52;
+    this.hemisphere.intensity = state.lockdown ? 0.17 : 0.26;
     void r;
+  }
+
+  /** Current room atmosphere for post grade (null when in a corridor). */
+  atmosphereAt(x: number, z: number): Room | null {
+    return this.roomAt(x, z);
   }
 
   /** Number of active point-light slots (for debug / bench). */

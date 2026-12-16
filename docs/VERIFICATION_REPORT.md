@@ -2,7 +2,49 @@
 
 Date: 2026-12-16. Seed for scripted checks: `BLACKWATER-01` unless stated. Evidence is in `evidence/last-return/`. Raw QA transcripts are saved as `evidence/last-return/qa-*.log`.
 
-## Final Still / scanner / scare pass (latest; supersedes build-specific numbers below)
+## Room coverage, room identity and dread pass (latest; supersedes the room, scanner and scare details below)
+
+Final bundle: `__BUNDLE__` (to be filled after deploy). All checks below ran on this build against local dist (and the live URL for `qa-rooms`/`qa-hub`).
+
+| Check | Result |
+| --- | --- |
+| `tsc --noEmit` + `vite build` | clean; `index-DEsJMHzd.js` 912 kB (253 kB gzip) |
+| `npx vitest run` (`tests/generator.test.ts`) | 6 / 6 passed |
+| `qa-core.mjs` | 34 PASS, 0 FAIL, 0 console logs |
+| `qa-ui.mjs` | 25 PASS, 0 FAIL, 0 logs; quality rebuild low 29,376 → high 58,045 points (ratio 1.98) |
+| `qa-still.mjs` | 12 PASS, 0 FAIL, 0 logs |
+| `qa-mobile.mjs` | 11 PASS, 0 FAIL, 0 logs |
+| `qa-scan.mjs` | 24 PASS, 0 FAIL, 0 logs |
+| `qa-rooms.mjs` (new) | 0 FAIL, 0 logs; all 9 rooms measured, dense, persistent, HUD + map label, rhythm verified |
+
+### 1. Every room is measured by the LiDAR scanner
+
+- **Root cause:** a room was marked measured only when the player had stayed in it for 4.2 s or when the pulse wavefront reached the room's centre cell. The wavefront was thinned by wall occlusion and the room-centre trigger often never fired. Point sampling was global, so smaller rooms received a thin share of the cloud.
+- **Fix:** `pulse()` now calls `surveyReachableRooms(player, 5)`: a walkable BFS through doors and corridors (5 tiles ≈ 16 m), so the current room always maps and adjacent rooms map through open doorways. `markRoomSurveyed` calls `world.surveyRoom(id)`, which marks the room rectangle (padded 0.42 m) as seen and sets a new per-point `aPersist` flag. Persistent points never decay and are restored after a quality rebuild (`World.surveyedRooms`). HUD, map labels, the map count and the modal all read the same `surveyedRooms` set.
+- **Spatial cloud budget:** low 34k / medium 48k / high 68k / ultra 92k points; 84% is split across rooms (72% area share + 28% equal share) with each room sampled from its own geometry bucket by region-filtered `sampleGeometryPoints`; 16% covers corridors. Low-tier measured counts from `qa-rooms`: Hydroponics 4,128; Staff Quarters 3,802; Power & Bus 2,314; Reliquary 2,706; Bunk Room 3,478; Ward C 2,344; Sealed Archive 3,161; Intake · Lift 3,205; Cistern 3,753 — every point persistent. After a low → medium rebuild: 3,273–5,791 per room, still 100% persistent.
+- **Automated check:** `game/scripts/qa-rooms.mjs` pulses inside unmapped rooms until all 9 map (6 first mapped by their own pulse, 3 by pulse reach), then, for every room, teleports in, fires a real `q` key pulse and asserts: mapped, ≥1,500 points with ≥95% persistent, HUD `NAME · MEASURED` (not UNMEASURED), map label `NAME`, and `surveyedRooms` contains the room. It then checks that the clouds survive leaving and firing another pulse, and survive a quality change (low → medium → low) via `debug.setQuality`. Measured point counts are printed as a table.
+
+### 2. Room identity (no two rooms alike)
+
+- Every room has a unique `layoutSeed`, geometry `signature` (`WxH:shape:feature:ceiling:carved cells`), prop plan (`theme:count:kit subset`), authored event line and caption, carved footprint (`hall`, `clipped`, `l-wing`, `alcove`, `waist`), structural feature (`pillars`, `suspended`, `flooded`, `catwalk`, `stairwell`, `collapsed`, `deadend`), feature-banded ceiling height, fog colour and density, colour grade and lamp scale. `applyRoomIdentity` throws `GenerationError('room identity collision')` on any duplicate (the generator retries).
+- `tests/generator.test.ts` adds a 150-seed uniqueness test and a BLACKWATER-01 room-table test (6 tests total). Over 200 seeds: 4.84 shapes, 7.00 features, 8.77 distinct ceilings, 8.67 distinct fog colours on average.
+- `props.ts` builds per-cell ceilings and door lintels, runs per-room seeded `buildProps` with planned kit subsets, and adds seven feature builders. `lore.ts` has four unique event lines per theme and two captions per feature.
+- BLACKWATER-01: #0 Hydroponics (hydro, waist, catwalk, h 4.71); #1 Staff Quarters (dorm, alcove, flooded, h 3.11); #2 Power & Bus (utility, alcove, deadend, h 3.29); #3 Reliquary (chapel, clipped, pillars, h 4.45); #4 Bunk Room (dorm, hall, stairwell, h 4.22); #5 Ward C (lab, l-wing, collapsed, h 3.51); #6 Sealed Archive (chapel, hall, suspended, h 3.48); #7 Intake · Lift (intake, l-wing, catwalk, h 4.59); #8 Cistern (hydro, waist, collapsed, h 3.74).
+- **Screenshots (reviewed):** `evidence/last-return/new-room-0..8-*.png` (1152×648, high, each taken after a `q` pulse with `debug.viewRoom(id)`, HUD showing `· MEASURED`). Visual result: teal catwalk hydroponics; warm flooded dorm with lamp pool on the wet floor; warm breaker utility; amber pillar chapel; dark stairwell bunk room; cyan-white lab; suspended-ceiling archive with a glowing core; warm intake with lift frame, ladder and crates; green flooded cistern. All nine differ in structure, palette and atmosphere. `qa-room-shots.mjs` checks central-frame luminance and retries with the next ranked vantage when a frame is black (Cistern: attempt 0 luminance 2.19 → attempt 1 succeeded, luminance 32.98).
+- Every room keeps one dim practical lamp (extra lamps ~50% and flicker; non-start first lamps flicker more) so its palette reads while darkness stays the default. Tall intake lamp brightened slightly.
+
+### 3. Dread instead of constant random jump scares
+
+- Tension director (`game.ts`): quiet (long) → build (6.5–9.5 s) → silence (1.05–1.45 s, audio ducked) → hit (exactly one scare drawn from the 9-kind shuffle bag) → release (38–62 s) → quiet. First quiet stretch is 32–48 s. Theme events fire only on a room's first visit, inside quiet beats, after a 0.85 s silence.
+- During build the Still peeks at the edge of the beam (`forceGlimpse(..., {edge:true})`) and is dismissed at the hit. No random scan-reveal ghost, no random whisper loop.
+- Audio: sub-bass dread bed, silence ducking, room-tone density per room, distant metal, breath and drip; drone/wind/heartbeat follow dread. Torch: tighter and warmer (intensity 128, cone 0.46 rad, penumbra 0.62, reach 5.6 m) with breathing modulation; beam-aware dust shader flares motes inside the cone. Post FX adds a room-tint uniform, vignette 0.46 and grain 0.05.
+- `qa-rooms.mjs` rhythm checks: opening phase `quiet`, next scare 34.8–44.0 s away, zero cycles; `debug.dreadNow()` → `build` (9.37 s) → `silence` (1.16 s remaining) → `release` with one hit (`lightKill`) → next scare 92.5 s away.
+
+### New evidence files
+
+`new-room-0-hydroponics.png`, `new-room-1-staff-quarters.png`, `new-room-2-power-bus.png`, `new-room-3-reliquary.png`, `new-room-4-bunk-room.png`, `new-room-5-ward-c.png`, `new-room-6-sealed-archive.png`, `new-room-7-intake-lift.png`, `new-room-8-cistern.png`, `qa-rooms.log`, plus refreshed `qa-core.log`, `qa-ui.log`, `qa-still.log`, `qa-mobile.log`, `qa-scan.log`.
+
+## Final Still / scanner / scare pass (superseded in part by the section above)
 
 Final bundle: `assets/index-D-h8CSZa.js` (876.03 kB, 240.02 kB gzip) and `assets/index-BBRWMhX2.css` (46.37 kB, 10.50 kB gzip). All checks and captures in this section ran against this bundle. An earlier build of this pass, `index-BDdkUOfT.js`, was published as `f8b9521`; the follow-up fixes below rebuilt the bundle and were published again.
 

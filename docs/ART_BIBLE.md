@@ -38,3 +38,10 @@
 4. No pure black frame without a readable exit, lamp or scan return.
 
 **Quality bar:** Any paused frame should be screenshot-worthy: a bright measured edge, a dark place to rest, a warm practical, and a wet reflection.
+
+## Latest art pass: one identity per room
+
+- **Per-room light:** each room keeps one dim practical lamp (flickering, warm in dorm/chapel/intake/utility, teal in hydro, cool white in lab). Extra lamps are mostly dead. Darkness stays the default; the breathing torch and the pulse carry the frame.
+- **Per-room atmosphere:** fog colour and density, colour grade and lamp scale follow the room's theme and feature. Teal wet hydroponics and cistern, warm flooded dorm, amber pillar chapel, cyan-white lab, warm utility, dark stairwell bunk, suspended-ceiling archive.
+- **Beam and dust:** the torch cone is tight (0.46 rad, reach 5.6 m) with breathing; dust motes flare inside the cone instead of glowing evenly. Vignette 0.46 and grain 0.05.
+- **Screenshots:** `new-room-0..8-*.png` in `evidence/last-return/` show the nine BLACKWATER-01 rooms after a pulse, each from a diagonal vantage with the HUD marked `· MEASURED`.

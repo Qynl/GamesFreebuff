@@ -22,6 +22,7 @@ const vertexShader = /* glsl */ `
   attribute vec3 aColor;
   attribute float aSeed;
   attribute float aSeen;
+  attribute float aPersist;
   uniform vec3 uCenter;
   uniform vec3 uView;
   uniform float uSweepOn;
@@ -65,9 +66,10 @@ const vertexShader = /* glsl */ `
     float distFade = 1.0 - smoothstep(uMaxDist * 0.68, uMaxDist, d);
     float nearFade = smoothstep(0.45, 1.25, d);
     float twinkle = 0.62 + 0.38 * sin(uTime * 2.15 + aSeed * 43.0 + wp.x * 1.7 + wp.z * 2.3);
-    // Persistent surveyed points stay bright enough to read as a measured room; the wavefront is white-hot.
+    // Surveyed rooms are stored permanently (aPersist): they never fade back to black.
     // uGain scales brightness down as the point budget rises, so dense tiers never white out.
-    float strength = (0.34 * aSeen * (0.55 + 0.45 * twinkle) + front * 1.7 * uPulse + 0.07 * within * twinkle + sweep * 0.26 * (0.6 + 0.4 * twinkle)) * distFade * nearFade * uGain;
+    float memo = max(aSeen, aPersist * 0.92);
+    float strength = (0.4 * memo * (0.58 + 0.42 * twinkle) + 0.07 * aPersist * (0.6 + 0.4 * twinkle) + front * 1.7 * uPulse + 0.07 * within * twinkle + sweep * 0.26 * (0.6 + 0.4 * twinkle)) * distFade * nearFade * uGain;
     vAlpha = clamp(strength, 0.0, 2.2);
     float heat = clamp(front * 1.3 * uPulse + within * 0.2 + sweep * 0.45, 0.0, 1.0);
     vHeat = heat;
@@ -112,8 +114,11 @@ export class LidarSystem {
     returned: 0,
   };
   private readonly seen: Float32Array;
+  /** 1 for points inside a surveyed room: permanent memory that never decays. */
+  private readonly persist: Float32Array;
   private readonly positions: Float32Array;
   private readonly seenAttr: THREE.BufferAttribute;
+  private readonly persistAttr: THREE.BufferAttribute;
   private readonly count: number;
   private readonly fwd = new THREE.Vector3(0, 0, -1);
 
@@ -132,6 +137,10 @@ export class LidarSystem {
     this.seenAttr = new THREE.BufferAttribute(this.seen, 1);
     this.seenAttr.setUsage(THREE.DynamicDrawUsage);
     geo.setAttribute('aSeen', this.seenAttr);
+    this.persist = new Float32Array(sample.count);
+    this.persistAttr = new THREE.BufferAttribute(this.persist, 1);
+    this.persistAttr.setUsage(THREE.DynamicDrawUsage);
+    geo.setAttribute('aPersist', this.persistAttr);
     geo.boundingSphere = new THREE.Sphere(new THREE.Vector3(40, 2, 40), 95);
     this.material = new THREE.ShaderMaterial({
       uniforms: {
@@ -173,6 +182,23 @@ export class LidarSystem {
       if (x >= minX && x <= maxX && z >= minZ && z <= maxZ) n++;
     }
     return n;
+  }
+
+  /** Per-room cloud stats: total points, currently lit points and permanently stored points. */
+  rectStats(minX: number, maxX: number, minZ: number, maxZ: number): { total: number; seen: number; persistent: number } {
+    const arr = this.positions;
+    let total = 0;
+    let seen = 0;
+    let persistent = 0;
+    for (let i = 0, j = 0; i < this.count; i++, j += 3) {
+      const x = arr[j];
+      const z = arr[j + 2];
+      if (x < minX || x > maxX || z < minZ || z > maxZ) continue;
+      total++;
+      if (this.seen[i] > 0.2) seen++;
+      if (this.persist[i] > 0.5) persistent++;
+    }
+    return { total, seen, persistent };
   }
 
   fire(origin: THREE.Vector3, now: number): void {
@@ -244,6 +270,7 @@ export class LidarSystem {
     const cz = cameraPos.z;
     const arr = this.positions;
     const seen = this.seen;
+    const persist = this.persist;
     const gain = dt * 3.4;
     const sweepGain = forward ? dt * 0.55 : 0;
     const decay = dt * 0.0045;
@@ -257,6 +284,12 @@ export class LidarSystem {
       const dy = arr[j + 1] - cy;
       const dz = arr[j + 2] - cz;
       const d2 = dx * dx + dy * dy + dz * dz;
+      if (persist[i] > 0.5) {
+        // Surveyed room memory is permanent; it does not decay with distance, time or sweep.
+        if (seen[i] < 1) seen[i] = Math.max(seen[i], Math.min(1, seen[i] + gain));
+        if (active && d2 < r2) returned++;
+        continue;
+      }
       if (active && d2 < r2) {
         returned++;
         if (seen[i] < 1) seen[i] = Math.min(1, seen[i] + gain);
@@ -289,19 +322,30 @@ export class LidarSystem {
   }
 
   /** Fast-forward scan memory for an axis-aligned room box (used when a room is first surveyed). */
-  primeRect(minX: number, maxX: number, minZ: number, maxZ: number, value = 0.9): void {
+  primeRect(minX: number, maxX: number, minZ: number, maxZ: number, value = 0.9, persistent = false): void {
     const arr = this.positions;
     for (let i = 0, j = 0; i < this.count; i++, j += 3) {
       const x = arr[j];
       const z = arr[j + 2];
-      if (x >= minX && x <= maxX && z >= minZ && z <= maxZ) this.seen[i] = Math.max(this.seen[i], value);
+      if (x >= minX && x <= maxX && z >= minZ && z <= maxZ) {
+        this.seen[i] = Math.max(this.seen[i], value);
+        if (persistent) this.persist[i] = 1;
+      }
     }
     this.seenAttr.needsUpdate = true;
+    if (persistent) this.persistAttr.needsUpdate = true;
+  }
+
+  /** Permanently store a surveyed room rect in the point cloud. */
+  surveyRect(minX: number, maxX: number, minZ: number, maxZ: number): void {
+    this.primeRect(minX, maxX, minZ, maxZ, 1, true);
   }
 
   reset(): void {
     this.seen.fill(0);
+    this.persist.fill(0);
     this.seenAttr.needsUpdate = true;
+    this.persistAttr.needsUpdate = true;
     this.pulse.active = false;
     this.pulse.radius = 0;
     this.pulse.age = 0;

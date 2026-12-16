@@ -130,10 +130,13 @@ export function makeBeamMaterial(colorHex: number, strength = 1): THREE.ShaderMa
       varying vec2 vUv;
       void main() {
         // Cone UV: v runs from the wide base (0) to the apex (1).
-        float fade = smoothstep(0.0, 0.3, vUv.y) * smoothstep(1.0, 0.76, vUv.y);
-        float rays = 0.62 + 0.38 * sin(vUv.x * 43.0 + uTime * 0.5) * sin(vUv.x * 17.0 - uTime * 0.31);
-        float dust = 0.8 + 0.2 * sin(vUv.y * 23.0 - uTime * 0.8 + vUv.x * 5.0);
-        float a = fade * rays * dust * uPower * uStrength * 0.03;
+        float fade = smoothstep(0.0, 0.32, vUv.y) * smoothstep(1.0, 0.74, vUv.y);
+        float rays = 0.58 + 0.42 * sin(vUv.x * 43.0 + uTime * 0.5) * sin(vUv.x * 17.0 - uTime * 0.31);
+        float dust = 0.74 + 0.26 * sin(vUv.y * 23.0 - uTime * 0.8 + vUv.x * 5.0);
+        // Slow volumetric haze lobes drifting down the shaft give the cone real body.
+        float haze = 0.66 + 0.34 * sin(vUv.y * 8.5 - uTime * 0.42 + vUv.x * 6.3 + sin(vUv.y * 3.0 + uTime * 0.21) * 1.7);
+        float rim = 0.7 + 0.3 * sin(vUv.x * 6.2831 + 0.6);
+        float a = fade * (0.3 + 0.7 * rays) * dust * haze * rim * uPower * uStrength * 0.058;
         gl_FragColor = vec4(uColor, a);
       }
     `,
@@ -142,41 +145,110 @@ export function makeBeamMaterial(colorHex: number, strength = 1): THREE.ShaderMa
 
 export class Atmosphere {
   private readonly dust: THREE.Points;
-  private readonly dustMat: THREE.PointsMaterial;
+  private readonly dustMat: THREE.ShaderMaterial;
+  private readonly dustTex: THREE.CanvasTexture;
   private readonly ghosts: ActiveGhost[] = [];
   private readonly ghostTextures: THREE.CanvasTexture[];
   private readonly scene: THREE.Scene;
   private readonly rng: () => number;
+  private beamPower = 0;
+  private beamPowerTarget = 0;
+  private readonly beamDir = new THREE.Vector3(0, 0, -1);
 
   constructor(scene: THREE.Scene, seed: number, quality = 'high') {
     this.scene = scene;
     this.rng = mulberry32(seed ^ 0x0f0e11);
     this.ghostTextures = [0, 1, 2].map((v) => makeGhostTexture(seed + v * 97, v));
-    const count = quality === 'low' ? 180 : quality === 'medium' ? 360 : 560;
+    const count = quality === 'low' ? 260 : quality === 'medium' ? 460 : quality === 'ultra' ? 860 : 700;
     const arr = new Float32Array(count * 3);
+    const seeds = new Float32Array(count);
     const r = mulberry32(seed ^ 0x77aa11);
     for (let i = 0; i < count; i++) {
       arr[i * 3] = (r() - 0.5) * 15;
-      arr[i * 3 + 1] = (r() - 0.5) * 6;
+      arr[i * 3 + 1] = (r() - 0.5) * 5.6;
       arr[i * 3 + 2] = (r() - 0.5) * 15;
+      seeds[i] = r();
     }
     const geo = new THREE.BufferGeometry();
     geo.setAttribute('position', new THREE.BufferAttribute(arr, 3));
-    this.dustMat = new THREE.PointsMaterial({
-      color: 0xcde9f0,
-      map: makeDustTexture(),
-      size: 0.042,
+    geo.setAttribute('aSeed', new THREE.BufferAttribute(seeds, 1));
+    this.dustTex = makeDustTexture();
+    // Beam-aware dust: motes outside the beam stay dim, motes inside the torch cone flare and grow.
+    this.dustMat = new THREE.ShaderMaterial({
+      uniforms: {
+        uTime: { value: 0 },
+        uPower: { value: 0 },
+        uPR: { value: Math.min(window.devicePixelRatio || 1, 1.75) },
+        uBeamDir: { value: this.beamDir },
+        uMap: { value: this.dustTex },
+      },
       transparent: true,
-      opacity: 0.42,
-      alphaTest: 0.01,
-      blending: THREE.AdditiveBlending,
       depthWrite: false,
-      sizeAttenuation: true,
+      depthTest: true,
+      blending: THREE.AdditiveBlending,
+      vertexShader: /* glsl */ `
+        attribute float aSeed;
+        uniform float uTime;
+        uniform float uPR;
+        uniform float uPower;
+        uniform vec3 uBeamDir;
+        varying float vGlow;
+        varying float vBeam;
+        varying float vSeed;
+        void main() {
+          vec4 wp = modelMatrix * vec4(position, 1.0);
+          // Each mote drifts on its own slow current, like dust in still, cold air.
+          wp.x += sin(uTime * 0.13 + aSeed * 41.0) * 0.34 + sin(uTime * 0.031 + aSeed * 9.0) * 0.5;
+          wp.y += sin(uTime * 0.21 + aSeed * 63.0) * 0.24 - mod(uTime * 0.018 + aSeed * 3.0, 1.0) * 0.3;
+          wp.z += cos(uTime * 0.11 + aSeed * 47.0) * 0.34;
+          vec3 rel = wp.xyz - cameraPosition;
+          float dist = length(rel);
+          float cd = dot(rel / max(dist, 0.0001), uBeamDir);
+          float ang = acos(clamp(cd, -1.0, 1.0));
+          // Tight cone matching the torch: half-angle ~0.46 rad, soft rim.
+          float inCone = 1.0 - smoothstep(0.4, 0.56, ang);
+          float inBeam = inCone * (1.0 - smoothstep(4.2, 10.5, dist)) * smoothstep(0.35, 1.1, dist);
+          float near = (1.0 - smoothstep(6.0, 10.0, dist)) * smoothstep(0.25, 0.8, dist);
+          float tw = 0.55 + 0.45 * sin(uTime * (0.8 + aSeed * 2.2) + aSeed * 31.0);
+          float beam = inBeam * uPower;
+          vBeam = clamp(beam, 0.0, 1.0);
+          vGlow = near * (0.1 * tw + beam * (2.1 + 1.2 * tw));
+          vSeed = aSeed;
+          vec4 mv = viewMatrix * wp;
+          gl_Position = projectionMatrix * mv;
+          float depth = max(-mv.z, 0.8);
+          float sz = mix(1.9, 7.4, clamp(beam, 0.0, 1.0));
+          gl_PointSize = clamp(sz * uPR * (2.9 / depth), 1.2, 22.0);
+        }
+      `,
+      fragmentShader: /* glsl */ `
+        uniform sampler2D uMap;
+        varying float vGlow;
+        varying float vBeam;
+        varying float vSeed;
+        void main() {
+          vec2 c = gl_PointCoord - 0.5;
+          float r = length(c);
+          if (r > 0.5) discard;
+          float a = smoothstep(0.5, 0.06, r);
+          vec3 cool = vec3(0.52, 0.63, 0.68);
+          vec3 warm = vec3(1.0, 0.91, 0.78);
+          vec3 col = mix(cool, warm, clamp(vBeam, 0.0, 1.0));
+          float alpha = clamp(vGlow, 0.0, 1.4) * a;
+          gl_FragColor = vec4(col * (0.7 + vGlow * 0.6), alpha);
+        }
+      `,
     });
     this.dust = new THREE.Points(geo, this.dustMat);
     this.dust.frustumCulled = false;
     this.dust.renderOrder = 3;
     scene.add(this.dust);
+  }
+
+  /** Feed the torch cone direction and power so dust lights up inside the beam. */
+  setBeam(forward: THREE.Vector3, power: number): void {
+    this.beamDir.copy(forward).normalize();
+    this.beamPowerTarget = Math.max(0, power);
   }
 
   /** Spawns a smoke-like figure in world space. Height is feet position. */
@@ -223,9 +295,11 @@ export class Atmosphere {
   }
 
   update(dt: number, now: number, camera: THREE.Camera): void {
-    this.dust.position.set(camera.position.x, camera.position.y - 0.4, camera.position.z);
-    this.dust.rotation.y = now * 0.012;
-    this.dustMat.opacity = 0.3 + 0.09 * Math.sin(now * 0.7);
+    this.dust.position.set(camera.position.x, camera.position.y, camera.position.z);
+    this.beamPower += (this.beamPowerTarget - this.beamPower) * Math.min(1, dt * 9);
+    this.dustMat.uniforms.uTime.value = now;
+    this.dustMat.uniforms.uPower.value = this.beamPower;
+    this.dustMat.uniforms.uPR.value = Math.min(window.devicePixelRatio || 1, 1.75);
     const camDir = new THREE.Vector3();
     camera.getWorldDirection(camDir);
     for (let i = this.ghosts.length - 1; i >= 0; i--) {
@@ -270,6 +344,7 @@ export class Atmosphere {
     this.scene.remove(this.dust);
     this.dust.geometry.dispose();
     this.dustMat.dispose();
+    this.dustTex.dispose();
     for (const tex of this.ghostTextures) tex.dispose();
   }
 }

@@ -45,11 +45,16 @@ export class AudioEngine {
   private windGain: GainNode | null = null;
   private droneGain: GainNode | null = null;
   private fearGain: GainNode | null = null;
+  private dreadGain: GainNode | null = null;
   private heartTimer = 0;
   private stepTimer = 0;
-  private whisperTimer = 6;
   private entityStepTimer = 0;
   private fear = 0;
+  private dread = 0;
+  private dreadTarget = 0;
+  private toneDensity = 0.3;
+  /** Hard silence before a hit: all beds and buses duck until this AudioContext time. */
+  private silenceUntil = 0;
   private booted = false;
 
   get ready(): boolean {
@@ -245,6 +250,46 @@ export class AudioEngine {
     hg.gain.value = 0.012;
     hum.connect(hg).connect(this.buses.amb);
     hum.start();
+
+    // Dread bed: sub-bass swell that rises during the build of a scare, then cuts to silence.
+    const dread = ctx.createGain();
+    dread.gain.value = 0;
+    const dlp = ctx.createBiquadFilter();
+    dlp.type = 'lowpass';
+    dlp.frequency.value = 130;
+    dlp.Q.value = 1.4;
+    for (const [freq, gain, type] of [
+      [36.7, 0.5, 'sawtooth'],
+      [55.0, 0.3, 'sine'],
+      [73.4, 0.16, 'triangle'],
+      [110.0, 0.05, 'sine'],
+    ] as Array<[number, number, OscillatorType]>) {
+      const osc = ctx.createOscillator();
+      osc.type = type;
+      osc.frequency.value = freq;
+      const g = ctx.createGain();
+      g.gain.value = gain;
+      osc.connect(g).connect(dlp);
+      osc.start();
+    }
+    dlp.connect(dread).connect(this.buses.fear);
+    this.dreadGain = dread;
+  }
+
+  /** Duck every bed and SFX bus to near silence for a short beat before a hit. */
+  silence(duration: number): void {
+    if (!this.ctx || !this.started) return;
+    this.silenceUntil = Math.max(this.silenceUntil, this.ctx.currentTime + Math.max(0.1, duration));
+  }
+
+  /** Drive the sub-bass dread swell: 0 = silent, 1 = about to break. */
+  setDread(level: number): void {
+    this.dreadTarget = clamp(level, 0, 1);
+  }
+
+  /** Room tone follows the room's fog density: dense rooms feel heavier and boomier. */
+  setRoomTone(density: number): void {
+    this.toneDensity = clamp((density - 0.026) / 0.03, 0, 1);
   }
 
   private panner(pan: number): StereoPannerNode | null {
@@ -334,27 +379,31 @@ export class AudioEngine {
     const t = this.ctx.currentTime;
     const activeFear = opts.playing ? clamp(opts.fear, 0, 1) : 0.08;
     this.fear = activeFear;
+    const silent = t < this.silenceUntil;
+    const k = silent ? 0.035 : 1;
+    if (this.buses) {
+      this.buses.amb.gain.setTargetAtTime(0.9 * k, t, silent ? 0.045 : 0.1);
+      this.buses.fear.gain.setTargetAtTime(1.0 * k, t, silent ? 0.045 : 0.12);
+      this.buses.sfx.gain.setTargetAtTime(1.0 * k, t, silent ? 0.04 : 0.1);
+    }
+    this.dread += (this.dreadTarget - this.dread) * Math.min(1, dt * (this.dreadTarget > this.dread ? 1.3 : 5.5));
+    if (this.dreadGain) this.dreadGain.gain.setTargetAtTime(this.dread * (silent ? 0 : 0.2), t, 0.08);
     if (this.fearGain) this.fearGain.gain.setTargetAtTime(activeFear * 0.6, t, 0.5);
-    if (this.droneGain) this.droneGain.gain.setTargetAtTime(0.03 + activeFear * 0.045, t, 0.7);
-    if (this.windGain) this.windGain.gain.setTargetAtTime(0.06 + activeFear * 0.03, t, 0.8);
+    if (this.droneGain) this.droneGain.gain.setTargetAtTime((0.026 + activeFear * 0.045 + this.toneDensity * 0.032 + this.dread * 0.04) * (silent ? 0.15 : 1), t, 0.35);
+    if (this.windGain) this.windGain.gain.setTargetAtTime((0.045 + activeFear * 0.03 + this.toneDensity * 0.03) * (silent ? 0.1 : 1), t, 0.4);
     if (!opts.playing) return;
 
-    // Heartbeat: lub-dub, faster and louder with fear.
-    const tempo = opts.danger > 0.4 ? 0.46 : this.fear > 0.55 ? 0.62 : this.fear > 0.25 ? 0.86 : 0;
+    // Heartbeat: lub-dub, faster and louder with fear and the dread build.
+    const tempo = opts.danger > 0.4 || this.dread > 0.55 ? 0.46 : this.dread > 0.2 || this.fear > 0.55 ? 0.62 : this.fear > 0.3 ? 0.86 : 0;
     this.heartTimer -= dt;
-    if (tempo > 0 && this.heartTimer <= 0) {
+    if (tempo > 0 && this.heartTimer <= 0 && !silent) {
       this.heartTimer = tempo;
-      const strength = 0.1 + Math.min(0.24, this.fear * 0.24);
+      const strength = 0.1 + Math.min(0.24, Math.max(this.fear, this.dread * 0.9) * 0.24);
       this.tone({ freq: 62, endFreq: 42, dur: 0.15, gain: strength, type: 'sine', bus: 'fear', reverb: 0.05 });
       this.tone({ freq: 54, endFreq: 38, dur: 0.13, gain: strength * 0.72, type: 'sine', delay: 0.16, bus: 'fear', reverb: 0.05 });
     } else if (tempo <= 0) this.heartTimer = Math.min(this.heartTimer, 0.3);
 
-    // Occasional distant whisper in the ambience.
-    this.whisperTimer -= dt;
-    if (this.whisperTimer <= 0) {
-      this.whisperTimer = 14 + Math.random() * 18;
-      this.whisper(Math.random() < 0.5 ? -0.7 : 0.7, 0.045);
-    }
+    // No random whisper loop: whispers belong to the directed dread cycle and room events.
 
     // Own footsteps are driven by the player, but the Still's steps are updated here.
     if (opts.danger > 0.05) {
@@ -594,6 +643,36 @@ export class AudioEngine {
   glimpseOut(): void {
     this.tone({ freq: 520, endFreq: 90, dur: 0.5, gain: 0.06, type: 'sine', reverb: 0.7 });
     this.noise({ dur: 0.4, freq: 1800, endFreq: 300, q: 1.2, gain: 0.05, color: 'white', reverb: 0.7, delay: 0.03 });
+  }
+
+  /** Far-off metal: a pipe or a door struck somewhere else in the site, with long echoes. */
+  distantMetal(pan = 0, gain = 0.06): void {
+    if (!this.started) return;
+    const parts: Array<[number, number, number]> = [
+      [173, 0.5, 0],
+      [251, 0.34, 0.004],
+      [389, 0.24, 0.008],
+      [541, 0.16, 0.014],
+      [812, 0.1, 0.02],
+    ];
+    for (const [f, g, d] of parts) {
+      this.tone({ freq: f, endFreq: f * 0.992, dur: 1.9 + Math.random() * 0.7, gain: gain * g, type: 'triangle', pan, reverb: 1.0, delay: d, attack: 0.006 });
+    }
+    this.tone({ freq: 72, endFreq: 48, dur: 0.6, gain: gain * 0.8, type: 'sine', pan, reverb: 0.8 });
+    this.noise({ dur: 0.24, freq: 520, endFreq: 240, q: 2.2, gain: gain * 0.5, color: 'brown', pan, reverb: 0.95, delay: 0.01 });
+  }
+
+  /** Slow, quiet breath close to the ear: inhale, pause, exhale. */
+  breath(pan = 0, gain = 0.05): void {
+    this.noise({ dur: 0.95, freq: 480, endFreq: 980, q: 0.9, gain: gain * 0.7, color: 'brown', pan, reverb: 0.25, attack: 0.5 });
+    this.noise({ dur: 1.25, freq: 720, endFreq: 330, q: 1.1, gain: gain, color: 'brown', pan, reverb: 0.3, attack: 0.18, delay: 1.0 });
+  }
+
+  /** Water dripping into a flooded room. */
+  drip(pan = 0, gain = 0.06, delay = 0): void {
+    const f = 1250 + Math.random() * 900;
+    this.tone({ freq: f, endFreq: f * 0.56, dur: 0.13, gain, type: 'sine', pan, reverb: 0.9, delay, attack: 0.003 });
+    this.noise({ dur: 0.05, freq: f * 1.8, q: 2.4, gain: gain * 0.25, color: 'white', pan, reverb: 0.7, delay });
   }
 
   stopAllTransient(): void {

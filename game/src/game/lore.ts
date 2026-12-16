@@ -4,7 +4,20 @@ import { pick, type RNG } from './rng';
 
 export type Theme = 'intake' | 'lab' | 'hydro' | 'dorm' | 'chapel' | 'utility';
 
+/** Structural feature that gives each room a different silhouette and behaviour. */
+export type RoomFeature = 'pillars' | 'suspended' | 'flooded' | 'catwalk' | 'stairwell' | 'collapsed' | 'deadend';
+
 export const THEMES: Theme[] = ['intake', 'lab', 'hydro', 'dorm', 'chapel', 'utility'];
+
+export const FEATURE_LABEL: Record<RoomFeature, string> = {
+  pillars: 'PILLAR HALL',
+  suspended: 'DROPPED CEILING',
+  flooded: 'FLOODED FLOOR',
+  catwalk: 'CATWALK',
+  stairwell: 'STAIRWELL',
+  collapsed: 'COLLAPSED WALL',
+  deadend: 'SEALED DOOR',
+};
 
 export const THEME_LABEL: Record<Theme, string> = {
   intake: 'INTAKE',
@@ -269,6 +282,67 @@ export const SCARE_CAPTIONS = [
   'A door you closed is open again.',
   'The air pressure drops. Something entered the passage.',
 ];
+
+/** Authored event lines per theme. Each room gets its own line and a feature-specific caption. */
+const THEME_EVENT_LINES: Record<Theme, string[]> = {
+  intake: [
+    'INTERCOM // ...survey team, report to intake. Survey team, report.',
+    'INTERCOM // This is a recording. Please do not respond.',
+    'INTERCOM // Intake desk, line two. Intake desk, line two.',
+    'INTERCOM // We counted nine rooms. The plan shows eight.',
+  ],
+  lab: [
+    'SCANNER // Three impacts. Glass, or bone. Not yours.',
+    'SCANNER // The specimen log has a new entry in your handwriting.',
+    'SCANNER // Cold room pressure rising. The door is already open.',
+    'SCANNER // Sample nine is breathing in time with you.',
+  ],
+  hydro: [
+    'SCANNER // The growth moved against the fan. There is no wind.',
+    'SCANNER // Nutrient pump running dry. Something is drinking.',
+    'SCANNER // Every vine has turned toward your scanner.',
+    'SCANNER // Roots found a pipe that is not on the plan.',
+  ],
+  dorm: [
+    'SCANNER // A music box, winding down. The bunks are empty.',
+    'SCANNER // Nine beds made. One is still warm.',
+    'SCANNER // The quiet-hours bell rings from inside the wall.',
+    'SCANNER // Someone hums three notes, then stops.',
+  ],
+  chapel: [
+    'SCANNER // Four returns in the pews. You are alone.',
+    'SCANNER // The candles are cold. The wax is fresh.',
+    'SCANNER // A page turns in the register. No hand on it.',
+    'SCANNER // The vigil has not ended. The chairs are still kneeling.',
+  ],
+  utility: [
+    'SCANNER // Pressure spike. Something walked through the steam.',
+    'SCANNER // Bus voltage is dropping in time with footsteps.',
+    'SCANNER // A valve closes three rooms away.',
+    'SCANNER // The generator is running. The fuel line is cut.',
+  ],
+};
+
+/** Feature captions describe what physically moves in that kind of room. */
+const FEATURE_EVENT_CAPTIONS: Record<RoomFeature, string[]> = {
+  pillars: ['SOMETHING STEPS BETWEEN THE COLUMNS', 'A SHADOW HOLDS BEHIND THE PILLARS'],
+  suspended: ['THE CEILING PANELS SETTLE ABOVE YOU', 'A CEILING TILE LIFTS, THEN DROPS BACK'],
+  flooded: ['THE WATER MOVES AGAINST THE DRAIN', 'FOOTSTEPS CROSS THE FLOOD'],
+  catwalk: ['SOMETHING CROSSES THE CATWALK', 'THE CATWALK RAILING RINGS ONCE'],
+  stairwell: ['THREE KNOCKS FROM BELOW THE STAIRS', 'SOMETHING CLIMBS THE STAIRWELL'],
+  collapsed: ['DUST FALLS FROM THE BROKEN WALL', 'THE RUBBLE SHIFTS ON ITS OWN'],
+  deadend: ['THE SEALED DOOR BULGES, THEN STILLS', 'SOMETHING TRIES THE HANDLE'],
+};
+
+export function roomEventContent(theme: Theme, feature: RoomFeature, index: number): { line: string; caption: string } {
+  const lines = THEME_EVENT_LINES[theme];
+  const caps = FEATURE_EVENT_CAPTIONS[feature];
+  const n = Math.max(1, index);
+  return {
+    line: lines[index % lines.length],
+    caption: caps[Math.floor(n / lines.length) % caps.length],
+  };
+}
 
 /** One scripted scare per room theme, fired once on the first visit. */
 export const ROOM_EVENTS: Record<Theme, { line: string; caption: string }> = {

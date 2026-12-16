@@ -1,9 +1,9 @@
 PASS title visible
 PASS run starts · Vale Field Station / BLACKWATER-01
-PASS world generated · {"points":22467,"triangles":39800,"colliders":59,"activeLights":5,"ghosts":0,"blackout":false}
+PASS world generated · {"points":29425,"triangles":45004,"colliders":60,"activeLights":5,"ghosts":0,"blackout":false,"roomPoints":[{"id":0,"name":"Hydroponics","total":4128,"persistent":0,"surveyed":false},{"id":1,"name":"Staff Quarters","total":3802,"persistent":0,"surveyed":false},{"id":2,"name":"Power & Bus","total":2314,"persistent":0,"surveyed":false},{"id":3,"name":"Reliquary","total":2706,"persistent":0,"surveyed":false},{"id":4,"name":"Bunk Room","total":3478,"persistent":0,"surveyed":false},{"id":5,"name":"Ward C","total":2344,"persistent":0,"surveyed":false},{"id":6,"name":"Sealed Archive","total":3161,"persistent":0,"surveyed":false},{"id":7,"name":"Intake · Lift","total":3205,"persistent":3205,"surveyed":true},{"id":8,"name":"Cistern","total":3753,"persistent":0,"surveyed":false}]}
 PASS HUD visible
 PASS torch on
-PASS WASD moves player · 2.24 m
+PASS WASD moves player · 2.26 m
 PASS Q fires LiDAR pulse · battery 99.8 -> 91.8
 PASS pulse costs cell · 91.8
 PASS breaker prompt
@@ -15,7 +15,7 @@ PASS beacon 3 aligned
 PASS third beacon starts lockdown
 PASS Still escalates · level 3
 PASS keypad opens
-PASS wrong code refused · composure 94
+PASS wrong code refused · composure 93.9
 PASS wrong code stays in keypad
 PASS correct code unseals archive
 PASS keypad closes after accept · modal null
@@ -29,7 +29,7 @@ PASS pause resumes
 PASS echo count reaches ending threshold · 5/5
 PASS extraction ends run
 PASS summary opens
-SUMMARY {"title":"Last Return","rank":"S","stats":"TIME00:09ECHOES5 / 5FIELD NOTES1 / 8CACHES1 / 3PULSES FIRED1MODEFIELD SITEVale Field Station SEEDBLACKWATER-01"}
+SUMMARY {"title":"Last Return","rank":"S","stats":"TIME00:10ECHOES5 / 5FIELD NOTES1 / 7CACHES1 / 4PULSES FIRED1MODEFIELD SITEVale Field Station SEEDBLACKWATER-01"}
 PASS Last Return ending · Last Return
 PASS rank awarded · S
 PASS save persisted · archive 6 runs 1

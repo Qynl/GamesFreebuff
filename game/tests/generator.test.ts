@@ -12,6 +12,10 @@ import {
   idx,
   isOpenWithDoors,
   isWalkableTile,
+  planRoomProps,
+  propPlanKey,
+  ROOM_FEATURES,
+  ROOM_SHAPES,
   tileAt,
   type Layout,
 } from '../src/game/generator';
@@ -195,6 +199,81 @@ describe('procedural facility generator', () => {
     );
     expect(avg(counts.rooms)).toBeGreaterThanOrEqual(9);
     expect(avg(counts.echoes)).toBeGreaterThanOrEqual(5.5);
+  });
+
+  it('gives every room a unique shape, feature, height, atmosphere, event text, seed and prop plan', () => {
+    const agg = { shapes: [] as number[], features: [] as number[], ceilings: [] as number[], fogColors: [] as number[], carvedRooms: 0, rooms: 0 };
+    for (let i = 0; i < 150; i++) {
+      const l = generateLayout(`IDENTITY-${i}`);
+      const rooms = l.rooms;
+      expect(new Set(rooms.map((r) => r.layoutSeed)).size, `layout seeds unique in ${l.seed}`).toBe(rooms.length);
+      expect(new Set(rooms.map((r) => r.signature)).size, `geometry signatures unique in ${l.seed}`).toBe(rooms.length);
+      expect(new Set(rooms.map((r) => propPlanKey(r.theme, planRoomProps(r)))).size, `prop plans unique in ${l.seed}`).toBe(rooms.length);
+      expect(new Set(rooms.map((r) => r.eventLine)).size, `event lines unique in ${l.seed}`).toBe(rooms.length);
+      expect(new Set(rooms.map((r) => r.eventCaption)).size, `event captions unique in ${l.seed}`).toBeGreaterThanOrEqual(5);
+      expect(new Set(rooms.map((r) => `${r.fogColor}:${r.fogDensity}`)).size).toBeGreaterThanOrEqual(6);
+      const shapes = new Set(rooms.map((r) => r.shape));
+      const features = new Set(rooms.map((r) => r.feature));
+      expect(shapes.size, `distinct shapes in ${l.seed}`).toBeGreaterThanOrEqual(4);
+      expect(features.size, `distinct features in ${l.seed}`).toBeGreaterThanOrEqual(6);
+      expect(new Set(rooms.map((r) => `${r.w}x${r.h}`)).size, `footprints in ${l.seed}`).toBeGreaterThanOrEqual(3);
+      for (const r of rooms) {
+        expect(ROOM_SHAPES).toContain(r.shape);
+        expect(ROOM_FEATURES).toContain(r.feature);
+        expect(r.layoutSeed).toBeGreaterThan(0);
+        expect(r.ceiling).toBeGreaterThanOrEqual(3.0);
+        expect(r.ceiling).toBeLessThanOrEqual(4.95);
+        expect(r.fogDensity).toBeGreaterThanOrEqual(0.022);
+        expect(r.fogDensity).toBeLessThanOrEqual(0.066);
+        expect(r.eventLine.length).toBeGreaterThan(12);
+        expect(r.eventCaption.length).toBeGreaterThan(8);
+        if (r.shape === 'hall') expect(r.carved.length, `hall room ${r.id} has no carve`).toBe(0);
+        else {
+          expect(r.carved.length, `${r.shape} room ${r.id} carved cells`).toBeGreaterThan(0);
+          for (const key of r.carved) {
+            const [dx, dz] = key.split(',').map(Number);
+            expect(dx).toBeGreaterThanOrEqual(0);
+            expect(dx).toBeLessThan(r.w);
+            expect(dz).toBeGreaterThanOrEqual(0);
+            expect(dz).toBeLessThan(r.h);
+            expect(tileAt(l.grid, r.x + dx, r.z + dz), 'carved cell is void').toBe(Tile.Void);
+            expect(r.x + dx === r.cx && r.z + dz === r.cz, 'center never carved').toBe(false);
+          }
+        }
+        // Remaining floor cells stay connected to the center (archive door tiles count as floor).
+        const dist = bfsGrid(l.grid, r.cx, r.cz, true);
+        for (let z = r.z; z < r.z + r.h; z++) {
+          for (let x = r.x; x < r.x + r.w; x++) {
+            const t = tileAt(l.grid, x, z);
+            if (t === Tile.Room || t === Tile.ArchiveDoor) expect(dist[idx(x, z)], `room ${r.id} cell ${x},${z} connected`).not.toBe(INF);
+          }
+        }
+        agg.rooms++;
+        if (r.carved.length > 0) agg.carvedRooms++;
+      }
+      agg.shapes.push(shapes.size);
+      agg.features.push(features.size);
+      agg.ceilings.push(new Set(rooms.map((r) => r.ceiling.toFixed(2))).size);
+      agg.fogColors.push(new Set(rooms.map((r) => r.fogColor)).size);
+    }
+    const avg = (a: number[]) => a.reduce((x, y) => x + y, 0) / a.length;
+    console.info(
+      `[room identity] avg shapes ${avg(agg.shapes).toFixed(2)}, avg features ${avg(agg.features).toFixed(2)}, avg distinct ceilings ${avg(agg.ceilings).toFixed(2)}, avg distinct fog colours ${avg(agg.fogColors).toFixed(2)}, carved rooms ${agg.carvedRooms}/${agg.rooms}`,
+    );
+    expect(avg(agg.shapes)).toBeGreaterThanOrEqual(4.5);
+    expect(avg(agg.features)).toBeGreaterThanOrEqual(6.5);
+    expect(avg(agg.ceilings)).toBeGreaterThanOrEqual(5.5);
+    expect(avg(agg.fogColors)).toBeGreaterThanOrEqual(5.5);
+  });
+
+  it('maps the BLACKWATER-01 site to nine visibly different rooms', () => {
+    const l = generateLayout('BLACKWATER-01');
+    const rows = l.rooms.map((r) => {
+      const plan = planRoomProps(r);
+      return `${r.id} ${r.name.padEnd(18)} ${r.theme.padEnd(8)} ${r.w}x${r.h} ${r.shape.padEnd(8)} ${r.feature.padEnd(10)} h=${r.ceiling.toFixed(2)} fog=${r.fogDensity.toFixed(3)} #${r.fogColor.toString(16).padStart(6, '0')} kits=${plan.kitIndices.slice(0, plan.count).join('')}`;
+    });
+    console.info(`[BLACKWATER-01 rooms]\n${rows.join('\n')}`);
+    expect(new Set(l.rooms.map((r) => r.signature)).size).toBe(9);
   });
 
   it('keeps grid-sized invariants intact', () => {

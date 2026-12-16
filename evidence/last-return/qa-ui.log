@@ -4,7 +4,7 @@ PASS boot case matches title case · CASE 08 · LIDAR RETURN SYSTEM / title 08
 PASS field manual opens
 PASS settings opens
 PASS modal has accessible name · Field settings
-PASS modal keeps keyboard focus inside · focus starts outside
+PASS modal keeps keyboard focus inside · focus starts inside
 PASS quality setting applies · low
 PASS reduced flashes applies
 PASS HUD scale applies · 1.15
@@ -18,7 +18,7 @@ PASS deep mode starts · deep
 PASS rebuild used low quality · low
 PASS pause opens
 PASS pause settings opens
-PASS quality switch rebuilds point cloud in place · low 22393 pts -> high 53092 pts
+PASS quality switch rebuilds point cloud in place · low 29376 pts -> high 58045 pts
 PASS settings returns to pause
 PASS resume returns to play
 PASS return to title works

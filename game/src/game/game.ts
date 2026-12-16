@@ -8,9 +8,11 @@ import {
   GRID,
   TILE,
   Tile,
+  bfsGrid,
   cellCenter,
   generateLayout,
   hasLineOfSight,
+  planRoomProps,
   tileAt,
   type BeaconSpec,
   type CacheSpec,
@@ -19,6 +21,7 @@ import {
   type LockerSpec,
   type NoteSpec,
   type Room,
+  type RoomFeature,
 } from './generator';
 import { World, type WorldFrameState } from './world';
 import { Player } from './player';
@@ -55,7 +58,6 @@ import {
   ECHO_CONTENT,
   ENDINGS,
   GHOST_HUD,
-  ROOM_EVENTS,
   SCARE_CAPTIONS,
   THEMES,
   THEME_LABEL,
@@ -119,14 +121,22 @@ interface PerfState {
 const MODE_LABEL: Record<Difficulty, string> = { guided: 'GUIDED', field: 'FIELD', deep: 'DEEP' };
 const QUALITIES: Quality[] = ['low', 'medium', 'high', 'ultra'];
 const MODES: Difficulty[] = ['guided', 'field', 'deep'];
-const POINT_BUDGET: Record<Quality, number> = { ultra: 88000, high: 62000, medium: 40000, low: 24000 };
+const POINT_BUDGET: Record<Quality, number> = { ultra: 92000, high: 68000, medium: 48000, low: 34000 };
 const MODE_TUNING: Record<Difficulty, { pulseCost: number; torchDrain: number; regen: number; regenDelay: number; cacheBoost: number }> = {
   guided: { pulseCost: 7, torchDrain: 0.19, regen: 2.0, regenDelay: 6.5, cacheBoost: 40 },
   field: { pulseCost: 8, torchDrain: 0.22, regen: 1.6, regenDelay: 8, cacheBoost: 35 },
   deep: { pulseCost: 9, torchDrain: 0.25, regen: 1.25, regenDelay: 9.5, cacheBoost: 30 },
 };
 const TORCH_RECOVER = 0.5;
-const TORCH_INTENSITY = 95;
+const TORCH_INTENSITY = 128;
+const TORCH_ANGLE = 0.46;
+/** Tension cycle: long quiet, then a slow build that cuts to hard silence, then exactly one hit. */
+const DREAD_BUILD_MIN = 6.5;
+const DREAD_BUILD_MAX = 9.5;
+const DREAD_SILENCE_MIN = 1.05;
+const DREAD_SILENCE_MAX = 1.45;
+const DREAD_RELEASE_MIN = 38;
+const DREAD_RELEASE_MAX = 62;
 const SCARE_DURATION = 1.12;
 const SCARE_SCALE = 1.15;
 const PULSE_COOLDOWN = 1.05;
@@ -226,13 +236,23 @@ export class Game {
   private surveyedRooms = new Set<number>();
   private visitedRooms = new Set<number>();
   private themeEventUsed = new Set<number>();
-  private pendingThemeEvent: { roomId: number; at: number } | null = null;
+  private pendingThemeEvent: { roomId: number; at: number; armed?: boolean } | null = null;
   private roomStayTime = 0;
   private roomStayId = -1;
   private glimpseCooldownUntil = 0;
   private readonly tmpFwd = new THREE.Vector3();
-  private nextWhisperAt = 10;
   private nextGhostHudAt = 0;
+  // Tension director state (quiet -> build -> silence -> hit -> release -> quiet).
+  private dreadPhase: 'quiet' | 'build' | 'silence' | 'release' = 'quiet';
+  private dreadBuildStart = 0;
+  private dreadBuildUntil = 0;
+  private dreadPhaseUntil = 0;
+  private dreadCycles = 0;
+  private dreadCuePlayed = false;
+  private dreadGlimpseDone = false;
+  private dreadLastKind = '';
+  private roomGradeCur: [number, number, number] = [1, 1, 1];
+  private torchBeamPower = 0;
   private markerPingUntil = 0;
   private pendingEchoGhost = false;
   private pendingKeypadTimeout: number | null = null;
@@ -405,24 +425,25 @@ export class Game {
   }
 
   private setupFlashlight(): void {
-    const light = new THREE.SpotLight(0xf2f6ff, 0, 26, 0.62, 0.7, 2);
+    // Tight, hard-edged torch with real falloff: a narrow hot core, dark surroundings.
+    const light = new THREE.SpotLight(0xfff0d8, 0, 25, TORCH_ANGLE, 0.62, 2);
     light.position.set(0.16, -0.14, 0.02);
-    light.target.position.set(0, -0.03, -4.2);
+    light.target.position.set(0, -0.04, -4.4);
     light.castShadow = true;
     light.shadow.mapSize.set(1024, 1024);
     light.shadow.camera.near = 0.15;
-    light.shadow.camera.far = 27;
-    light.shadow.bias = -0.0007;
-    light.shadow.normalBias = 0.05;
-    light.shadow.radius = 2.5;
+    light.shadow.camera.far = 26;
+    light.shadow.bias = -0.0006;
+    light.shadow.normalBias = 0.04;
+    light.shadow.radius = 3.0;
     this.camera.add(light);
     this.camera.add(light.target);
     this.flashlight = light;
-    // Volumetric-looking torch shaft: additive cone whose apex sits at the lens.
-    const beamMat = makeBeamMaterial(0xffe2bd, 0.6);
-    const beam = new THREE.Mesh(new THREE.ConeGeometry(1.15, 5.0, 24, 5, true), beamMat);
+    // Volumetric torch shaft: additive cone with drifting haze lobes; apex sits at the lens.
+    const beamMat = makeBeamMaterial(0xffe6c6, 1.15);
+    const beam = new THREE.Mesh(new THREE.ConeGeometry(1.62, 5.6, 30, 6, true), beamMat);
     beam.rotation.x = Math.PI / 2;
-    beam.position.set(0.16, -0.11, -2.68);
+    beam.position.set(0.16, -0.11, -2.86);
     beam.visible = false;
     beam.frustumCulled = false;
     beam.renderOrder = 4;
@@ -588,7 +609,29 @@ export class Game {
       notes: layout.notes.map((n) => ({ id: n.id, type: n.type, title: n.title, x: n.x, z: n.z, roomId: n.roomId })),
       caches: layout.caches.map((c) => ({ id: c.id, x: c.x, z: c.z, roomId: c.roomId })),
       lockers: layout.lockers.map((l) => ({ id: l.id, x: l.x, z: l.z, roomId: l.roomId, rot: l.rot })),
-      roomList: layout.rooms.map((r) => ({ id: r.id, name: r.name, theme: r.theme, x: r.x, z: r.z, w: r.w, h: r.h, wx: r.wx, wz: r.wz })),
+      roomList: layout.rooms.map((r) => ({
+        id: r.id,
+        name: r.name,
+        theme: r.theme,
+        x: r.x,
+        z: r.z,
+        w: r.w,
+        h: r.h,
+        wx: r.wx,
+        wz: r.wz,
+        shape: r.shape,
+        feature: r.feature,
+        ceiling: r.ceiling,
+        fogDensity: r.fogDensity,
+        fogColor: r.fogColor,
+        grade: r.grade,
+        layoutSeed: r.layoutSeed,
+        signature: r.signature,
+        carved: r.carved,
+        eventLine: r.eventLine,
+        eventCaption: r.eventCaption,
+        plan: planRoomProps(r),
+      })),
     };
   }
 
@@ -881,7 +924,18 @@ export class Game {
     this.hideKnown = false;
     this.lastDamageAt = -100;
     this.lastSeeStillLineAt = -100;
-    this.nextScareAt = 17 + this.sessionRng() * 8;
+    // Long opening quiet: the first build only starts after the player has settled into the dark.
+    this.nextScareAt = 32 + this.sessionRng() * 16;
+    this.dreadPhase = 'quiet';
+    this.dreadBuildStart = 0;
+    this.dreadBuildUntil = 0;
+    this.dreadPhaseUntil = 0;
+    this.dreadCycles = 0;
+    this.dreadCuePlayed = false;
+    this.dreadGlimpseDone = false;
+    this.dreadLastKind = '';
+    this.roomGradeCur = [1, 1, 1];
+    this.torchBeamPower = 0;
     this.scareBag = [];
     this.lastScareKind = '';
     this.surveyedRooms = new Set();
@@ -891,7 +945,6 @@ export class Game {
     this.roomStayTime = 0;
     this.roomStayId = -1;
     this.glimpseCooldownUntil = 0;
-    this.nextWhisperAt = 8 + this.sessionRng() * 7;
     this.nextGhostHudAt = 0;
     this.markerPingUntil = 0;
     this.pendingEchoGhost = false;
@@ -1099,12 +1152,16 @@ export class Game {
     world.update(dt, this.simNow, this.camera.position, state);
     world.resize(this.width, this.height, postfx.pixelRatio);
     postfx.setWave(radius, intensity, this.simNow);
+    // Atmosphere follows the camera: room tone thickness and torch beam on the dust.
+    const here = world.roomAt(this.camera.position.x, this.camera.position.z);
+    audio.setRoomTone(here ? here.fogDensity : 0.036);
+    atmo?.setBeam(this.tmpFwd, this.torchBeam && this.torchBeam.visible ? this.torchBeamPower : 0);
     if (frozenPlayer) {
       atmo?.update(dt, this.simNow, this.camera);
     }
   }
 
-  private updateGrade(_dt: number, blackout: number): void {
+  private updateGrade(dt: number, blackout: number): void {
     const postfx = this.postfx;
     if (!postfx) return;
     const g = postfx.gradePass.uniforms;
@@ -1115,27 +1172,45 @@ export class Game {
     g.uBlackout.value = blackout;
     g.uScare.value = this.scareActive ? this.scareEnergy * (this.scareReduced || this.settings.reducedMotion ? 0.25 : 1) : 0;
     g.uReduced.value = this.settings.reducedMotion || this.settings.reducedFlashes ? 1 : 0;
+    // Room colour grade: eases to the current room's RGB grade as the player crosses a threshold.
+    const room = this.phase === 'playing' && this.world ? this.world.roomAt(this.camera.position.x, this.camera.position.z) : null;
+    const want = room ? room.grade : [1, 1, 1];
+    const k = clamp(dt, 0, 0.05) * 1.4;
+    for (let i = 0; i < 3; i++) this.roomGradeCur[i] += (want[i] - this.roomGradeCur[i]) * k;
+    (g.uRoomTint.value as THREE.Vector3).set(this.roomGradeCur[0], this.roomGradeCur[1], this.roomGradeCur[2]);
   }
 
   private updateFlashlight(dt: number): void {
+    const t = this.simNow;
+    const playing = this.phase === 'playing' && this.torchOn && this.battery > 0 && !this.dead && !this.extracting;
+    // Slow breathing: the beam core swells and narrows at ~0.26 Hz, more when composure is low.
+    const breath = Math.sin(t * 1.62) * 0.62 + Math.sin(t * 0.77 + 1.3) * 0.38;
+    const breathAmt = 1 + clamp((45 - this.composure) / 60, 0, 0.8);
     let target = 0;
-    if (this.phase === 'playing' && this.torchOn && this.battery > 0 && !this.dead && !this.extracting) {
+    if (playing) {
       const low = this.battery < 14;
       let flick = 1;
       if (low && !this.settings.reducedFlashes) {
-        flick = 0.55 + 0.35 * Math.abs(Math.sin(this.simNow * 23.1) + Math.sin(this.simNow * 37.3)) * 0.5;
+        flick = 0.55 + 0.35 * Math.abs(Math.sin(t * 23.1) + Math.sin(t * 37.3)) * 0.5;
       }
-      target = TORCH_INTENSITY * (low ? 0.72 : 1) * flick;
+      target = TORCH_INTENSITY * (1 + breath * 0.11 * breathAmt) * (low ? 0.72 : 1) * flick;
       if (this.settings.reducedFlashes) target = Math.max(target, TORCH_INTENSITY * 0.72);
     }
     target *= this.torchDebugScale;
     this.flashlight.intensity += (target - this.flashlight.intensity) * Math.min(1, dt * 12);
-    const beamPower = this.phase === 'playing' ? clamp(this.flashlight.intensity / TORCH_INTENSITY, 0, 1.25) : 0;
+    const angleTarget = TORCH_ANGLE * (1 + breath * 0.06 * breathAmt);
+    this.flashlight.angle += (angleTarget - this.flashlight.angle) * Math.min(1, dt * 5);
+    const beamPower = this.phase === 'playing' ? clamp(this.flashlight.intensity / TORCH_INTENSITY, 0, 1.3) : 0;
+    this.torchBeamPower = playing ? beamPower : 0;
     if (this.torchBeamMat) {
       (this.torchBeamMat.uniforms.uPower as THREE.IUniform).value = beamPower;
-      (this.torchBeamMat.uniforms.uTime as THREE.IUniform).value = this.simNow;
+      (this.torchBeamMat.uniforms.uTime as THREE.IUniform).value = t;
     }
-    if (this.torchBeam) this.torchBeam.visible = beamPower > 0.02 && this.phase === 'playing';
+    if (this.torchBeam) {
+      this.torchBeam.visible = beamPower > 0.02 && this.phase === 'playing';
+      const widen = 0.92 + 0.08 * beamPower + breath * 0.025 * breathAmt;
+      this.torchBeam.scale.set(widen, 0.88 + 0.12 * beamPower, 1);
+    }
   }
 
   private updateBatteryAndComposure(dt: number): void {
@@ -1797,8 +1872,9 @@ export class Game {
     if (!this.settings.reducedMotion) this.player.addTrauma(0.1);
     this.screenFlash = Math.max(this.screenFlash, 0.26);
     this.pingDiscoveries();
-    const room = this.world.roomAt(this.player.x, this.player.z);
-    if (room) this.markRoomSurveyed(room);
+    // The pulse measures the room the player stands in AND any room directly reachable through
+    // open doorways and corridors; pulsing inside a room never leaves it unmeasured.
+    this.surveyReachableRooms(this.player, 5);
     if (this.still) {
       this.still.repel(origin, this.world, this.world.lidar, this.simNow, this.player);
     }
@@ -1912,30 +1988,118 @@ export class Game {
     return false;
   }
 
+  /**
+   * Tension director: quiet -> build -> hard silence -> one hit -> release -> quiet.
+   * No random scare loop and no ambient whispers: silence and release are what make a hit land.
+   */
   private updateScares(dt: number): void {
-    void dt;
     const still = this.still;
-    const chasing = !!(still && still.active && still.state === 'chase');
-    if (!chasing && this.simNow >= this.nextScareAt) {
-      const multiplier = this.composure < 40 ? 0.74 : 1;
-      this.nextScareAt = this.simNow + (11 + this.runRng() * 12) * multiplier;
-      this.nextAmbientScare();
-    }
-    if (this.simNow >= this.nextWhisperAt) {
-      this.nextWhisperAt = this.simNow + 9 + this.runRng() * 11;
-      const pan = this.runRng() * 1.6 - 0.8;
-      audio.whisper(pan, 0.05 + this.runRng() * 0.05);
-      if (this.runRng() < 0.34 || this.composure < 38) {
-        const line = WHISPERS[Math.floor(this.runRng() * WHISPERS.length) % WHISPERS.length];
-        this.ui.queueComms('UNKNOWN CARRIER', line, 3.1);
-      }
-    }
-    if (this.simNow >= this.nextGhostHudAt) {
-      this.nextGhostHudAt = this.simNow + 24 + this.runRng() * 22;
-      if (this.composure < 44 || this.fear > 0.45) {
+    const p = this.player;
+    const world = this.world;
+    if (!p || !world) return;
+    const t = this.simNow;
+    // Rare corrupted telemetry, only when the player is already afraid. Nothing scheduled otherwise.
+    if (t >= this.nextGhostHudAt) {
+      this.nextGhostHudAt = t + 32 + this.runRng() * 28;
+      if (this.composure < 42 || this.fear > 0.5) {
         this.ui.toast(GHOST_HUD[Math.floor(this.runRng() * GHOST_HUD.length) % GHOST_HUD.length], 3.2);
-        this.forcedGlitch = Math.max(this.forcedGlitch, 0.22);
+        this.forcedGlitch = Math.max(this.forcedGlitch, 0.2);
       }
+    }
+    const chasing = !!(still && still.active && still.state === 'chase');
+    const busy = this.dead || this.extracting || chasing || this.ui.modalKind !== null;
+    if (busy) {
+      // Do not run the cycle while the Still is chasing or a modal is open: freeze its clock.
+      if (this.dreadPhase === 'build' || this.dreadPhase === 'silence') {
+        this.dreadBuildStart += dt;
+        this.dreadBuildUntil += dt;
+        this.dreadPhaseUntil += dt;
+      }
+      audio.setDread(0);
+      return;
+    }
+    if (this.dreadPhase === 'quiet') {
+      audio.setDread(0);
+      if (t >= this.nextScareAt) this.enterDreadBuild();
+      return;
+    }
+    if (this.dreadPhase === 'build') {
+      const dur = Math.max(0.1, this.dreadBuildUntil - this.dreadBuildStart);
+      const u = clamp((t - this.dreadBuildStart) / dur, 0, 1);
+      audio.setDread(u * 0.95);
+      if (!this.dreadCuePlayed && u > 0.16) {
+        this.dreadCuePlayed = true;
+        const pan = this.runRng() * 1.4 - 0.7;
+        world.forceLampFlicker(-1, t, 0.45);
+        audio.distantMetal(pan, 0.055);
+        audio.breath(pan * 0.4, 0.035);
+      }
+      if (!this.dreadGlimpseDone && u > 0.42) {
+        this.dreadGlimpseDone = true;
+        const life = Math.max(1.2, this.dreadBuildUntil - t + (DREAD_SILENCE_MIN + DREAD_SILENCE_MAX) / 2 + 0.4);
+        this.peekAtBeamEdge(life);
+      }
+      if (t >= this.dreadBuildUntil) this.enterDreadSilence();
+      return;
+    }
+    if (this.dreadPhase === 'silence') {
+      audio.setDread(0);
+      if (t >= this.dreadPhaseUntil) this.fireDreadHit();
+      return;
+    }
+    // Release: no scares and no whispers. Let the player breathe and the sound bed recover.
+    audio.setDread(0);
+    if (t >= this.dreadPhaseUntil) {
+      this.dreadPhase = 'quiet';
+      this.nextScareAt = t + 26 + this.runRng() * 20 - (this.composure < 40 ? 6 : 0);
+    }
+  }
+
+  private enterDreadBuild(): void {
+    const t = this.simNow;
+    const dur = DREAD_BUILD_MIN + this.runRng() * (DREAD_BUILD_MAX - DREAD_BUILD_MIN);
+    this.dreadPhase = 'build';
+    this.dreadBuildStart = t;
+    this.dreadBuildUntil = t + dur;
+    this.dreadPhaseUntil = this.dreadBuildUntil;
+    this.dreadCuePlayed = false;
+    this.dreadGlimpseDone = false;
+    this.dreadCycles++;
+  }
+
+  private enterDreadSilence(): void {
+    const t = this.simNow;
+    const dur = DREAD_SILENCE_MIN + this.runRng() * (DREAD_SILENCE_MAX - DREAD_SILENCE_MIN);
+    this.dreadPhase = 'silence';
+    this.dreadPhaseUntil = t + dur;
+    // Hard silence: all beds and buses duck, the swell stops, the room holds its breath...
+    audio.setDread(0);
+    audio.silence(dur - 0.04);
+  }
+
+  private fireDreadHit(): void {
+    const t = this.simNow;
+    // ...then exactly one earned scare lands. Never a random volley.
+    if (this.still && this.player && this.world && this.still.isGlimpsing) {
+      this.still.dismissGlimpse(this.world, this.player, false);
+    }
+    const kind = this.nextAmbientScare();
+    this.dreadLastKind = kind;
+    this.dreadPhase = 'release';
+    this.dreadPhaseUntil = t + DREAD_RELEASE_MIN + this.runRng() * (DREAD_RELEASE_MAX - DREAD_RELEASE_MIN) - (this.composure < 40 ? 10 : 0);
+    this.nextScareAt = this.dreadPhaseUntil + 24 + this.runRng() * 18;
+  }
+
+  /** During the build the Still shows itself at the rim of the torch beam, only half-lit. */
+  private peekAtBeamEdge(life: number): void {
+    const still = this.still;
+    const p = this.player;
+    const world = this.world;
+    if (!still || !p || !world) return;
+    if (still.state === 'stunned' || still.state === 'retreat' || still.isGlimpsing) return;
+    if (this.simNow < this.glimpseCooldownUntil) return;
+    if (still.forceGlimpse(world, p, Math.max(1.2, Math.min(7.5, life)), { edge: true })) {
+      this.glimpseCooldownUntil = this.simNow + 20;
     }
   }
 
@@ -1954,14 +2118,14 @@ export class Game {
     this.scareBag = bag;
   }
 
-  private nextAmbientScare(): void {
+  private nextAmbientScare(): string {
     if (this.scareBag.length === 0) this.refillScareBag();
     let tries = this.scareBag.length;
     while (tries-- > 0 && this.scareBag.length > 0) {
       const kind = this.scareBag.pop()!;
       if (this.runScareKind(kind)) {
         this.lastScareKind = kind;
-        return;
+        return kind;
       }
       // A kind that could not fire goes back into the bag for a later cycle.
       const at = Math.floor(this.runRng() * (this.scareBag.length + 1)) % (this.scareBag.length + 1);
@@ -1969,6 +2133,7 @@ export class Game {
     }
     this.lastScareKind = 'lightKill';
     this.runScareKind('lightKill');
+    return 'lightKill';
   }
 
   private runScareKind(kind: string): boolean {
@@ -2050,7 +2215,32 @@ export class Game {
     }
   }
 
-  /** Room visits, scanner surveys and one-shot theme events. */
+  /** Rooms the pulse reaches through walkable tiles from `from`, within `maxTiles` grid steps. */
+  private surveyReachableRooms(from: { x: number; z: number }, maxTiles = 5): Room[] {
+    const L = this.layout;
+    const w = this.world;
+    if (!L || !w) return [];
+    const gx = clamp(Math.floor(from.x / TILE), 0, GRID - 1);
+    const gz = clamp(Math.floor(from.z / TILE), 0, GRID - 1);
+    const dist = bfsGrid(w.grid, gx, gz, w.isArchiveUnlocked);
+    const reached: Room[] = [];
+    for (const r of L.rooms) {
+      let best = 65535;
+      for (let z = r.z; z < r.z + r.h; z++) {
+        for (let x = r.x; x < r.x + r.w; x++) {
+          if (tileAt(w.grid, x, z) !== Tile.Room) continue;
+          const d = dist[z * GRID + x];
+          if (d < best) best = d;
+        }
+      }
+      if (best <= maxTiles) reached.push(r);
+    }
+    reached.sort((a, b) => a.id - b.id);
+    for (const r of reached) this.markRoomSurveyed(r);
+    return reached;
+  }
+
+  /** Room visits, scanner surveys and authored one-shot room events. */
   private updateRooms(dt: number): void {
     const L = this.layout;
     const p = this.player;
@@ -2068,26 +2258,33 @@ export class Game {
       this.roomStayTime = 0;
       if (!this.visitedRooms.has(room.id)) {
         this.visitedRooms.add(room.id);
-        if (room.id !== L.startRoomId && !this.themeEventUsed.has(room.id) && this.runRng() < 0.72) {
-          this.pendingThemeEvent = { roomId: room.id, at: this.simNow + 1.4 + this.runRng() * 2.2 };
+        // Authored room event: 60% on first visit, and only in a quiet beat so it never stacks on a scare.
+        const quietBeat = this.dreadPhase === 'quiet' && this.nextScareAt - this.simNow > 10;
+        if (room.id !== L.startRoomId && !this.themeEventUsed.has(room.id) && quietBeat && this.runRng() < 0.6) {
+          this.pendingThemeEvent = { roomId: room.id, at: this.simNow + 1.6 + this.runRng() * 2.2 };
         }
       }
     } else {
       this.roomStayTime += dt;
     }
-    if (!this.surveyedRooms.has(room.id)) {
-      const pulseHere = world.lidar.pulse.active && Math.hypot(world.lidar.pulse.origin.x - p.x, world.lidar.pulse.origin.z - p.z) < 30;
-      if (pulseHere || this.roomStayTime > 4.2) this.markRoomSurveyed(room);
-    }
+    // Fallback: lingering in an unsurveyed room maps it even without a pulse.
+    if (!this.surveyedRooms.has(room.id) && this.roomStayTime > 3.4) this.markRoomSurveyed(room);
     if (this.pendingThemeEvent) {
       if (this.pendingThemeEvent.roomId !== room.id) {
         this.pendingThemeEvent = null;
       } else if (this.simNow >= this.pendingThemeEvent.at) {
-        const id = this.pendingThemeEvent.roomId;
-        this.pendingThemeEvent = null;
+        const ev = this.pendingThemeEvent;
         const chasing = !!(this.still && this.still.active && this.still.state === 'chase');
-        if (!chasing && !this.dead && !this.extracting) {
-          this.themeEventUsed.add(id);
+        if (this.dead || this.extracting || chasing) {
+          ev.at = this.simNow + 1.5;
+        } else if (!ev.armed) {
+          // A beat of silence first: rooms speak out of quiet, never on top of noise.
+          ev.armed = true;
+          ev.at = this.simNow + 0.85;
+          audio.silence(0.8);
+        } else {
+          this.pendingThemeEvent = null;
+          this.themeEventUsed.add(room.id);
           this.runThemeEvent(room);
         }
       }
@@ -2101,30 +2298,17 @@ export class Game {
 
   private markRoomSurveyed(room: Room, silent = false): void {
     if (this.surveyedRooms.has(room.id)) return;
+    const world = this.world;
+    if (!world) return;
+    // Permanently store the room's cloud points (they never decay and survive quality changes).
+    const stats = world.surveyRoom(room.id);
     this.surveyedRooms.add(room.id);
     this.discovered.add(`room:${room.id}`);
-    const lidar = this.world?.lidar;
-    if (!lidar) return;
-    lidar.primeRect(room.minX, room.maxX, room.minZ, room.maxZ, 0.9);
     if (silent) return;
-    const n = lidar.countInRect(room.minX, room.maxX, room.minZ, room.maxZ);
-    this.say(`SCANNER // ${room.name.toUpperCase()} MAPPED · ${n.toLocaleString('en-US')} RETURNS`, false, 3.4);
+    this.say(`SCANNER // ${room.name.toUpperCase()} MAPPED · ${stats.persistent.toLocaleString('en-US')} RETURNS`, false, 3.4);
     this.ui.toast(`${room.name.toUpperCase()} · MEASURED`, 2.2);
     audio.scanLock();
-    if (this.runRng() < 0.22 && this.simNow > 8) {
-      if (this.runRng() < 0.5) {
-        this.triggerGhostScare('ahead', 'gaze');
-      } else if (
-        this.still &&
-        this.simNow >= this.glimpseCooldownUntil &&
-        !this.still.isGlimpsing &&
-        this.still.state !== 'stunned' &&
-        this.still.state !== 'retreat' &&
-        !(this.still.active && this.still.state === 'chase')
-      ) {
-        if (this.still.forceGlimpse(this.world!, this.player!, 2.4)) this.glimpseCooldownUntil = this.simNow + 36;
-      }
-    }
+    // No random reveal scare here: scares belong to the tension cycle, not to the scanner.
   }
 
   private runThemeEvent(room: Room): void {
@@ -2132,7 +2316,8 @@ export class Game {
     const world = this.world;
     const atmo = this.atmosphere;
     if (!p || !world || !atmo) return;
-    const ev = ROOM_EVENTS[room.theme];
+    // Every room has its own authored line and caption, selected from its theme and structural feature.
+    const ev = { line: room.eventLine, caption: room.eventCaption };
     const pan = this.runRng() * 1.2 - 0.6;
     this.say(ev.line, false, 3.8);
     this.ui.toast(ev.caption, 2.8);
@@ -2162,7 +2347,6 @@ export class Game {
       case 'chapel':
         audio.whisper(pan, 0.12);
         audio.stinger(0.3);
-        this.triggerGhostScare('ahead', 'gaze');
         this.forcedGlitch = Math.max(this.forcedGlitch, 0.4);
         break;
       case 'utility':
@@ -2171,6 +2355,41 @@ export class Game {
         this.triggerGhostScare('ahead', 'rush');
         break;
     }
+    // The room's structural feature answers too: drips in flood water, knocks below stairs, metal on the catwalk...
+    const featureSfx = (f: RoomFeature): void => {
+      switch (f) {
+        case 'pillars':
+          audio.knock(pan * 0.8, 0.14, 0.3);
+          audio.knock(pan * 0.5, 0.16, 0.85);
+          break;
+        case 'suspended':
+          audio.distantMetal(pan * 0.5, 0.045);
+          audio.knock(pan * 0.4, 0.08, 0.55);
+          break;
+        case 'flooded':
+          audio.drip(pan, 0.07, 0.25);
+          audio.drip(-pan * 0.7, 0.05, 0.8);
+          audio.steam(pan * 0.4, 0.05);
+          break;
+        case 'catwalk':
+          audio.distantMetal(pan, 0.085);
+          break;
+        case 'stairwell':
+          audio.knock(pan, 0.15, 0.3);
+          audio.knock(pan * 0.7, 0.12, 0.86);
+          audio.knock(pan * 0.9, 0.14, 1.44);
+          break;
+        case 'collapsed':
+          audio.bang(pan, 0.09);
+          audio.rustle(pan, 0.1);
+          break;
+        case 'deadend':
+          audio.bang(pan * 0.8, 0.08);
+          audio.knock(pan, 0.13, 0.6);
+          break;
+      }
+    };
+    featureSfx(room.feature);
   }
 
   private onStillGlimpseEnd(observed: boolean): void {
@@ -3410,6 +3629,115 @@ export class Game {
     this.world?.lidar.primeAt(this.camera.position, 11, 0.78);
   }
 
+  /** Stand in a free corner looking diagonally across the room, framed for its structural feature. */
+  private debugViewRoom(id: number, yawOffset = 0, pitch = 0, attempt = 0): boolean {
+    const L = this.layout;
+    const p = this.player;
+    const w = this.world;
+    if (!L || !p || !w) return false;
+    const r = L.rooms.find((x) => x.id === id);
+    if (!r) return false;
+    const isArchive = id === L.archiveRoomId;
+    // Aim at the centroid of the room's real floor cells: carved alcoves can put the rectangle centre
+    // inside a wall or a notch, which would frame a bare wall two metres from the lens.
+    let tx = r.wx;
+    let tz = r.wz;
+    if (isArchive) {
+      tx = L.archive.core.x;
+      tz = L.archive.core.z;
+    } else {
+      let n = 0;
+      let ax = 0;
+      let az = 0;
+      for (let z = r.z; z < r.z + r.h; z++) {
+        for (let x = r.x; x < r.x + r.w; x++) {
+          if (tileAt(w.grid, x, z) !== Tile.Room) continue;
+          const c = cellCenter(x, z);
+          ax += c.x;
+          az += c.z;
+          n++;
+        }
+      }
+      if (n > 0) {
+        tx = ax / n;
+        tz = az / n;
+      }
+    }
+    const doorCells = r.doors.map((d) => cellCenter(d.x, d.z));
+    // A valid vantage cell is clear of every prop collider (the player must not be pushed out by physics)
+    // and has an unobstructed near sightline toward the room centre (no tank or pillar in the lens).
+    const standClear = (x: number, z: number): boolean =>
+      !w.colliders.some((c) => c.maxY > 0.25 && x > c.minX - 0.42 && x < c.maxX + 0.42 && z > c.minZ - 0.42 && z < c.maxZ + 0.42);
+    const ray = new THREE.Raycaster();
+    const originV = new THREE.Vector3();
+    const dirV = new THREE.Vector3();
+    const clearSight = (x: number, z: number): boolean => {
+      const dx = tx - x;
+      const dz = tz - z;
+      const len = Math.hypot(dx, dz) || 1;
+      const ux = dx / len;
+      const uz = dz / len;
+      // Mesh raycast (walls, tanks, shelves): carved alcoves create interior walls that no collider describes.
+      originV.set(x, 1.58, z);
+      dirV.set(ux, 0, uz);
+      ray.set(originV, dirV);
+      ray.near = 0;
+      ray.far = Math.max(0.5, len * 0.92 - 0.4);
+      if (ray.intersectObject(w.group, true).length > 0) return false;
+      // Low forward ray: catches rubble, crates and tanks below eye height that fill the torch foreground.
+      const ahead = Math.min(3.0, len * 0.55);
+      originV.set(x, 1.5, z);
+      dirV.set(ux * ahead, -1.1, uz * ahead).normalize();
+      ray.set(originV, dirV);
+      ray.far = Math.hypot(ahead, 1.1);
+      return ray.intersectObject(w.group, true).length === 0;
+    };
+    // Corner bias + distance from doorways: a diagonal view shows both walls, floor, ceiling and feature,
+    // never a flat wall two metres from the lens.
+    // Rank every floor cell: tier 0 = one tile clear of the walls + clean sightline, then worse tiers.
+    // A higher attempt index picks the next best vantage (QA uses it when a frame comes back black).
+    const cands: Array<{ x: number; z: number; tier: number; score: number }> = [];
+    for (let z = r.z; z < r.z + r.h; z++) {
+      for (let x = r.x; x < r.x + r.w; x++) {
+        if (tileAt(w.grid, x, z) !== Tile.Room) continue;
+        const c = cellCenter(x, z);
+        // One tile of wall clearance: tall wall-hugging props have no colliders.
+        const edgeDist = Math.min(x - r.x, r.x + r.w - 1 - x, z - r.z, r.z + r.h - 1 - z);
+        const clear = standClear(c.x, c.z);
+        const sight = clear && clearSight(c.x, c.z);
+        const tier = edgeDist >= 1 && sight ? 0 : sight ? 1 : edgeDist >= 1 && clear ? 2 : clear ? 3 : 4;
+        const edge = edgeDist === 1 ? 1.8 : edgeDist === 0 ? 1.2 : 0;
+        let minDoor = 50;
+        for (const dc of doorCells) minDoor = Math.min(minDoor, Math.hypot(c.x - dc.x, c.z - dc.z));
+        // Far cells win: a long diagonal sightline keeps the torch from blasting a near wall white.
+        const score = Math.min(minDoor, 10) + edge + Math.min(11, Math.hypot(c.x - tx, c.z - tz) * 0.8);
+        cands.push({ x: c.x, z: c.z, tier, score });
+      }
+    }
+    cands.sort((a, b) => a.tier - b.tier || b.score - a.score);
+    if (cands.length === 0) return false;
+    const pick = cands[Math.min(cands.length - 1, Math.max(0, Math.floor(attempt)))];
+    const sx = pick.x;
+    const sz = pick.z;
+    p.teleport(sx, sz);
+    const eye = 1.68;
+    const dist = Math.max(1, Math.hypot(tx - sx, tz - sz));
+    // Aim at the height where the room's identity lives: catwalk steel, pillar capitals, hatch or flood water.
+    let aimY = 1.55;
+    if (isArchive) aimY = 2.0;
+    else if (r.feature === 'catwalk') aimY = Math.min(r.ceiling - 1.1, 2.3);
+    else if (r.feature === 'stairwell') aimY = 2.15;
+    else if (r.feature === 'pillars') aimY = 2.25;
+    else if (r.feature === 'suspended') aimY = Math.min(r.ceiling - 1.0, 2.45);
+    else if (r.feature === 'flooded') aimY = 1.35;
+    else if (r.feature === 'collapsed') aimY = 1.7;
+    else if (r.feature === 'deadend') aimY = 1.85;
+    p.yaw = Math.atan2(-(tx - sx), -(tz - sz)) + yawOffset;
+    p.pitch = clamp(Math.atan2(aimY - eye, dist) + pitch, -0.5, 0.5);
+    p.applyCamera(0, this.simNow);
+    return true;
+  }
+
   private debugTeleportTo(kind: string, index = 0, _face = true): boolean {
     const p = this.player;
     const L = this.layout;
@@ -3584,6 +3912,12 @@ export class Game {
       visitedRooms: [...this.visitedRooms].sort((a, b) => a - b),
       themeEvents: [...this.themeEventUsed].sort((a, b) => a - b),
       scareBag: [...this.scareBag],
+      dread: {
+        phase: this.dreadPhase,
+        cycles: this.dreadCycles,
+        lastKind: this.dreadLastKind,
+        nextScareIn: +Math.max(0, this.nextScareAt - this.simNow).toFixed(2),
+      },
       breakerOn: this.breakerOn,
       beaconsOn: [...this.beaconsOn],
       lockdown: this.lockdown,
@@ -3622,6 +3956,10 @@ export class Game {
             activeLights: w.activeLightCount,
             ghosts: this.atmosphere?.activeGhostCount ?? 0,
             blackout: this.simNow < w.blackoutUntil,
+            roomPoints: (L?.rooms ?? []).map((r) => {
+              const st = w.roomPointStats(r.id);
+              return { id: r.id, name: r.name, total: st.total, persistent: st.persistent, surveyed: this.surveyedRooms.has(r.id) };
+            }),
           }
         : null,
       render: {
@@ -3892,6 +4230,50 @@ export class Game {
         surveyRoom: (id: number) => {
           const r = g.layout?.rooms.find((x) => x.id === id);
           if (r) g.markRoomSurveyed(r);
+        },
+        roomPoints: (id: number) => {
+          const room = g.layout?.rooms.find((r) => r.id === id);
+          const st = g.world?.roomPointStats(id) ?? { total: 0, seen: 0, persistent: 0, surveyed: false, rect: null };
+          return { id, name: room?.name ?? null, ...st, mapped: g.surveyedRooms.has(id), label: room ? g.mapRoomLabel(room) : null };
+        },
+        roomIdentities: () =>
+          (g.layout?.rooms ?? []).map((r) => ({
+            id: r.id,
+            name: r.name,
+            theme: r.theme,
+            shape: r.shape,
+            feature: r.feature,
+            ceiling: r.ceiling,
+            fogDensity: r.fogDensity,
+            fogColor: '#'.concat(r.fogColor.toString(16).padStart(6, '0')),
+            grade: r.grade,
+            layoutSeed: r.layoutSeed,
+            signature: r.signature,
+            carved: r.carved,
+            eventLine: r.eventLine,
+            eventCaption: r.eventCaption,
+            plan: planRoomProps(r),
+          })),
+        dread: () => ({
+          phase: g.dreadPhase,
+          cycles: g.dreadCycles,
+          lastKind: g.dreadLastKind,
+          buildStart: g.dreadBuildStart,
+          buildUntil: g.dreadBuildUntil,
+          phaseUntil: g.dreadPhaseUntil,
+          nextScareIn: Math.max(0, g.nextScareAt - g.simNow),
+          silence: g.simNow < g.dreadPhaseUntil && g.dreadPhase === 'silence',
+        }),
+        dreadNow: () => {
+          // Collapse the quiet stretch so QA can watch one complete build -> silence -> hit -> release cycle.
+          if (g.dreadPhase === 'quiet') g.nextScareAt = g.simNow;
+          return g.dreadPhase;
+        },
+        viewRoom: (id: number, yawOffset = 0, pitch = -0.02, attempt = 0) => g.debugViewRoom(id, yawOffset, pitch, attempt),
+
+        setQuality: (q: Quality) => {
+          g.applySettings({ ...g.settings, quality: q });
+          return { quality: g.settings.quality, points: g.world?.pointSample.count ?? 0 };
         },
         forceGlimpse: (life = 2.8) => {
           if (!g.still || !g.world || !g.player) return false;

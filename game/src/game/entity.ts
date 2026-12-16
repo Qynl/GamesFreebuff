@@ -209,16 +209,18 @@ export class StillEntity {
    * Scripted apparition: place the Still in clear view, frozen for a few seconds. It stays while the
    * player stares, and is gone the moment attention, a pulse, or time runs out.
    */
-  forceGlimpse(world: World, player: Player, life = 2.8): boolean {
+  forceGlimpse(world: World, player: Player, life = 2.8, opts: { edge?: boolean } = {}): boolean {
     if (this.state === 'stunned' || this.state === 'retreat') return false;
     if (!this.active) {
       this.active = true;
       this.stalkLevel = 0;
       this.state = 'stalk';
     }
-    this.relocate(world, player, { min: 6.5, max: 10.5, preferVisible: true, unseen: false });
+    // `edge` places it near the rim of the torch beam: off-axis, partly lit, easy to miss.
+    if (opts.edge) this.relocate(world, player, { min: 4.8, max: 8.6, preferVisible: true, unseen: false, edge: true });
+    else this.relocate(world, player, { min: 6.5, max: 10.5, preferVisible: true, unseen: false });
     const dist = Math.hypot(player.x - this.x, player.z - this.z);
-    if (dist < 4 || dist > 14) return false;
+    if (dist < (opts.edge ? 3.2 : 4) || dist > 14) return false;
     const pc = this.playerCell(player);
     const ec = { x: clamp(Math.floor(this.x / TILE), 0, GRID - 1), z: clamp(Math.floor(this.z / TILE), 0, GRID - 1) };
     if (!hasLineOfSight(world.grid, pc.x, pc.z, ec.x, ec.z)) return false;
@@ -233,6 +235,11 @@ export class StillEntity {
     this.root.position.set(this.x, 0, this.z);
     this.root.rotation.set(0, this.facing, 0);
     return true;
+  }
+
+  /** Remove an active apparition now (e.g. the directed hit lands or a room event takes over). */
+  dismissGlimpse(world: World, player: Player, observed = false): void {
+    if (this.glimpseActive) this.endGlimpse(world, player, observed);
   }
 
   private endGlimpse(world: World, player: Player, observed: boolean): void {
@@ -265,12 +272,13 @@ export class StillEntity {
     return { x: Math.floor(player.x / TILE), z: Math.floor(player.z / TILE) };
   }
 
-  private relocate(world: World, player: Player, opts: { min: number; max: number; preferVisible: boolean; unseen: boolean }): void {
+  private relocate(world: World, player: Player, opts: { min: number; max: number; preferVisible: boolean; unseen: boolean; edge?: boolean }): void {
     const pc = this.playerCell(player);
     const dist = bfsGrid(world.grid, pc.x, pc.z, false);
     const fx = -Math.sin(player.yaw);
     const fz = -Math.cos(player.yaw);
     const visible: Cell[] = [];
+    const edge: Cell[] = [];
     const unseen: Cell[] = [];
     const any: Cell[] = [];
     for (let z = 0; z < GRID; z++) {
@@ -287,11 +295,13 @@ export class StillEntity {
         const los = hasLineOfSight(world.grid, pc.x, pc.z, x, z);
         const dot = euc > 0.01 ? (dx * fx + dz * fz) / euc : 1;
         if (los && dot > 0.55) visible.push({ x, z });
+        if (los && dot > 0.34 && dot < 0.82) edge.push({ x, z });
         if (!(los && dot > 0.05)) unseen.push({ x, z });
       }
     }
     let pool: Cell[] = any;
-    if (opts.preferVisible && visible.length > 0) pool = visible;
+    if (opts.edge && edge.length > 0) pool = edge;
+    else if (opts.preferVisible && visible.length > 0) pool = visible;
     else if (opts.unseen && unseen.length > 0) pool = unseen;
     if (pool.length === 0) {
       // Relax range if the site is cramped.

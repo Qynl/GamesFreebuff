@@ -1,10 +1,10 @@
 PASS locker hides player
 PASS locker overlay visible
 PASS locker exit works
-PASS Still becomes visible · 5.2 m / chase
+PASS Still becomes visible · 6 m / chase
 PASS gaze freezes the Still · moved 0.000 m, observed true
-PASS pulse disrupts the Still · stunned / 5.2 m
-PASS Still attack drains composure · composure 10.5, phase playing, still retreat 0.89m
+PASS pulse disrupts the Still · stunned / 6 m
+PASS Still attack drains composure · composure 10.6, phase playing, still retreat 0.88m
 PASS jumpscare overlay activates · jumpscare active
 PASS zero composure ends run
 PASS failure summary opens
