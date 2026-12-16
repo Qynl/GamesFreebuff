@@ -21,6 +21,7 @@ ROOM IDENTITY TABLE
   #6 Sealed Archive   chapel   hall     suspended  h=3.48 fog=0.043 #0c0705 grade=1.07/0.97/0.9 kits=230 | THE CEILING PANELS SETTLE ABOVE YOU
   #7 Intake · Lift    intake   l-wing   catwalk    h=4.59 fog=0.032 #050a0d grade=0.94/1.01/1.09 kits=2150 | SOMETHING CROSSES THE CATWALK
   #8 Cistern          hydro    waist    collapsed  h=3.74 fog=0.051 #05100b grade=0.96/1.01/0.89 kits=132 | DUST FALLS FROM THE BROKEN WALL
+PASS pulse toast names the room the player stands in · 9 pulses checked
 PASS pulsing inside unmapped rooms maps every room · 9/9 mapped
 PASS at least one room is mapped directly by its own pulse · 6/9 first mapped by own pulse; others by pulse reach through doorways
 
@@ -49,13 +50,15 @@ PASS surveyed clouds survive leaving and further pulses · 0:4128/4128 1:3802/38
 PASS quality change rebuilds a larger cloud · 29425 -> 41231 points
 PASS surveyed rooms stay MEASURED and persistent after a quality rebuild · 0:5791/5791 1:5298/5298 2:3273/3273 3:3761/3761 4:4884/4884 5:3267/3267 6:4411/4411 7:4502/4502 8:5265/5265
 PASS surveyed set unchanged after quality rebuild · 9/9
-PASS run opens with a long quiet stretch · phase quiet, next scare in 33.9 s, simNow 1.4
+PASS run opens with a long quiet stretch · phase quiet, next scare in 40.4 s, simNow 1.4
 PASS no scares have fired in the opening quiet · cycles 0
 PASS build phase starts the swell · build 9.37 s
+PASS the Still peeks at the edge of the beam during the build · glimpse seen: true
 PASS build cuts to a hard silence before the hit · silence 1.16 s remaining, lastKind ""
 PASS exactly one hit lands after the silence · kind "lightKill"
 PASS hit is followed by a long release window · release ends 71.4 s after build start
-PASS next scare is scheduled far away · next scare in 92.5 s
+PASS next scare is scheduled far away · next scare in 60.9 s
+PASS release stays quiet: no second hit inside the window · phase release, cycles 1, kind "lightKill"
 PASS no console errors · 0 logs
 LOGS count=0
 FAILURES 0
