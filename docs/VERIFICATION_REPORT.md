@@ -4,18 +4,20 @@ Date: 2026-12-16. Seed for scripted checks: `BLACKWATER-01` unless stated. Evide
 
 ## Room coverage, room identity and dread pass (latest; supersedes the room, scanner and scare details below)
 
-Final bundle: `__BUNDLE__` (to be filled after deploy). All checks below ran on this build against local dist (and the live URL for `qa-rooms`/`qa-hub`).
+Final bundle: `assets/index-DLT9RFiq.js` (912.7 kB) and `assets/index-BBRWMhX2.css` (46.37 kB). Source commit `7f2bbcb` on the work branch; published to `gh-pages` as `8d82eeb`; live URL `https://qynl.github.io/GamesFreebuff/last-return/` serves the new bundle (verified `assets/index-DLT9RFiq.js` 200 and hub 200 with five cards). All local checks below ran on this build; `qa-rooms` (37 PASS) and `qa-hub` (13 PASS) also ran against the live URL (`qa-rooms-live.log`, `qa-hub-live.log`, 0 console logs).
 
 | Check | Result |
 | --- | --- |
-| `tsc --noEmit` + `vite build` | clean; `index-DEsJMHzd.js` 912 kB (253 kB gzip) |
+| `tsc --noEmit` + `vite build` | clean; `index-DLT9RFiq.js` 912.7 kB |
 | `npx vitest run` (`tests/generator.test.ts`) | 6 / 6 passed |
 | `qa-core.mjs` | 34 PASS, 0 FAIL, 0 console logs |
 | `qa-ui.mjs` | 25 PASS, 0 FAIL, 0 logs; quality rebuild low 29,376 → high 58,045 points (ratio 1.98) |
 | `qa-still.mjs` | 12 PASS, 0 FAIL, 0 logs |
 | `qa-mobile.mjs` | 11 PASS, 0 FAIL, 0 logs |
 | `qa-scan.mjs` | 24 PASS, 0 FAIL, 0 logs |
-| `qa-rooms.mjs` (new) | 0 FAIL, 0 logs; all 9 rooms measured, dense, persistent, HUD + map label, rhythm verified |
+| `qa-rooms.mjs` (new) | 37 PASS, 0 FAIL, 0 logs; all 9 rooms measured, dense, persistent, HUD + map label, rhythm verified |
+| `qa-rooms.mjs` on live URL | 37 PASS, 0 FAIL, 0 logs (`qa-rooms-live.log`) |
+| `qa-hub.mjs` on live URL | 13 PASS, 0 FAIL, 0 logs; hub lists five games, LAST RETURN card opens `/last-return/` (`qa-hub-live.log`) |
 
 ### 1. Every room is measured by the LiDAR scanner
 
@@ -42,7 +44,7 @@ Final bundle: `__BUNDLE__` (to be filled after deploy). All checks below ran on 
 
 ### New evidence files
 
-`new-room-0-hydroponics.png`, `new-room-1-staff-quarters.png`, `new-room-2-power-bus.png`, `new-room-3-reliquary.png`, `new-room-4-bunk-room.png`, `new-room-5-ward-c.png`, `new-room-6-sealed-archive.png`, `new-room-7-intake-lift.png`, `new-room-8-cistern.png`, `qa-rooms.log`, plus refreshed `qa-core.log`, `qa-ui.log`, `qa-still.log`, `qa-mobile.log`, `qa-scan.log`.
+`new-room-0-hydroponics.png`, `new-room-1-staff-quarters.png`, `new-room-2-power-bus.png`, `new-room-3-reliquary.png`, `new-room-4-bunk-room.png`, `new-room-5-ward-c.png`, `new-room-6-sealed-archive.png`, `new-room-7-intake-lift.png`, `new-room-8-cistern.png`, `qa-rooms.log`, `qa-rooms-live.log`, `qa-hub-live.log`, plus refreshed `qa-core.log`, `qa-ui.log`, `qa-still.log`, `qa-mobile.log`, `qa-scan.log`.
 
 ## Final Still / scanner / scare pass (superseded in part by the section above)
 
