@@ -1,6 +1,20 @@
 // Before/after visual evidence: normal view, Still at mid range, Still at close range, jumpscare.
 // Usage: node scripts/shots-realism.mjs before|after
-import { openGame, shot, snap, reportLogs } from './harness.mjs';
+import fs from 'node:fs';
+import { openGame, shot, snap, reportLogs, OUT } from './harness.mjs';
+
+// The software renderer can hand back a cleared canvas if a screenshot lands mid-frame.
+// Retry when the PNG is suspiciously small (a normal high-quality frame is over 1 MB).
+async function solidShot(page, name) {
+  for (let i = 0; i < 3; i++) {
+    const ms = await shot(page, name);
+    const size = fs.statSync(`${OUT}/${name}.png`).size;
+    if (size > 500000) return `${ms} ms, ${Math.round(size / 1024)} KiB (try ${i + 1})`;
+    console.log(`retry ${name}: only ${size} bytes`);
+    await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
+  }
+  return 'used last attempt';
+}
 
 const prefix = process.argv[2] || 'before';
 const { browser, page, logs } = await openGame({
@@ -19,7 +33,7 @@ await page.evaluate(() => {
   window.__LR.setTorch(true);
 });
 await page.waitForTimeout(1500);
-console.log('corridor ms', await shot(page, `${prefix}-corridor`));
+console.log('corridor ms', await solidShot(page, `${prefix}-corridor`));
 
 // The Still at mid range in the intake room.
 await page.evaluate(() => {
@@ -47,12 +61,12 @@ await page.waitForTimeout(250);
 // Two more rendered frames while frozen: guarantees the canvas holds the frozen pose, not a cleared buffer.
 await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
 console.log('still mid', JSON.stringify((await snap(page)).still));
-console.log('still-mid ms', await shot(page, `${prefix}-still-mid`));
+console.log('still-mid ms', await solidShot(page, `${prefix}-still-mid`));
 await page.evaluate(() => window.__LR.debug.freezeSim?.(false));
 
 // Close range: the creature is right in front of the lens.
 await page.evaluate(() => {
-  window.__LR.debug.placeStillAhead(2.6, 'chase', 3);
+  window.__LR.debug.placeStillAhead(2.6, 'stalk', 3);
   const st = window.__LR.snapshot().still;
   window.__LR.lookAt(st.x, 1.9, st.z);
 });
@@ -62,11 +76,15 @@ await page.evaluate(() => {
   window.__LR.lookAt(st.x, 1.92, st.z);
 });
 await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
-await page.evaluate(() => window.__LR.debug.freezeSim?.(true));
+// Evidence frame: clear the chase glitch slices and grain so the body itself is judged, then freeze.
+await page.evaluate(() => {
+  window.__LR.debug.clearDread?.();
+  window.__LR.debug.freezeSim?.(true);
+});
 await page.waitForTimeout(250);
 await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
 console.log('still close', JSON.stringify((await snap(page)).still));
-console.log('still-close ms', await shot(page, `${prefix}-still-close`));
+console.log('still-close ms', await solidShot(page, `${prefix}-still-close`));
 await page.evaluate(() => window.__LR.debug.freezeSim?.(false));
 
 // Jumpscare frame.
@@ -93,7 +111,7 @@ if (prefix === 'before') {
     }, 16);
   });
   await page.waitForTimeout(400);
-  console.log('jumpscare ms', await shot(page, `${prefix}-jumpscare`));
+  console.log('jumpscare ms', await solidShot(page, `${prefix}-jumpscare`));
   await page.evaluate(() => clearInterval(window.__holdScare));
 } else {
   // Hold the in-engine scare at mid-lunge so the slow software renderer draws the real frame.
@@ -102,7 +120,7 @@ if (prefix === 'before') {
   });
   await page.waitForTimeout(500);
   console.log('jumpscare state', JSON.stringify(await page.evaluate(() => window.__LR.snapshot().jumpscare)));
-  console.log('jumpscare ms', await shot(page, `${prefix}-jumpscare`));
+  console.log('jumpscare ms', await solidShot(page, `${prefix}-jumpscare`));
   await page.evaluate(() => window.__LR.debug.holdScare(null));
   await page.waitForTimeout(250);
 }

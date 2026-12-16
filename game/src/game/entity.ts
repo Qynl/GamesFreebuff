@@ -76,17 +76,17 @@ export class StillEntity {
   private readonly rig: StillRig;
   private readonly bodyMat: THREE.MeshPhysicalMaterial;
   private readonly eyeMat: THREE.MeshStandardMaterial;
-  private readonly headGroup: THREE.Group;
-  private readonly jaw: THREE.Group;
-  private readonly armL: THREE.Group;
-  private readonly armR: THREE.Group;
-  private readonly elbowL: THREE.Group;
-  private readonly elbowR: THREE.Group;
-  private readonly legL: THREE.Group;
-  private readonly legR: THREE.Group;
-  private readonly kneeL: THREE.Group;
-  private readonly kneeR: THREE.Group;
-  private readonly torso: THREE.Group;
+  private readonly headGroup: THREE.Object3D;
+  private readonly jaw: THREE.Object3D;
+  private readonly armL: THREE.Object3D;
+  private readonly armR: THREE.Object3D;
+  private readonly elbowL: THREE.Object3D;
+  private readonly elbowR: THREE.Object3D;
+  private readonly legL: THREE.Object3D;
+  private readonly legR: THREE.Object3D;
+  private readonly kneeL: THREE.Object3D;
+  private readonly kneeR: THREE.Object3D;
+  private readonly torso: THREE.Object3D;
 
   constructor(scene: THREE.Scene, callbacks: StillCallbacks, seed: number) {
     this.callbacks = callbacks;

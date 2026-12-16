@@ -3,7 +3,7 @@ PASS run starts · Vale Field Station / BLACKWATER-01
 PASS world generated · {"points":12189,"triangles":39800,"colliders":59,"activeLights":5,"ghosts":0}
 PASS HUD visible
 PASS torch on
-PASS WASD moves player · 2.24 m
+PASS WASD moves player · 2.13 m
 PASS Q fires LiDAR pulse · battery 99.8 -> 91.8
 PASS pulse costs cell · 91.8
 PASS breaker prompt

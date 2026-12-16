@@ -2159,6 +2159,7 @@ export class Game {
     if (this.scareRig) {
       this.scareRig.root.visible = false;
       this.scareRig.setCloud(0, 0x9fefff);
+      this.scareRig.head.scale.set(1, 1, 1);
     }
     if (this.scareKey) this.scareKey.intensity = 0;
     if (this.scareRim) this.scareRim.intensity = 0;
@@ -2173,8 +2174,8 @@ export class Game {
 
   /** Analytic two-bone IK in torso space; rotates the arm and elbow groups so the wrist reaches the target. */
   private solveArmIK(
-    arm: THREE.Group,
-    elbow: THREE.Group,
+    arm: THREE.Object3D,
+    elbow: THREE.Object3D,
     upperLen: number,
     foreLen: number,
     target: THREE.Vector3,
@@ -2254,9 +2255,15 @@ export class Game {
       Math.sin(t * 4.7 + 0.6) * 0.07 * amp + 0.03,
       -0.14 + Math.sin(t * 3.3) * 0.045 + Math.sin(t * 19.0) * 0.018 * amp,
     );
-    rig.jaw.rotation.set(0.4 + 0.28 * energy + Math.sin(t * 17.0) * 0.035 * amp, 0, -0.05 + Math.sin(t * 8.0) * 0.02 * amp);
+    rig.jaw.rotation.set(0.46 + 0.32 * energy + Math.sin(t * 17.0) * 0.04 * amp, 0, -0.05 + Math.sin(t * 8.0) * 0.02 * amp);
     rig.legL.rotation.set(0.1, 0, 0);
     rig.legR.rotation.set(-0.12, 0, 0);
+    // Flesh warps and swells unevenly as it snarls (asymmetric deformation).
+    rig.head.scale.set(
+      1 + 0.022 * Math.sin(t * 11.0) * amp,
+      1 + 0.016 * Math.sin(t * 13.0 + 1.0) * amp,
+      1 + 0.024 * Math.sin(t * 9.0 + 0.4) * amp,
+    );
 
     // Two-bone IK: wrists claw in from both sides toward the lens, fingertips pointing at the camera.
     const qRootInv = this.scareEuler;
@@ -2267,6 +2274,7 @@ export class Game {
         .set(wx - rootX, wy - rootY, wz - z)
         .applyQuaternion(invLocal)
         .multiplyScalar(1 / SCARE_SCALE)
+        .sub(rig.torso.position)
         .applyQuaternion(invTorso);
     void qRootInv;
     const wristR = toTorso(
@@ -2281,19 +2289,19 @@ export class Game {
       -1.4 + lunge * 0.72 + Math.sin(t * 6.6 + 1.2) * 0.025 * amp,
       new THREE.Vector3(),
     );
-    this.solveArmIK(rig.armR, rig.elbowR, 0.665, 0.665, wristR, 0.45, -0.85, 0.1);
-    this.solveArmIK(rig.armL, rig.elbowL, 0.62, 0.64, wristL, -0.45, -0.85, 0.1);
+    this.solveArmIK(rig.armR, rig.elbowR, 0.67, 0.67, wristR, 0.45, -0.85, 0.1);
+    this.solveArmIK(rig.armL, rig.elbowL, 0.63, 0.65, wristL, -0.45, -0.85, 0.1);
 
     rig.setTime(t * 2.2 + this.simNow * 3.0);
     rig.setShimmer(0.85 + 0.35 * energy);
     rig.setRim(0.9 + 0.3 * energy);
     rig.setCloud(0.2 + 0.16 * energy, 0x9fefff);
-    rig.eyeMat.emissiveIntensity = 1.25 + 0.55 * energy + Math.sin(t * 23.0) * 0.14 * amp;
+    rig.eyeMat.emissiveIntensity = 1.15 + 0.5 * energy + Math.sin(t * 23.0) * 0.14 * amp;
     rig.bodyMat.emissiveIntensity = 0.38 + 0.2 * energy;
 
     // Lights ride with the rig in its local space.
-    if (this.scareKey) this.scareKey.intensity = 1.9 * energy;
-    if (this.scareRim) this.scareRim.intensity = 2.9 * energy;
+    if (this.scareKey) this.scareKey.intensity = 1.55 * energy;
+    if (this.scareRim) this.scareRim.intensity = 2.3 * energy;
 
     // Torch dims under the creature.
     this.flashlight.intensity *= 1 - 0.965 * energy;
@@ -3604,6 +3612,12 @@ export class Game {
         },
         freezeSim: (on: boolean) => {
           g.simFrozen = on;
+        },
+        clearDread: () => {
+          g.fear = 0.06;
+          g.glitch = 0;
+          g.forcedGlitch = 0;
+          g.screenFlash = 0;
         },
         holdScare: (progress: number | null) => {
           if (progress === null) {
