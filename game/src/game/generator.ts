@@ -986,14 +986,9 @@ function resolveRoomFeatures(
       }
     }
     if (!best) {
-      // No alternative leaves kit space: take the buildable feature that claims the fewest cells.
-      const buildable = alternatives
-        .map((f) => ({ f, claims: featureClaimCount(grid, room, f, reserved, blocked) }))
-        .filter((e): e is { f: RoomFeature; claims: number } => e.claims !== null)
-        .sort((a, b) => a.claims - b.claims);
-      best = buildable[0]?.f ?? null;
+      // No feasible feature remains for this room: let generateLayout retry with a sub-seed.
+      throw new GenerationError(`room ${room.id} has no feasible feature`);
     }
-    if (!best) continue;
     counts.set(room.feature, (counts.get(room.feature) ?? 1) - 1);
     room.feature = best;
     counts.set(best, (counts.get(best) ?? 0) + 1);
@@ -1025,6 +1020,7 @@ function resolveRoomFeatures(
     }
     if (!moved) break;
   }
+  if (distinct.size < 6) throw new GenerationError('fewer than six distinct room features');
   if (changed) deriveRoomIdentity(rooms, seedNum, rng);
 }
 

@@ -1521,7 +1521,7 @@ export function buildProps(b: WorldBuilder, layout: Layout, seed: number, labels
     };
     const ctx: FeatureCtx = { b, room, layout, labels, rng, grid, free: freeCell, claim: claimCell };
     let built = FEATURE_BUILDERS[room.feature](ctx);
-    let builtFeature: RoomFeature = room.feature;
+    let builtFeature: RoomFeature | null = room.feature;
     let fallbackFrom: RoomFeature | null = null;
     if (!built) {
       // Declared feature cannot be built from the planned cells: try feasible alternatives
@@ -1542,6 +1542,8 @@ export function buildProps(b: WorldBuilder, layout: Layout, seed: number, labels
       if (!built) {
         builtFeature = 'pillars';
         built = FEATURE_BUILDERS.pillars(ctx);
+        // Generator feasibility should prevent this; never claim a feature that was not built.
+        if (!built) builtFeature = null;
       }
     }
     room.builtFeature = builtFeature;
@@ -1567,7 +1569,7 @@ export function buildProps(b: WorldBuilder, layout: Layout, seed: number, labels
     }
     room.placedKits = placedKits;
     const carvedKey = room.carved.slice().sort().join(';');
-    room.builtSignature = `${room.w}x${room.h}:${room.shape}:${room.ceiling.toFixed(2)}:${carvedKey}:${builtFeature}`;
+    room.builtSignature = `${room.w}x${room.h}:${room.shape}:${room.ceiling.toFixed(2)}:${carvedKey}:${builtFeature ?? 'none'}`;
 
     const posterSpot = takeCell(rng, room, true, 0.07);
     if (posterSpot) buildWallPoster(b, posterSpot, room.theme, labels);

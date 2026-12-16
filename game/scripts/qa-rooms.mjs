@@ -117,8 +117,8 @@ check(
   built.map((r) => `#${r.id}:${r.placedKits ? r.placedKits.length : 'null'}`).join(' '),
 );
 check(
-  'placed kit sets differ across rooms',
-  kitSets.size >= 7,
+  'placed kit sets are unique across all nine rooms',
+  kitSets.size === 9,
   `${kitSets.size}/9 distinct placed kit sets: ${built.map(kitKey).join(' ')}`,
 );
 console.log('\nBUILT ROOM TABLE (actually built, default seed BLACKWATER-01)');
@@ -328,12 +328,16 @@ for (const seed of ['NIGHT-SHIFT-99', 'AUDIT-777']) {
     r.featureFallbackFrom === null ? r.builtFeature === r.feature : r.featureFallbackFrom === r.feature && r.builtFeature !== r.feature,
   );
   const okKits = list.every(
-    (r) => Array.isArray(r.placedKits) && r.placedKits.length >= 1 && r.placedKits.every((k) => r.plan.kitIndices.includes(k)),
+    (r) =>
+      Array.isArray(r.placedKits) &&
+      r.placedKits.length >= 1 &&
+      new Set(r.placedKits).size === r.placedKits.length &&
+      r.placedKits.every((k) => r.plan.kitIndices.includes(k)),
   );
   check(
     `seed ${seed}: built rooms are all distinct, fallbacks recorded`,
-    list.length === 9 && sigs === 9 && shells === 9 && feats >= 6 && okFallback && okKits,
-    `built sigs ${sigs}/9, shells ${shells}/9, built features ${feats}/7, placed kit sets ${kits}/9, fallbacks ${fb.length}${fb.length ? ' (' + fb.map((r) => `#${r.id} ${r.featureFallbackFrom}->${r.builtFeature}`).join(', ') + ')' : ''}`,
+    list.length === 9 && sigs === 9 && shells === 9 && kits === 9 && feats >= 6 && okFallback && okKits,
+    `built sigs ${sigs}/9, shells ${shells}/9, placed kit sets ${kits}/9, built features ${feats} (min 6), fallbacks ${fb.length}${fb.length ? ' (' + fb.map((r) => `#${r.id} ${r.featureFallbackFrom}->${r.builtFeature}`).join(', ') + ')' : ''}`,
   );
 }
 check('no console errors', logs.length === 0, `${logs.length} logs`);
