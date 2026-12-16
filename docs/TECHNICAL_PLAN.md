@@ -5,7 +5,7 @@
 - **TypeScript + Vite** static build, relative base `./`, output copied to `gh-pages` at `/last-return/`.
 - **Three.js** (WebGL 2) for the 3D world, with EffectComposer passes.
 - No runtime network calls. Fonts bundled with `@fontsource` packages. All textures, meshes, point clouds and audio are generated in the browser from the seed.
-- Tests with **Vitest** for pure generation and rules logic; Playwright-driven real-input checks for the built page.
+- Tests with **Vitest** for pure generation and rules logic and the `buildProps` fallback record (with a minimal canvas stub in Node); Playwright-driven real-input checks for the built page.
 
 ## Source layout (working branch)
 

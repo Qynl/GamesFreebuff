@@ -27,8 +27,8 @@ Date: 2026-12-16. Seed `BLACKWATER-01` unless stated. Live URL: `https://qynl.gi
 | `qa-still.mjs` (local) | 12 PASS, 0 FAIL, 0 logs (`qa-still.log`) |
 | `qa-mobile.mjs` (local) | 11 PASS, 0 FAIL, 0 logs (`qa-mobile.log`) |
 | `qa-scan.mjs` (local) | 24 PASS, 0 FAIL, 0 logs (`qa-scan.log`) |
-| `qa-rooms.mjs` (local) | 50 PASS, 0 FAIL, 0 logs, 85 s (`qa-rooms.log`) |
-| `qa-hub.mjs` (local, `.live` on :4174) | 15 PASS, 0 FAIL, 0 logs, 50 s (`qa-hub-local.log`) |
+| `qa-rooms.mjs` (local) | 50 PASS, 0 FAIL, 0 logs, 91 s (`qa-rooms.log`) |
+| `qa-hub.mjs` (local, `.live` on :4174) | 15 PASS, 0 FAIL, 0 logs, 54 s (`qa-hub-local.log`) |
 | `qa-rooms.mjs` (live) | 50 PASS, 0 FAIL, 0 logs, 109 s (`qa-rooms-live.log`) |
 | `qa-hub.mjs` (live) | 15 PASS, 0 FAIL, 0 logs, 55 s (`qa-hub-live.log`) |
 | `qa-dread.mjs` (local) | 11 PASS, 0 FAIL, 0 logs, 118 s (`qa-dread.log`) |
@@ -85,9 +85,9 @@ Date: 2026-12-16. Seed `BLACKWATER-01` unless stated. Live URL: `https://qynl.gi
 
 ### Honest limits of this pass
 
-- Built distinctness is asserted in the browser for three seeds (BLACKWATER-01, NIGHT-SHIFT-99, AUDIT-777) and in Node for feasibility over 150 seeds; it is not asserted in Node for all 600 generator seeds because props need a DOM canvas.
+- Built distinctness is asserted in the browser for three seeds (BLACKWATER-01, NIGHT-SHIFT-99, AUDIT-777) and in Node for feasibility over 150 seeds; it is not asserted in Node for all 600 generator seeds because those 600-seed checks cover generator data only, not built props (the forced-failure fallback test does run the real `buildProps` in Node with a small canvas stub).
 - `featureClaimCount` in `generator.ts` mirrors the claims of the seven builders in `props.ts`. A change to a builder's footprint must update the mirror; the 150-seed feasibility test and the 3-seed browser check would catch a mismatch.
-- Normal seeds still build 0 fallbacks (generator feasibility prevents them). The fallback branch is now proven deterministically by `tests/props.test.ts` through the real `buildProps` on a copied layout with a minimal canvas stub, not by changing live game rules; the test runs in the normal `vitest` suite, outside the browser and without QA hooks.
+- Normal seeds still build 0 fallbacks (generator feasibility prevents them). The fallback branch is now proven deterministically by `tests/props.test.ts` through the real `buildProps` on a copied layout with a minimal canvas stub, for one forced substitution (`catwalk` -> `flooded` at ceiling 3.20) and the all-fail (`none`) case; it does not try a second substitution pair. The test runs in the normal `vitest` suite, outside the browser and without QA hooks, and does not change live game rules.
 - `qa-dread.mjs` runs on SwiftShader at 320×180 low with time scale 3 and covers one full cycle per run. Audio silence is verified as state (`audioSilence`), not by ear.
 - The QA chunk is published and `?qa=1` still unlocks hooks on the live site; the hooks are excluded from normal play, not access-controlled.
 
