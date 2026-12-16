@@ -317,8 +317,10 @@ export class Player {
     const motion = this.reducedMotion ? 0.25 : 1;
     const bob = this.bobAmount * motion;
     const eye = this.hidden ? EYE_HIDDEN : this.crouching ? EYE_CROUCH : EYE_STAND;
-    const bobY = Math.sin(this.bobPhase * 2) * 0.032 * bob + Math.sin(time * 1.35) * 0.006;
-    const bobX = Math.cos(this.bobPhase) * 0.026 * bob;
+    // Subtle chest breathing: slow vertical lift and a slight side-to-side sway at rest.
+    const breathY = Math.sin(time * 1.35) * 0.008 + Math.sin(time * 0.62 + 1.3) * 0.004;
+    const bobY = Math.sin(this.bobPhase * 2) * 0.032 * bob + breathY * motion;
+    const bobX = Math.cos(this.bobPhase) * 0.026 * bob + Math.sin(time * 0.67) * 0.004 * motion;
     const rx = Math.cos(this.yaw);
     const rz = -Math.sin(this.yaw);
     const t = time;
@@ -327,7 +329,7 @@ export class Player {
     const sy = sh * (Math.sin(t * 43.3 + 1.2) + Math.sin(t * 71.1) * 0.5) * 0.045;
     const sr = sh * Math.sin(t * 29.1 + 0.4) * 0.035;
     cam.position.set(this.x + rx * bobX + Math.cos(this.yaw) * sx, eye + bobY + sy, this.z + rz * bobX + Math.sin(this.yaw) * sx);
-    const roll = Math.cos(this.bobPhase) * 0.006 * bob + sr;
+    const roll = Math.cos(this.bobPhase) * 0.006 * bob + sr + Math.sin(t * 0.7 + 0.3) * 0.0024 * motion;
     cam.rotation.set(this.pitch + sy * 0.35, this.yaw, roll);
     if (Math.abs(cam.fov - this.fov) > 0.01) {
       cam.fov = this.fov;

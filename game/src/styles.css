@@ -1656,57 +1656,76 @@ body.in-locker #hud {
   font-weight: 600;
 }
 
-/* Jumpscare */
+/* Jumpscare: transparent camera overlay. The creature is rendered in-engine;
+   this layer only adds the hard frame, scanlines and signal gutter. */
 .jumpscare {
   position: absolute;
   inset: 0;
   z-index: 80;
   overflow: hidden;
   pointer-events: none;
-  background:
-    radial-gradient(42% 58% at 50% 46%, rgba(160, 220, 232, 0.26), transparent 60%),
-    radial-gradient(70% 70% at 50% 50%, #1d0c0c 0%, #030506 72%);
-}
-
-.jumpscare img {
-  position: absolute;
-  inset: -4%;
-  width: 108%;
-  height: 108%;
-  object-fit: cover;
-  object-position: 50% 42%;
-  filter: contrast(1.18) saturate(0.7) brightness(1.06);
-  opacity: 0.97;
-  mix-blend-mode: normal;
-  transform-origin: 50% 46%;
-}
-
-.jumpscare img.missing {
-  display: none;
-}
-
-.jumpscare.active img {
-  animation: jsLunge 0.82s cubic-bezier(0.08, 0.72, 0.2, 1) both;
+  background: none;
 }
 
 .jumpscare.active {
-  animation: jsShake 0.82s steps(2, end) both;
+  animation: jsShake 0.5s steps(2, end) both;
+}
+
+.js-vig {
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(74% 82% at 50% 46%, transparent 42%, rgba(2, 6, 8, 0.55) 82%, rgba(1, 3, 4, 0.96) 100%),
+    linear-gradient(180deg, rgba(2, 5, 7, 0.6) 0, transparent 9%, transparent 91%, rgba(1, 3, 4, 0.78) 100%);
 }
 
 .js-glitch {
   position: absolute;
   inset: 0;
   background:
-    repeating-linear-gradient(180deg, rgba(255, 255, 255, 0.0) 0 6px, rgba(140, 243, 255, 0.14) 6px 8px, rgba(255, 80, 60, 0.16) 8px 9px, transparent 9px 19px),
-    linear-gradient(90deg, rgba(255, 50, 30, 0.2), transparent 30%, transparent 70%, rgba(140, 243, 255, 0.22));
+    repeating-linear-gradient(180deg, rgba(255, 255, 255, 0.0) 0 3px, rgba(140, 243, 255, 0.09) 3px 4px, rgba(255, 80, 60, 0.09) 4px 5px, transparent 5px 11px),
+    linear-gradient(90deg, rgba(255, 50, 30, 0.16), transparent 16%, transparent 84%, rgba(140, 243, 255, 0.16));
   mix-blend-mode: screen;
-  animation: jsGlitch 0.2s steps(2) infinite;
+  animation: jsGlitch 0.14s steps(2) infinite;
 }
+
+.js-frame {
+  position: absolute;
+  inset: 2.4%;
+  border: 1px solid rgba(214, 245, 255, 0.16);
+  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.45);
+}
+
+.js-frame::before,
+.js-frame::after {
+  content: '';
+  position: absolute;
+  left: -1px;
+  right: -1px;
+  height: 12px;
+  background: #020405;
+}
+
+.js-frame::before { top: -1px; }
+.js-frame::after { bottom: -1px; }
+
+.js-frame i {
+  position: absolute;
+  width: 34px;
+  height: 34px;
+  border: 2px solid rgba(236, 252, 255, 0.86);
+}
+
+.js-frame i:nth-child(1) { left: -2px; top: -2px; border-right: 0; border-bottom: 0; }
+.js-frame i:nth-child(2) { right: -2px; top: -2px; border-left: 0; border-bottom: 0; }
+.js-frame i:nth-child(3) { left: -2px; bottom: -2px; border-right: 0; border-top: 0; }
+.js-frame i:nth-child(4) { right: -2px; bottom: -2px; border-left: 0; border-top: 0; }
 
 .js-code {
   position: absolute;
   left: 50%;
-  bottom: 8%;
+  bottom: 7%;
+  z-index: 2;
   transform: translateX(-50%);
   padding: 7px 13px;
   background: rgba(3, 5, 5, 0.82);
@@ -1716,6 +1735,23 @@ body.in-locker #hud {
   font-weight: 600;
   letter-spacing: 0.24em;
   white-space: nowrap;
+}
+
+#app.scare-on #hud,
+#app.scare-on #comms,
+#app.scare-on #touch,
+#app.scare-on #fx {
+  opacity: 0 !important;
+  visibility: hidden !important;
+}
+
+.jumpscare.reduced {
+  animation: none;
+}
+
+.jumpscare.reduced .js-glitch {
+  animation: none;
+  opacity: 0.3;
 }
 
 /* ------------------------------------------------------------------ */
@@ -2781,13 +2817,6 @@ body.in-locker #hud {
 @keyframes heartQuick {
   from { opacity: 0.55; transform: scaleY(0.86); }
   to { opacity: 1; transform: scaleY(1.08); }
-}
-
-@keyframes jsLunge {
-  0% { transform: scale(1.5) translateY(-4%); opacity: 0; filter: brightness(2) contrast(1.3) saturate(0.3); }
-  12% { transform: scale(1.06) translateY(0); opacity: 0.96; filter: brightness(1.25) contrast(1.3) saturate(0.6); }
-  70% { transform: scale(1.16) translateY(-1%); opacity: 0.94; filter: brightness(0.94) contrast(1.26) saturate(0.66); }
-  100% { transform: scale(1.24); opacity: 0.9; }
 }
 
 @keyframes jsShake {

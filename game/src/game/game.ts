@@ -25,7 +25,8 @@ import { Player } from './player';
 import { StillEntity } from './entity';
 import { PostFX } from './postfx';
 import { buildTextureLibrary, type TextureLibrary } from './textures';
-import { Atmosphere } from './effects';
+import { Atmosphere, makeBeamMaterial } from './effects';
+import { createStillRig, type StillRig } from './stillModel';
 import { audio } from './audio';
 import {
   GameUI,
@@ -125,6 +126,8 @@ const MODE_TUNING: Record<Difficulty, { pulseCost: number; torchDrain: number; r
 };
 const TORCH_RECOVER = 0.5;
 const TORCH_INTENSITY = 95;
+const SCARE_DURATION = 1.12;
+const SCARE_SCALE = 1.15;
 const PULSE_COOLDOWN = 1.05;
 const NOTE_TYPES: NoteType[] = ['protocol', 'history', 'incident', 'still', 'survive', 'archive_code', 'handwritten', 'archive_core'];
 const ARCHIVE_TOTAL = THEMES.length + NOTE_TYPES.length;
@@ -171,6 +174,19 @@ export class Game {
   private still: StillEntity | null = null;
   private attract: AttractState | null = null;
   private titleTier: Quality | null = null;
+  private torchBeam: THREE.Mesh | null = null;
+  private torchBeamMat: THREE.ShaderMaterial | null = null;
+  private scareRig: StillRig | null = null;
+  private scareKey: THREE.PointLight | null = null;
+  private scareRim: THREE.PointLight | null = null;
+  private scareActive = false;
+  private scareClock = 0;
+  private scareHold: number | null = null;
+  private scareEnergy = 0;
+  private scareReduced = false;
+  private readonly scarePos = new THREE.Vector3();
+  private readonly scareQuat = new THREE.Quaternion();
+  private readonly scareEuler = new THREE.Euler(0, 0, 0, 'YXZ');
 
   private width: number;
   private height: number;
@@ -178,6 +194,7 @@ export class Game {
   private simNow = 0;
   private runTime = 0;
   private timeScale = 1;
+  private simFrozen = false;
 
   // Run state
   private battery = 100;
@@ -389,6 +406,17 @@ export class Game {
     this.camera.add(light);
     this.camera.add(light.target);
     this.flashlight = light;
+    // Volumetric-looking torch shaft: additive cone whose apex sits at the lens.
+    const beamMat = makeBeamMaterial(0xffe2bd, 0.6);
+    const beam = new THREE.Mesh(new THREE.ConeGeometry(1.15, 5.0, 24, 5, true), beamMat);
+    beam.rotation.x = Math.PI / 2;
+    beam.position.set(0.16, -0.11, -2.68);
+    beam.visible = false;
+    beam.frustumCulled = false;
+    beam.renderOrder = 4;
+    this.camera.add(beam);
+    this.torchBeam = beam;
+    this.torchBeamMat = beamMat;
   }
 
   private readonly frame = (nowMs: number): void => {
@@ -412,9 +440,10 @@ export class Game {
       this.ui.update(dt);
     } else if (this.phase === 'playing' && this.world && this.player && this.postfx) {
       if (!this.ui.modalKind) {
-        this.simulate(Math.min(0.08, dt * this.timeScale));
+        if (!this.simFrozen) this.simulate(Math.min(0.08, dt * this.timeScale));
         this.ui.update(dt);
       }
+      this.updateJumpscare(Math.min(0.25, rawDt));
       this.postfx.render(dt);
       this.captureRenderInfo();
     } else if (this.phase === 'ended' && this.postfx) {
@@ -484,6 +513,7 @@ export class Game {
       this.player.detach();
       this.player = null;
     }
+    this.disposeScareRig();
     this.still = null;
     if (this.atmosphere) {
       this.atmosphere.dispose();
@@ -614,6 +644,7 @@ export class Game {
     const a = this.attract;
     if (!world || !atmo || !a) return;
     this.flashlight.intensity = 0;
+    if (this.torchBeam) this.torchBeam.visible = false;
     a.t += dt;
     this.updateAttractCamera(dt);
     const lidar = world.lidar;
@@ -786,6 +817,7 @@ export class Game {
       layout.seedNum,
     );
     this.still.setDifficulty(mode);
+    this.setupScareRig(this.world!, layout.seedNum);
 
     this.attract = null;
     this.flashlight.intensity = 0;
@@ -846,6 +878,7 @@ export class Game {
     this.extractionTimer = 0;
     this.dead = false;
     this.deathTimer = 0;
+    this.simFrozen = false;
     this.deathCause = '';
     this.simNow = 0;
     this.runTime = 0;
@@ -1052,6 +1085,7 @@ export class Game {
     g.uGlitch.value = this.glitch * (this.settings.reducedFlashes ? 0.22 : 1);
     g.uFlash.value = this.settings.reducedFlashes ? Math.min(0.3, this.screenFlash * 0.3) : Math.min(1, this.screenFlash);
     g.uBlackout.value = blackout;
+    g.uScare.value = this.scareActive ? this.scareEnergy * (this.scareReduced ? 0.25 : 1) : 0;
     g.uReduced.value = this.settings.reducedMotion || this.settings.reducedFlashes ? 1 : 0;
   }
 
@@ -1067,6 +1101,12 @@ export class Game {
       if (this.settings.reducedFlashes) target = Math.max(target, TORCH_INTENSITY * 0.72);
     }
     this.flashlight.intensity += (target - this.flashlight.intensity) * Math.min(1, dt * 12);
+    const beamPower = this.phase === 'playing' ? clamp(this.flashlight.intensity / TORCH_INTENSITY, 0, 1.25) : 0;
+    if (this.torchBeamMat) {
+      (this.torchBeamMat.uniforms.uPower as THREE.IUniform).value = beamPower;
+      (this.torchBeamMat.uniforms.uTime as THREE.IUniform).value = this.simNow;
+    }
+    if (this.torchBeam) this.torchBeam.visible = beamPower > 0.02 && this.phase === 'playing';
   }
 
   private updateBatteryAndComposure(dt: number): void {
@@ -1977,10 +2017,10 @@ export class Game {
     const dmg = Math.round(damage);
     this.composure = Math.max(0, this.composure - dmg);
     this.lastDamageAt = this.simNow;
-    this.player?.addTrauma(0.95);
+    this.player?.addTrauma(0.72);
     this.ui.flashHit();
-    this.ui.jumpscare(true, this.settings.reducedFlashes);
-    this.screenFlash = 0.95;
+    this.startJumpscare();
+    this.screenFlash = 0.3;
     this.forcedGlitch = 1;
     audio.scream((this.runRng() - 0.5) * 1.2);
     this.say(`SCANNER // CONTACT. COMPOSURE −${dmg}%.`, true, 2.8);
@@ -2062,6 +2102,210 @@ export class Game {
     return { rank: score >= 26 ? 'C' : 'D', score };
   }
 
+  // =========================================================================
+  // In-engine jumpscare
+  // =========================================================================
+
+  private setupScareRig(world: World, seedNum: number): void {
+    const rig = createStillRig(seedNum, { jumpscare: true, density: 0.6 });
+    rig.root.visible = false;
+    rig.root.scale.setScalar(SCARE_SCALE);
+    rig.root.frustumCulled = false;
+    rig.setCloud(0, 0x9fefff);
+    world.scene.add(rig.root);
+    const key = new THREE.PointLight(0xd8eef4, 0, 9, 1.7);
+    key.position.set(0.28, 3.1, 1.0);
+    rig.root.add(key);
+    const rim = new THREE.PointLight(0x69d9ff, 0, 8, 1.7);
+    rim.position.set(-0.95, 3.35, -0.3);
+    rig.root.add(rim);
+    this.scareRig = rig;
+    this.scareKey = key;
+    this.scareRim = rim;
+  }
+
+  private disposeScareRig(): void {
+    if (this.scareRig && this.world) this.world.scene.remove(this.scareRig.root);
+    this.scareRig = null;
+    this.scareKey = null;
+    this.scareRim = null;
+    this.scareActive = false;
+    this.scareClock = 0;
+    this.scareHold = null;
+    this.scareEnergy = 0;
+  }
+
+  private startJumpscare(): void {
+    if (this.phase !== 'playing' || !this.scareRig) return;
+    this.scareActive = true;
+    this.scareClock = 0;
+    this.scareHold = null;
+    this.scareReduced = this.settings.reducedFlashes;
+    this.scareEnergy = 1;
+    this.scareRig.root.visible = true;
+    this.ui.jumpscare(true, this.settings.reducedFlashes);
+  }
+
+  private stopJumpscare(): void {
+    this.scareActive = false;
+    this.scareClock = 0;
+    this.scareHold = null;
+    this.scareEnergy = 0;
+    this.ui.jumpscare(false);
+    if (this.scareRig) {
+      this.scareRig.root.visible = false;
+      this.scareRig.setCloud(0, 0x9fefff);
+    }
+    if (this.scareKey) this.scareKey.intensity = 0;
+    if (this.scareRim) this.scareRim.intensity = 0;
+    if (this.torchBeam && this.phase !== 'playing') this.torchBeam.visible = false;
+    const g = this.postfx?.gradePass.uniforms;
+    if (g) g.uScare.value = 0;
+    if (this.player) {
+      this.camera.fov = this.player.fov;
+      this.camera.updateProjectionMatrix();
+    }
+  }
+
+  /** Analytic two-bone IK in torso space; rotates the arm and elbow groups so the wrist reaches the target. */
+  private solveArmIK(
+    arm: THREE.Group,
+    elbow: THREE.Group,
+    upperLen: number,
+    foreLen: number,
+    target: THREE.Vector3,
+    poleX: number,
+    poleY: number,
+    poleZ: number,
+  ): void {
+    const down = new THREE.Vector3(0, -1, 0);
+    const toT = target.clone().sub(arm.position);
+    const d = clamp(toT.length(), Math.abs(upperLen - foreLen) + 0.002, (upperLen + foreLen) * 0.996);
+    toT.normalize();
+    const a = (upperLen * upperLen - foreLen * foreLen + d * d) / (2 * d);
+    const h = Math.sqrt(Math.max(0, upperLen * upperLen - a * a));
+    const pole = new THREE.Vector3(poleX, poleY, poleZ);
+    pole.addScaledVector(toT, -pole.dot(toT));
+    if (pole.lengthSq() < 1e-6) pole.set(1, 0, 0);
+    pole.normalize();
+    const elbowPos = arm.position.clone().addScaledVector(toT, a).addScaledVector(pole, h);
+    const upperDir = elbowPos.clone().sub(arm.position).normalize();
+    arm.quaternion.setFromUnitVectors(down, upperDir);
+    const wrist = arm.position.clone().addScaledVector(toT, d);
+    const foreDir = wrist.sub(elbowPos).normalize();
+    const foreLocal = foreDir.applyQuaternion(arm.quaternion.clone().invert()).normalize();
+    elbow.quaternion.setFromUnitVectors(down, foreLocal);
+  }
+
+  private updateJumpscare(sdt: number): void {
+    const rig = this.scareRig;
+    const g = this.postfx?.gradePass.uniforms;
+    if (!rig || !g) return;
+    if (this.scareHold !== null) {
+      this.scareHold = clamp(this.scareHold, 0, 1);
+      this.scareClock = this.scareHold * SCARE_DURATION;
+      this.scareActive = true;
+      rig.root.visible = true;
+    } else if (this.scareActive) {
+      this.scareClock += sdt;
+      if (this.scareClock >= SCARE_DURATION) {
+        this.stopJumpscare();
+        return;
+      }
+    }
+    if (!this.scareActive) {
+      g.uScare.value = 0;
+      return;
+    }
+    const reduced = this.scareReduced || this.settings.reducedMotion;
+    const p = clamp(this.scareClock / SCARE_DURATION, 0, 1);
+    const attack = clamp(p / 0.16, 0, 1);
+    const lunge = 1 - Math.pow(1 - attack, 2.4);
+    const energy = p < 0.86 ? Math.min(1, 0.35 + attack * 0.65) : clamp(1 - (p - 0.86) / 0.14, 0, 1);
+    this.scareEnergy = energy;
+    const t = this.scareClock;
+    const amp = reduced ? 0.3 : 1;
+    const jx = (Math.sin(t * 63.0) * 0.016 + Math.sin(t * 27.3 + 0.8) * 0.01) * amp;
+    const jy = (Math.cos(t * 57.0) * 0.014 + Math.sin(t * 31.1) * 0.008) * amp;
+    const z = -1.75 + lunge * 0.89 + (p > 0.86 ? (p - 0.86) * 0.45 : 0);
+    const rootX = 0.08 + jx;
+    const rootY = -2.97 + jy + 0.03 * lunge;
+    // Rig sits in camera space: its head centre lands on the lens axis.
+    this.scareEuler.set(
+      0.025 + 0.03 * Math.sin(t * 9.0) * amp,
+      Math.sin(t * 6.3) * 0.06 * amp - 0.03,
+      Math.sin(t * 7.7 + 0.5) * 0.045 * amp + 0.025,
+    );
+    this.scareQuat.setFromEuler(this.scareEuler);
+    this.scarePos.set(rootX, rootY, z);
+    this.camera.updateMatrixWorld();
+    this.camera.localToWorld(this.scarePos);
+    rig.root.position.copy(this.scarePos);
+    rig.root.quaternion.copy(this.camera.quaternion).multiply(this.scareQuat);
+
+    // Performance: torso leans in, jaw snaps wide, head cocks, both arms claw at the lens.
+    rig.torso.rotation.set(0.04 + 0.03 * energy, Math.sin(t * 4.1) * 0.05 * amp, 0.025 + Math.sin(t * 5.3) * 0.025 * amp);
+    rig.head.rotation.set(
+      0.05 - 0.03 * energy + Math.sin(t * 21.0) * 0.02 * amp,
+      Math.sin(t * 4.7 + 0.6) * 0.07 * amp + 0.03,
+      -0.14 + Math.sin(t * 3.3) * 0.045 + Math.sin(t * 19.0) * 0.018 * amp,
+    );
+    rig.jaw.rotation.set(0.4 + 0.28 * energy + Math.sin(t * 17.0) * 0.035 * amp, 0, -0.05 + Math.sin(t * 8.0) * 0.02 * amp);
+    rig.legL.rotation.set(0.1, 0, 0);
+    rig.legR.rotation.set(-0.12, 0, 0);
+
+    // Two-bone IK: wrists claw in from both sides toward the lens, fingertips pointing at the camera.
+    const qRootInv = this.scareEuler;
+    const invLocal = new THREE.Quaternion().setFromEuler(this.scareEuler).invert();
+    const invTorso = rig.torso.quaternion.clone().invert();
+    const toTorso = (wx: number, wy: number, wz: number, out: THREE.Vector3): THREE.Vector3 =>
+      out
+        .set(wx - rootX, wy - rootY, wz - z)
+        .applyQuaternion(invLocal)
+        .multiplyScalar(1 / SCARE_SCALE)
+        .applyQuaternion(invTorso);
+    void qRootInv;
+    const wristR = toTorso(
+      0.95 - lunge * 0.47 + Math.sin(t * 11.0) * 0.02 * amp,
+      -0.7 + lunge * 0.76 + Math.sin(t * 9.0) * 0.03 * amp,
+      -1.4 + lunge * 0.74 + Math.sin(t * 7.0 + 0.5) * 0.025 * amp,
+      new THREE.Vector3(),
+    );
+    const wristL = toTorso(
+      -0.98 + lunge * 0.48 + Math.sin(t * 10.0 + 1.0) * 0.02 * amp,
+      -0.8 + lunge * 0.62 + Math.sin(t * 8.4 + 0.7) * 0.03 * amp,
+      -1.4 + lunge * 0.72 + Math.sin(t * 6.6 + 1.2) * 0.025 * amp,
+      new THREE.Vector3(),
+    );
+    this.solveArmIK(rig.armR, rig.elbowR, 0.665, 0.665, wristR, 0.45, -0.85, 0.1);
+    this.solveArmIK(rig.armL, rig.elbowL, 0.62, 0.64, wristL, -0.45, -0.85, 0.1);
+
+    rig.setTime(t * 2.2 + this.simNow * 3.0);
+    rig.setShimmer(0.85 + 0.35 * energy);
+    rig.setRim(1.05 + 0.4 * energy);
+    rig.setCloud(0.18 + 0.14 * energy, 0x9fefff);
+    rig.eyeMat.emissiveIntensity = 1.5 + 0.7 * energy + Math.sin(t * 23.0) * 0.16 * amp;
+    rig.bodyMat.emissiveIntensity = 0.42 + 0.25 * energy;
+
+    // Lights ride with the rig in its local space.
+    if (this.scareKey) this.scareKey.intensity = 2.0 * energy;
+    if (this.scareRim) this.scareRim.intensity = 3.2 * energy;
+
+    // Torch dims under the creature.
+    this.flashlight.intensity *= 1 - 0.965 * energy;
+    if (this.torchBeamMat) {
+      (this.torchBeamMat.uniforms.uPower as THREE.IUniform).value = clamp(this.flashlight.intensity / TORCH_INTENSITY, 0, 1);
+      (this.torchBeamMat.uniforms.uTime as THREE.IUniform).value = this.simNow;
+    }
+    // FOV punch on top of the player camera.
+    if (this.player) {
+      this.camera.fov = this.player.fov + (reduced ? 2 : 4.5) * energy;
+      this.camera.updateProjectionMatrix();
+    }
+    g.uScare.value = energy * (reduced ? 0.25 : 1);
+    g.uFlash.value = Math.min(0.26 * energy, this.screenFlash);
+  }
+
   private finishRun(extracted: boolean, ending?: EndingKey): void {
     const L = this.layout;
     if (!L || this.phase === 'ended') return;
@@ -2083,7 +2327,7 @@ export class Game {
 
     this.phase = 'ended';
     this.still?.deactivate(this.world?.scene);
-    this.ui.jumpscare(false);
+    this.stopJumpscare();
     this.ui.setLocker(false);
     this.ui.setPrompt(null);
     this.ui.clearComms();
@@ -3115,6 +3359,10 @@ export class Game {
             visible: s.root.visible,
           }
         : null,
+      jumpscare: {
+        active: this.scareActive,
+        progress: +(clamp(this.scareClock / SCARE_DURATION, 0, 1)).toFixed(2),
+      },
       world: w
         ? {
             points: w.pointSample.count,
@@ -3257,7 +3505,7 @@ export class Game {
             audio.whisper(0.2, 0.12);
             return true;
           case 'jumpscare':
-            g.ui.jumpscare(true, g.settings.reducedFlashes);
+            g.startJumpscare();
             g.ui.flashHit();
             audio.scream(0);
             return true;
@@ -3349,6 +3597,22 @@ export class Game {
         },
         setStillObserved: (on: boolean) => {
           g.still?.forceObserved(on);
+        },
+        freezeSim: (on: boolean) => {
+          g.simFrozen = on;
+        },
+        holdScare: (progress: number | null) => {
+          if (progress === null) {
+            g.stopJumpscare();
+            return;
+          }
+          if (!g.scareRig) return;
+          g.scareHold = clamp(progress, 0, 1);
+          g.scareActive = true;
+          g.scareEnergy = 1;
+          g.scareClock = g.scareHold * SCARE_DURATION;
+          g.scareRig.root.visible = true;
+          g.ui.pinJumpscare(true);
         },
         extract: () => {
           if (!g.lockdown) {

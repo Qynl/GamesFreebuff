@@ -1,4 +1,4 @@
-// Visual review: the Still in view, locker interior, jumpscare portrait.
+// Visual review: the Still in view, locker interior, in-engine jumpscare frame.
 import { openGame, shot, snap, reportLogs } from './harness.mjs';
 
 const { browser, page, logs } = await openGame({
@@ -38,13 +38,16 @@ await page.keyboard.press('e');
 await page.waitForTimeout(500);
 
 await page.evaluate(() => {
+  // Hold the in-engine scare at mid-lunge: the software renderer needs ~2 s per frame.
+  window.__LR.debug.setStillActive(false);
+  window.__LR.teleportTo('spawn');
   window.__LR.triggerScare('jumpscare');
-  const js = document.querySelector('#jumpscare');
-  js?.classList.remove('hidden');
-  js?.classList.add('active');
+  window.__LR.debug.holdScare(0.42);
 });
-await page.waitForTimeout(150);
+await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
+await page.waitForTimeout(300);
 console.log('jumpscare shot ms', await shot(page, '32-jumpscare'));
+await page.evaluate(() => window.__LR.debug.holdScare(null));
 
 reportLogs(logs);
 await browser.close();

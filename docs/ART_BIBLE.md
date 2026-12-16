@@ -26,6 +26,8 @@
 
 **Camera:** 1.68 m eye height, 1.05 m crouched. Base FOV 68°, sprint 74°, damped. Subtle footstep bob and breathing sway. No camera roll beyond 0.7°. Title camera is a 0.25 m/s drift through the live site, not a static menu.
 
+**The Still and the jumpscare:** The Still is a tall, gaunt, asymmetric scanned figure: dark-matted mottled skin with wet glints, deep sockets with pale wet eyes, a hinged jaw, long fingers and toes, a cyan fresnel rim and a faint point cloud shimmering on its surface when scanned, stunned or close. It must never read as a glowing-eyed robot. The jumpscare is the same rig in-engine filling the lens: claws raised, jaw open, torch choked, hard frame and corner brackets, slipping scan rows, red/cyan ghosting and extra chromatic aberration. No 2D portrait, no flat illustration.
+
 **Boldness:** The LiDAR pulse is the one loud thing. It is a real 3D point cloud lit by an expanding sphere, a depth wavefront rim, and a matching reflection in the wet floor. HUD, hub card and menus stay quiet around it.
 
 **Never**

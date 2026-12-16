@@ -50,7 +50,7 @@ Capture and inspect at least:
 - Gameplay corridor and breaker room frames at medium and high, plus a LiDAR pulse frame.
 - The Still observed at 5.2 m and 3.4 m.
 - Note, echo, keypad, map, pause, summary and failure overlays.
-- Locker overlay and jumpscare portrait.
+- Locker overlay and the in-engine jumpscare frame (held at 42% progress for capture).
 - Mobile layout at 390 × 844 (hub, title, HUD/touch, map).
 - Updated hub at 1440 × 900 and 390 × 844.
 

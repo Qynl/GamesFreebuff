@@ -30,6 +30,7 @@ import {
   archiveKeypadLed,
 } from './props';
 import type { TextureLibrary } from './textures';
+import { makeBeamMaterial } from './effects';
 import { LidarSystem } from './lidar';
 import { clamp, hashString, mulberry32, smoothstep } from './rng';
 import type { Quality } from './save';
@@ -260,6 +261,7 @@ export class World {
   private readonly coreMat: THREE.MeshStandardMaterial;
   private readonly coreLight: THREE.PointLight;
   private readonly beaconLeds: Array<{ mesh: THREE.Mesh; mat: THREE.MeshStandardMaterial }> = [];
+  private readonly beaconBeams: Array<{ mesh: THREE.Mesh; mat: THREE.ShaderMaterial }> = [];
   private readonly rng: () => number;
   private tier: Quality;
   private lastState: WorldFrameState | null = null;
@@ -438,6 +440,15 @@ export class World {
       mesh.position.set(lx, ly, lz);
       scene.add(mesh);
       this.beaconLeds.push({ mesh, mat });
+      // Volumetric shaft falling from the beacon lamp while the beacon is aligned.
+      const beamMat = makeBeamMaterial(0x7be9ff, 2.2);
+      const beam = new THREE.Mesh(new THREE.ConeGeometry(0.95, 2.15, 20, 4, true), beamMat);
+      beam.position.set(lx, ly - 1.12, lz);
+      beam.visible = false;
+      beam.frustumCulled = false;
+      beam.renderOrder = 3;
+      scene.add(beam);
+      this.beaconBeams.push({ mesh: beam, mat: beamMat });
       this.lamps.push({
         kind: 'beacon',
         x: lx,
@@ -852,6 +863,16 @@ export class World {
       pl.distance = l.distance;
       pl.decay = 2;
     }
+
+    // Beacon light shafts.
+    this.beaconBeams.forEach((b, i) => {
+      const active = !!state.beaconsOn[i];
+      b.mesh.visible = active;
+      if (active) {
+        b.mat.uniforms.uTime.value = t;
+        b.mat.uniforms.uPower.value = 0.82 + 0.18 * Math.sin(t * 3.1 + i * 2.1);
+      }
+    });
 
     // Core orb motion.
     if (!state.coreTaken) {

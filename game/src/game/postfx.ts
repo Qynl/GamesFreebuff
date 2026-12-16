@@ -87,6 +87,7 @@ export const FinalGradeShader = {
     uAberration: { value: 0.0016 },
     uReduced: { value: 0 },
     uBlackout: { value: 0 },
+    uScare: { value: 0 },
   },
   vertexShader: /* glsl */ `
     varying vec2 vUv;
@@ -107,6 +108,7 @@ export const FinalGradeShader = {
     uniform float uAberration;
     uniform float uReduced;
     uniform float uBlackout;
+    uniform float uScare;
     varying vec2 vUv;
 
     float hash(vec2 p) {
@@ -125,6 +127,18 @@ export const FinalGradeShader = {
     void main() {
       vec2 uv = vUv;
       float t = uTime;
+      float sc = clamp(uScare, 0.0, 1.0);
+
+      // Jumpscare: breathing lens warp, slipping rows and hard scan bands.
+      if (sc > 0.001) {
+        vec2 dc = uv - 0.5;
+        float br = sin(t * 9.0) * 0.5 + 0.5;
+        uv = 0.5 + dc * (1.0 + sc * (0.05 * br + 0.018 * sin(t * 31.0)));
+        float row = floor(uv.y * 72.0);
+        float rs = hash(vec2(row, floor(t * 29.0)));
+        uv.x += step(0.93, rs) * (rs - 0.5) * 0.04 * sc;
+        uv.y += step(0.94, hash(vec2(floor(t * 17.0), row + 3.0))) * (rs - 0.5) * 0.016 * sc;
+      }
 
       // Handheld signal tear: horizontal slices slip during glitches.
       if (uGlitch > 0.001 && uReduced < 0.5) {
@@ -144,7 +158,7 @@ export const FinalGradeShader = {
       }
 
       vec2 dir = uv - 0.5;
-      float ab = uAberration + uFear * 0.0045 + uGlitch * 0.009;
+      float ab = uAberration + uFear * 0.0045 + uGlitch * 0.009 + sc * 0.018;
       vec2 off = dir * ab * (0.6 + dot(dir, dir) * 2.2);
       float cr = texture2D(tDiffuse, uv + off).r;
       float cg = texture2D(tDiffuse, uv).g;
@@ -157,6 +171,14 @@ export const FinalGradeShader = {
       float scan = 0.5 + 0.5 * sin(uv.y * 820.0 + t * 2.0);
       col += (hash(gl_FragCoord.xy + fract(t) * 111.0) - 0.5) * 0.04 * shadowNoise * uFear;
       col *= 1.0 - 0.025 * scan * shadowNoise * (0.4 + uFear);
+
+      if (sc > 0.001) {
+        // Red/cyan sensor ghosting and interlace darkening during the scare.
+        vec3 ghost = texture2D(tDiffuse, uv + vec2(0.006 * sc, 0.0)).rgb * vec3(1.0, 0.35, 0.3);
+        col = mix(col, col * vec3(0.94, 1.0, 1.05) + ghost * 0.12, sc);
+        float inter = 0.5 + 0.5 * sin(vUv.y * 640.0 - t * 23.0);
+        col *= 1.0 - sc * (0.1 + 0.12 * inter);
+      }
 
       // Exposure, ACES and output transform.
       col *= uExposure * (1.0 - uBlackout);

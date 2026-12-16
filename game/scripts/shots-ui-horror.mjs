@@ -13,26 +13,15 @@ console.log('locker ms', await shot(page, '31-locker'));
 await page.keyboard.press('e');
 await page.waitForTimeout(500);
 await page.evaluate(() => {
+  // Hold the in-engine scare at mid-lunge: the software renderer needs ~2 s per frame.
+  window.__LR.debug.setStillActive(false);
+  window.__LR.teleportTo('spawn');
   window.__LR.triggerScare('jumpscare');
-  // Hold the overlay open: the real timer removes it, and the software renderer needs ~2 s per frame.
-  window.__holdScare = window.setInterval(() => {
-    const js = document.querySelector('#jumpscare');
-    if (!js) return;
-    js.classList.remove('hidden');
-    js.classList.add('active');
-    js.style.animation = 'none';
-    const img = document.querySelector('#js-img');
-    if (img) {
-      img.style.animation = 'none';
-      img.style.opacity = '1';
-      img.style.transform = 'scale(1.08)';
-    }
-    const glitch = js.querySelector('.js-glitch');
-    if (glitch) glitch.style.animation = 'none';
-  }, 16);
+  window.__LR.debug.holdScare(0.42);
 });
+await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
 await page.waitForTimeout(300);
 console.log('jumpscare ms', await shot(page, '32-jumpscare'));
-await page.evaluate(() => clearInterval(window.__holdScare));
+await page.evaluate(() => window.__LR.debug.holdScare(null));
 reportLogs(logs);
 await browser.close();

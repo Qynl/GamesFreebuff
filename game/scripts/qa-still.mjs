@@ -91,14 +91,19 @@ const jsClass = await page.evaluate(() => {
 });
 check('jumpscare overlay activates', jsClass.includes('active') && !jsClass.includes('hidden'), jsClass);
 
-// Force the scare frame for a visual check.
+// Hold the in-engine scare frame for a visual check; remove the world Still so only the scare rig shows.
 await page.evaluate(() => {
-  const js = document.querySelector('#jumpscare');
-  js?.classList.remove('hidden');
-  js?.classList.add('active');
+  // Remove the world Still and stand in the open intake room so the scare rig is not hidden by a wall.
+  window.__LR.debug.setStillActive(false);
+  window.__LR.teleportTo('spawn');
+  window.__LR.setLook(window.__LR.snapshot().position.yaw, 0);
+  window.__LR.debug.holdScare(0.42);
 });
+// Wait two real frames so the held in-engine scare is drawn on the canvas before capture.
+await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
 await page.waitForTimeout(200);
 await shot(page, '52-jumpscare');
+await page.evaluate(() => window.__LR.debug.holdScare(null));
 
 // Failure ending.
 await page.evaluate(() => {

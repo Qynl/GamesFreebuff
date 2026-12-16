@@ -20,10 +20,11 @@ game/                      Vite project
   src/game/props.ts        theme prop kits, colliders, interactables
   src/game/world.ts        scene assembly, lights, wet reflector, sampling
   src/game/lidar.ts        pulse state + 3D point cloud + depth-ring pass
-  src/game/entity.ts       The Still model, AI, observation and navigation
+  src/game/stillModel.ts   shared procedural Still rig (anatomy, skin material, rim shader, cloud points)
+  src/game/entity.ts       The Still AI, observation, navigation and animation (uses stillModel.ts)
   src/game/player.ts       input, pointer lock, movement, collision, touch
   src/game/audio.ts        WebAudio synth graph
-  src/game/effects.ts      dust, light cones, apparitions, particles
+  src/game/effects.ts      dust, additive beam shader (torch + beacons), apparitions, particles
   src/game/postfx.ts       composer, AO, bloom, film grade, quality
   src/game/ui.ts           HUD, title, pause, map, notes, keypad, summary
   src/game/game.ts         orchestrator and rules
@@ -50,7 +51,7 @@ scene (HDR linear)
   → LiDARWavePass (depth ring + screen-space return dither, linear HDR)
   → SSAOPass (high/ultra)
   → UnrealBloomPass (threshold ~0.82, low strength)
-  → FinalGradePass (ACES, sRGB, grade, grain, vignette, chromatic aberration, glitch, dither)
+  → FinalGradePass (ACES, sRGB, grade, grain, vignette, chromatic aberration, glitch, dither, jumpscare `uScare` warp)
   → canvas
 ```
 
@@ -61,7 +62,9 @@ Point cloud: static world geometry is area-sampled into 11,000–48,000 points d
 - mapped samples behind it with twinkle,
 - a slow decay of `seen`, so scanned rooms partly persist as points.
 
-Lights: 1 flashlight spot (1024 px shadow map, shadow caster), 5 pooled point light slots assigned to the nearest practical lamps, and 1 hemisphere light. Practicals flicker with seeded noise. Lockdown shifts lamp colour and beacon emissive.
+Lights: 1 flashlight spot (1024 px shadow map, shadow caster), 5 pooled point light slots assigned to the nearest practical lamps, and 1 hemisphere light. Practicals flicker with seeded noise. Lockdown shifts lamp colour and beacon emissive. A subtle additive torch cone is parented to the camera, and each aligned beacon turns on a cyan additive cone (`makeBeamMaterial` in `effects.ts`). Low hemisphere fill, wet-floor reflections and the ACES grade are unchanged in structure.
+
+The Still (`stillModel.ts`): `createStillRig(seed, { density, jumpscare })` builds a ~2.8 m articulated figure from merged ellipsoids and tapered segments in a `root -> torso -> head (scaled group) -> jaw` plus arm/elbow and leg/knee groups. The body uses one `MeshPhysicalMaterial` (matte, low clearcoat) with generated albedo/bump maps; `onBeforeCompile` adds low-amplitude vertex noise along the normal and a fresnel cyan emissive rim driven by `uStillShimmer` / `uStillRim`. Eyes are separate materials (wet whites, emissive irises, black pupils) inside dark socket geometry. Each limb/torso mesh owns an additive `Points` cloud sampled from its surface (`uOpacity`/`uColor`), hidden at zero opacity. The world entity scales the rig to 0.92 and drives jaw, head tilt, walk cycle, rim and cloud from the existing AI state. The jumpscare rig is created per run, hidden until needed, and driven in camera space: root position/quaternion follow the camera, two-bone IK poses both arms toward wrist targets near the lens, jaw and head animate, two local point lights ride the rig, the torch is dimmed to 3.5%, the camera FOV is punched +4.5 degrees and the post grade receives `uScare` (radial breathing warp, row slips, red/cyan ghost, interlace darkening, extra chromatic aberration).
 
 Fonts and colours follow `docs/ART_BIBLE.md`. One tone map only (FinalGradePass, renderer tone mapping off).
 
@@ -108,7 +111,7 @@ Adaptive scale: with `?adaptive=0` absent, the game tracks a rolling FPS average
 
 ## Debug and test hooks
 
-`window.__LR` exposes `ready`, `state`, `modal`, `seed`, `layout`, `snapshot()`, `start(seed, mode)`, `title(seed)`, `pulse()`, `interactDown/Up`, `teleport(x, z, yaw)`, `teleportTo(kind, index)`, `lookAt(x, y, z)`, `setLook(yaw, pitch)`, `setTorch(on)`, `openPause()`, `openMap()`, `openSettings()`, `openArchive()`, `openHelp()`, `closeModal()`, `keypadKey(k)`, `modalAction(action)`, `pressHudButton(action)`, `setTimeScale(n)`, `setTouchMode(on)`, `triggerScare(name)`, `bench(seconds)`, `frameStats()`, `frame`, and `debug.*` helpers (`completeBreaker`, `completeBeacon(i)`, `unlockArchive`, `takeCore`, `collectEchoes`, `collectNotes`, `collectCaches`, `placeStillAhead`, `setStillActive`, `extract`, `finish`, `enterLocker`, `leaveLocker`, and others). URL parameters: `?seed=CODE&mode=guided|field|deep&quality=low|medium|high|ultra&autostart=1&mute=1&adaptive=0&touch=1`. Hooks are for verification only; normal play never depends on them.
+`window.__LR` exposes `ready`, `state`, `modal`, `seed`, `layout`, `snapshot()` (includes `jumpscare: { active, progress }`), `start(seed, mode)`, `title(seed)`, `pulse()`, `interactDown/Up`, `teleport(x, z, yaw)`, `teleportTo(kind, index)`, `lookAt(x, y, z)`, `setLook(yaw, pitch)`, `setTorch(on)`, `openPause()`, `openMap()`, `openSettings()`, `openArchive()`, `openHelp()`, `closeModal()`, `keypadKey(k)`, `modalAction(action)`, `pressHudButton(action)`, `setTimeScale(n)`, `setTouchMode(on)`, `triggerScare(name)`, `bench(seconds)`, `frameStats()`, `frame`, and `debug.*` helpers (`completeBreaker`, `completeBeacon(i)`, `unlockArchive`, `takeCore`, `collectEchoes`, `collectNotes`, `collectCaches`, `placeStillAhead`, `setStillActive`, `extract`, `finish`, `enterLocker`, `leaveLocker`, `freezeSim(on)` (pauses simulation while rendering continues), `holdScare(progress|null)` (pins the in-engine jumpscare at a given progress for evidence capture), and others). URL parameters: `?seed=CODE&mode=guided|field|deep&quality=low|medium|high|ultra&autostart=1&mute=1&adaptive=0&touch=1`. Hooks are for verification only; normal play never depends on them.
 
 ## Deployment
 

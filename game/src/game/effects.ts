@@ -98,6 +98,48 @@ interface ActiveGhost {
   height: number;
 }
 
+
+/**
+ * Additive light-shaft shader used for the torch beam and active beacon shafts.
+ * Colour, strength and time are per-material uniforms so each cone can fade independently.
+ */
+export function makeBeamMaterial(colorHex: number, strength = 1): THREE.ShaderMaterial {
+  return new THREE.ShaderMaterial({
+    uniforms: {
+      uColor: { value: new THREE.Color(colorHex) },
+      uPower: { value: 0 },
+      uTime: { value: 0 },
+      uStrength: { value: strength },
+    },
+    transparent: true,
+    depthWrite: false,
+    side: THREE.DoubleSide,
+    blending: THREE.AdditiveBlending,
+    vertexShader: /* glsl */ `
+      varying vec2 vUv;
+      void main() {
+        vUv = uv;
+        gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+      }
+    `,
+    fragmentShader: /* glsl */ `
+      uniform vec3 uColor;
+      uniform float uPower;
+      uniform float uTime;
+      uniform float uStrength;
+      varying vec2 vUv;
+      void main() {
+        // Cone UV: v runs from the wide base (0) to the apex (1).
+        float fade = smoothstep(0.0, 0.3, vUv.y) * smoothstep(1.0, 0.76, vUv.y);
+        float rays = 0.62 + 0.38 * sin(vUv.x * 43.0 + uTime * 0.5) * sin(vUv.x * 17.0 - uTime * 0.31);
+        float dust = 0.8 + 0.2 * sin(vUv.y * 23.0 - uTime * 0.8 + vUv.x * 5.0);
+        float a = fade * rays * dust * uPower * uStrength * 0.03;
+        gl_FragColor = vec4(uColor, a);
+      }
+    `,
+  });
+}
+
 export class Atmosphere {
   private readonly dust: THREE.Points;
   private readonly dustMat: THREE.PointsMaterial;
@@ -123,7 +165,7 @@ export class Atmosphere {
     this.dustMat = new THREE.PointsMaterial({
       color: 0xcde9f0,
       map: makeDustTexture(),
-      size: 0.034,
+      size: 0.042,
       transparent: true,
       opacity: 0.42,
       alphaTest: 0.01,
@@ -183,7 +225,7 @@ export class Atmosphere {
   update(dt: number, now: number, camera: THREE.Camera): void {
     this.dust.position.set(camera.position.x, camera.position.y - 0.4, camera.position.z);
     this.dust.rotation.y = now * 0.012;
-    this.dustMat.opacity = 0.24 + 0.08 * Math.sin(now * 0.7);
+    this.dustMat.opacity = 0.3 + 0.09 * Math.sin(now * 0.7);
     const camDir = new THREE.Vector3();
     camera.getWorldDirection(camDir);
     for (let i = this.ghosts.length - 1; i >= 0; i--) {

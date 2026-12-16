@@ -173,6 +173,7 @@ export class GameUI {
   private readonly modalPanel = must<HTMLElement>('#modal-panel');
   private readonly modalBackdrop = must<HTMLElement>('#modal-backdrop');
   private readonly locker = must<HTMLElement>('#locker-view');
+  private readonly appEl = must<HTMLElement>('#app');
   private readonly jumpscareEl = must<HTMLElement>('#jumpscare');
   private readonly touchEl = must<HTMLElement>('#touch');
   private readonly commsEl = must<HTMLElement>('#comms');
@@ -205,6 +206,7 @@ export class GameUI {
   private toastRemaining = 0;
   private lastHoverAt = 0;
   private jumpscareTimer: number | null = null;
+  private jumpscarePinned = false;
   private lastFocus: HTMLElement | null = null;
   private keysListenerOn = false;
 
@@ -460,19 +462,43 @@ export class GameUI {
       this.jumpscareTimer = null;
     }
     if (on) {
+      this.jumpscarePinned = false;
       this.jumpscareEl.classList.remove('hidden');
       this.jumpscareEl.classList.toggle('reduced', reducedFlashes);
+      this.appEl.classList.add('scare-on');
       // Force restart of CSS animation.
       void this.jumpscareEl.offsetWidth;
       this.jumpscareEl.classList.add('active');
+      // Fallback close; the controller normally calls jumpscare(false) when the in-engine scare ends.
       this.jumpscareTimer = window.setTimeout(() => {
+        if (this.jumpscarePinned) return;
         this.jumpscareEl.classList.add('hidden');
         this.jumpscareEl.classList.remove('active');
+        this.appEl.classList.remove('scare-on');
         this.jumpscareTimer = null;
-      }, reducedFlashes ? 380 : 760);
+      }, reducedFlashes ? 1500 : 3200);
     } else {
+      this.jumpscarePinned = false;
       this.jumpscareEl.classList.add('hidden');
       this.jumpscareEl.classList.remove('active');
+      this.appEl.classList.remove('scare-on');
+    }
+  }
+
+  /** Hold the overlay open for evidence capture. */
+  pinJumpscare(on: boolean): void {
+    if (on) {
+      if (this.jumpscareTimer !== null) {
+        window.clearTimeout(this.jumpscareTimer);
+        this.jumpscareTimer = null;
+      }
+      this.jumpscarePinned = true;
+      this.jumpscareEl.classList.remove('hidden');
+      this.jumpscareEl.classList.remove('reduced');
+      this.jumpscareEl.classList.add('active');
+      this.appEl.classList.add('scare-on');
+    } else {
+      this.jumpscare(false);
     }
   }
 

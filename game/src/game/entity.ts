@@ -10,6 +10,7 @@ import type { Player } from './player';
 import type { LidarSystem } from './lidar';
 import type { Difficulty } from './save';
 import { clamp, mulberry32, type RNG } from './rng';
+import { createStillRig, type StillRig } from './stillModel';
 
 export type StillState = 'dormant' | 'stalk' | 'chase' | 'stunned' | 'retreat';
 
@@ -44,7 +45,6 @@ function angleLerp(a: number, b: number, t: number): number {
 
 export class StillEntity {
   readonly root: THREE.Group;
-  readonly points: THREE.Points;
   active = false;
   stalkLevel = 0;
   state: StillState = 'dormant';
@@ -73,11 +73,11 @@ export class StillEntity {
   private moveBlend = 0;
   private scanning = 0;
   private callbacks: StillCallbacks;
-  private readonly bodyMat: THREE.MeshStandardMaterial;
+  private readonly rig: StillRig;
+  private readonly bodyMat: THREE.MeshPhysicalMaterial;
   private readonly eyeMat: THREE.MeshStandardMaterial;
-  private readonly cloudMat: THREE.PointsMaterial;
   private readonly headGroup: THREE.Group;
-  private readonly jaw: THREE.Mesh;
+  private readonly jaw: THREE.Group;
   private readonly armL: THREE.Group;
   private readonly armR: THREE.Group;
   private readonly elbowL: THREE.Group;
@@ -91,187 +91,25 @@ export class StillEntity {
   constructor(scene: THREE.Scene, callbacks: StillCallbacks, seed: number) {
     this.callbacks = callbacks;
     this.rng = mulberry32(seed ^ 0x57a11);
-
-    const root = new THREE.Group();
-    root.name = 'TheStill';
+    this.rig = createStillRig(seed);
+    const root = this.rig.root;
     root.visible = false;
+    root.scale.setScalar(0.92);
     this.root = root;
     scene.add(root);
-
-    this.bodyMat = new THREE.MeshStandardMaterial({
-      color: 0x090c0e,
-      roughness: 0.62,
-      metalness: 0.22,
-      emissive: new THREE.Color(0x07141a),
-      emissiveIntensity: 0.55,
-    });
-    this.eyeMat = new THREE.MeshStandardMaterial({
-      color: 0x0a1418,
-      emissive: new THREE.Color(0xd8f6ff),
-      emissiveIntensity: 1.45,
-      roughness: 0.25,
-    });
-    const darkMat = this.bodyMat;
-
-    const addPart = (parent: THREE.Object3D, geo: THREE.BufferGeometry, mat: THREE.Material, x: number, y: number, z: number, sx = 1, sy = 1, sz = 1): THREE.Mesh => {
-      const m = new THREE.Mesh(geo, mat);
-      m.position.set(x, y, z);
-      m.scale.set(sx, sy, sz);
-      m.castShadow = true;
-      m.receiveShadow = false;
-      parent.add(m);
-      return m;
-    };
-
-    const torso = new THREE.Group();
-    torso.position.y = 0;
-    root.add(torso);
-    this.torso = torso;
-
-    // Pelvis and long, narrow torso.
-    addPart(torso, new THREE.SphereGeometry(0.18, 12, 8), darkMat, 0, 1.6, 0, 1.12, 0.82, 0.78);
-    addPart(torso, new THREE.CapsuleGeometry(0.135, 0.3, 5, 10), darkMat, 0, 1.86, 0, 1.1, 1, 0.76);
-    addPart(torso, new THREE.CapsuleGeometry(0.185, 0.28, 5, 10), darkMat, 0, 2.14, 0, 1.26, 1, 0.78);
-    // Exposed ribs and spine ridge.
-    for (let i = 0; i < 5; i++) {
-      const y = 1.8 + i * 0.075;
-      addPart(torso, new THREE.CapsuleGeometry(0.022, 0.35, 3, 8), darkMat, 0, y, 0.105, 1, 1, 1).rotation.z = Math.PI / 2 + (i % 2 ? 0.12 : -0.12);
-    }
-    for (let i = 0; i < 6; i++) {
-      addPart(torso, new THREE.SphereGeometry(0.045, 8, 6), darkMat, 0, 1.65 + i * 0.105, -0.135, 0.9, 1, 1.2);
-    }
-    // Shoulders.
-    addPart(torso, new THREE.CapsuleGeometry(0.075, 0.42, 4, 8), darkMat, 0, 2.26, 0, 1, 1, 1).rotation.z = Math.PI / 2;
-    addPart(torso, new THREE.SphereGeometry(0.1, 10, 8), darkMat, -0.305, 2.27, 0, 1.1, 0.95, 0.95);
-    addPart(torso, new THREE.SphereGeometry(0.1, 10, 8), darkMat, 0.305, 2.27, 0, 1.1, 0.95, 0.95);
-    // Neck, elongated and wrong.
-    addPart(torso, new THREE.CylinderGeometry(0.05, 0.075, 0.22, 8), darkMat, 0, 2.42, 0, 1, 1, 1);
-    addPart(torso, new THREE.CapsuleGeometry(0.02, 0.12, 3, 6), darkMat, -0.035, 2.4, 0.05, 1, 1, 1);
-
-    // Head.
-    const head = new THREE.Group();
-    head.position.set(0, 2.62, 0.015);
-    torso.add(head);
-    this.headGroup = head;
-    addPart(head, new THREE.SphereGeometry(0.155, 16, 12), darkMat, 0, 0.02, 0, 0.84, 1.32, 0.94);
-    addPart(head, new THREE.SphereGeometry(0.085, 10, 8), darkMat, 0, -0.135, 0.055, 0.92, 1.25, 0.9);
-    // Hollow eye sockets + tiny hot points.
-    for (const sx of [-1, 1]) {
-      addPart(head, new THREE.SphereGeometry(0.045, 10, 8), darkMat, sx * 0.055, 0.025, 0.108, 1, 1.25, 0.6);
-      addPart(head, new THREE.SphereGeometry(0.012, 10, 8), this.eyeMat, sx * 0.055, 0.028, 0.142, 1, 1, 0.6);
-    }
-    // A thin vertical mouth seam that opens when chasing.
-    const mouthMat = new THREE.MeshBasicMaterial({ color: 0x000000 });
-    const mouth = addPart(head, new THREE.BoxGeometry(0.045, 0.19, 0.025), mouthMat, 0, -0.14, 0.136, 1, 1, 1);
-    mouth.castShadow = false;
-    const jaw = addPart(head, new THREE.CapsuleGeometry(0.028, 0.17, 3, 7), darkMat, 0, -0.185, 0.12, 1, 1, 1);
-    this.jaw = jaw;
-
-    // Arms: long enough to reach the knees.
-    const makeArm = (side: number) => {
-      const arm = new THREE.Group();
-      arm.position.set(side * 0.33, 2.25, 0);
-      torso.add(arm);
-      addPart(arm, new THREE.CapsuleGeometry(0.05, 0.58, 5, 8), darkMat, 0, -0.34, 0, 1, 1, 1);
-      addPart(arm, new THREE.SphereGeometry(0.06, 8, 6), darkMat, 0, -0.68, 0);
-      const elbow = new THREE.Group();
-      elbow.position.set(0, -0.69, 0);
-      arm.add(elbow);
-      addPart(elbow, new THREE.CapsuleGeometry(0.043, 0.58, 5, 8), darkMat, 0, -0.34, 0, 1, 1, 1);
-      addPart(elbow, new THREE.SphereGeometry(0.052, 8, 6), darkMat, 0, -0.69, 0);
-      // Palm and three long fingers.
-      addPart(elbow, new THREE.BoxGeometry(0.095, 0.13, 0.04), darkMat, 0, -0.78, 0.005);
-      for (let f = 0; f < 3; f++) {
-        const finger = addPart(elbow, new THREE.CapsuleGeometry(0.011, 0.23 - f * 0.035, 3, 5), darkMat, (f - 1) * 0.034, -0.96 + f * 0.017, 0.018);
-        finger.rotation.x = 0.16;
-      }
-      addPart(elbow, new THREE.CapsuleGeometry(0.011, 0.15, 3, 5), darkMat, side * 0.062, -0.84, 0.035).rotation.z = side * 0.55;
-      return { arm, elbow };
-    };
-    const left = makeArm(-1);
-    const right = makeArm(1);
-    this.armL = left.arm;
-    this.armR = right.arm;
-    this.elbowL = left.elbow;
-    this.elbowR = right.elbow;
-
-    // Legs.
-    const makeLeg = (side: number) => {
-      const leg = new THREE.Group();
-      leg.position.set(side * 0.115, 1.6, 0);
-      root.add(leg);
-      addPart(leg, new THREE.CapsuleGeometry(0.064, 0.62, 5, 8), darkMat, 0, -0.385, 0, 1, 1, 1);
-      const knee = new THREE.Group();
-      knee.position.set(0, -0.77, 0);
-      leg.add(knee);
-      addPart(knee, new THREE.SphereGeometry(0.062, 8, 6), darkMat, 0, 0, 0.018);
-      addPart(knee, new THREE.CapsuleGeometry(0.05, 0.62, 5, 8), darkMat, 0, -0.37, 0, 1, 1, 1);
-      addPart(knee, new THREE.BoxGeometry(0.1, 0.055, 0.25), darkMat, 0, -0.73, 0.07);
-      return { leg, knee };
-    };
-    const legL = makeLeg(-1);
-    const legR = makeLeg(1);
-    this.legL = legL.leg;
-    this.legR = legR.leg;
-    this.kneeL = legL.knee;
-    this.kneeR = legR.knee;
-
-    // Scan-only point cloud twin, parented to root so it moves with the body.
-    const ptsCount = 190;
-    const arr = new Float32Array(ptsCount * 3);
-    const r = mulberry32(seed + 909);
-    for (let i = 0; i < ptsCount; i++) {
-      let px = 0;
-      let py = 0;
-      let pz = 0;
-      const zone = r();
-      if (zone < 0.2) {
-        // head
-        const a = r() * Math.PI * 2;
-        const rr = Math.sqrt(r()) * 0.13;
-        px = Math.cos(a) * rr * 0.85;
-        py = 2.64 + (r() - 0.5) * 0.38;
-        pz = Math.sin(a) * rr * 0.9 + 0.02;
-      } else if (zone < 0.52) {
-        // torso
-        const a = r() * Math.PI * 2;
-        const rr = Math.sqrt(r()) * 0.23;
-        px = Math.cos(a) * rr * 1.2;
-        py = 1.62 + r() * 0.72;
-        pz = Math.sin(a) * rr * 0.8;
-      } else if (zone < 0.78) {
-        // arms
-        const side = r() < 0.5 ? -1 : 1;
-        px = side * (0.33 + (r() - 0.5) * 0.07);
-        py = 2.24 - r() * 1.78;
-        pz = (r() - 0.5) * 0.08 + 0.02;
-      } else {
-        // legs
-        const side = r() < 0.5 ? -1 : 1;
-        px = side * (0.115 + (r() - 0.5) * 0.08);
-        py = 0.05 + r() * 1.55;
-        pz = (r() - 0.5) * 0.1;
-      }
-      arr[i * 3] = px;
-      arr[i * 3 + 1] = py;
-      arr[i * 3 + 2] = pz;
-    }
-    const pgeo = new THREE.BufferGeometry();
-    pgeo.setAttribute('position', new THREE.BufferAttribute(arr, 3));
-    this.cloudMat = new THREE.PointsMaterial({
-      color: 0x89edff,
-      size: 0.058,
-      transparent: true,
-      opacity: 0,
-      blending: THREE.AdditiveBlending,
-      depthWrite: false,
-      sizeAttenuation: true,
-    });
-    this.points = new THREE.Points(pgeo, this.cloudMat);
-    this.points.frustumCulled = false;
-    this.points.renderOrder = 5;
-    root.add(this.points);
-    root.scale.setScalar(0.94);
+    this.bodyMat = this.rig.bodyMat;
+    this.eyeMat = this.rig.eyeMat;
+    this.headGroup = this.rig.head;
+    this.jaw = this.rig.jaw;
+    this.armL = this.rig.armL;
+    this.armR = this.rig.armR;
+    this.elbowL = this.rig.elbowL;
+    this.elbowR = this.rig.elbowR;
+    this.legL = this.rig.legL;
+    this.legR = this.rig.legR;
+    this.kneeL = this.rig.kneeL;
+    this.kneeR = this.rig.kneeR;
+    this.torso = this.rig.torso;
   }
 
   setDifficulty(d: Difficulty): void {
@@ -747,7 +585,7 @@ export class StillEntity {
     this.facing = angleLerp(this.facing, target, Math.min(1, dt * rate));
   }
 
-  private animate(dt: number, now: number, moveSpeed: number, scanned: boolean, los: boolean): void {
+  private animate(dt: number, now: number, moveSpeed: number, scanned: boolean, _los: boolean): void {
     const s = this;
     const moving = moveSpeed > 0.05 ? 1 : 0;
     s.moveBlend += (moving - s.moveBlend) * Math.min(1, dt * 7);
@@ -759,6 +597,7 @@ export class StillEntity {
     const cw = Math.cos(s.walkPhase) * stepping * (chase ? 0.5 : 0.3);
     const lunge = s.attackAnim > 0 ? Math.sin(clamp(s.attackAnim, 0, 1) * Math.PI) : 0;
     const tremble = scanned || stunned ? Math.sin(now * 41.0) * 0.011 : 0;
+    const breath = Math.sin(now * 1.25) * 0.012;
 
     s.legL.rotation.x = sw * 0.9 - lunge * 0.25;
     s.legR.rotation.x = -sw * 0.9 + lunge * 0.1;
@@ -767,25 +606,32 @@ export class StillEntity {
     s.armL.rotation.x = -sw * 0.5 - lunge * 1.3 + tremble;
     s.armR.rotation.x = sw * 0.5 - lunge * 1.3 - tremble;
     s.armL.rotation.z = 0.07 + cw * 0.03 + tremble * 0.4;
-    s.armR.rotation.z = -0.07 - cw * 0.03 - tremble * 0.4;
+    s.armR.rotation.z = -0.09 - cw * 0.03 - tremble * 0.4;
     s.elbowL.rotation.x = -0.26 - lunge * 0.55 - Math.abs(sw) * 0.14 + (chase ? -0.28 : 0);
-    s.elbowR.rotation.x = -0.26 - lunge * 0.55 - Math.abs(sw) * 0.14 + (chase ? -0.28 : 0);
-    s.torso.rotation.x = 0.05 + (chase ? 0.16 : 0.03) * stepping + lunge * 0.16;
-    s.torso.rotation.z = sw * 0.035 + tremble * 0.3;
+    s.elbowR.rotation.x = -0.3 - lunge * 0.55 - Math.abs(sw) * 0.14 + (chase ? -0.28 : 0);
+    s.torso.rotation.x = 0.05 + (chase ? 0.16 : 0.03) * stepping + lunge * 0.16 + breath * 0.35;
+    s.torso.rotation.z = 0.02 + sw * 0.035 + tremble * 0.3;
     s.torso.rotation.y = sw * 0.07;
     // Head twitches sideways, snaps toward the player when observed, and tilts in the lunge.
     const tiltBase = stunned ? 0.48 : chase ? -0.25 : 0.17;
     s.headGroup.rotation.z = tiltBase + Math.sin(now * 0.83 + 1.7) * 0.035 + (s.observed ? 0.04 : 0) + tremble;
-    s.headGroup.rotation.x = -0.05 + (stunned ? Math.sin(now * 7) * 0.06 : chase ? -0.12 : 0.1) - lunge * 0.35;
+    s.headGroup.rotation.x = -0.05 + (stunned ? Math.sin(now * 7) * 0.06 : chase ? -0.12 : 0.1) - lunge * 0.35 + breath;
     s.headGroup.rotation.y = Math.sin(now * 0.47) * 0.08 + (s.observed ? 0 : Math.sin(now * 0.23) * 0.28);
-    s.jaw.position.y = -0.185 - (chase ? 0.035 : 0) - lunge * 0.07;
-    s.jaw.scale.y = 1 + (chase ? 0.2 : 0) + lunge * 0.45;
-    s.points.visible = this.cloudLevel > 0.02;
-    s.cloudMat.opacity = clamp(this.cloudLevel * 0.95, 0, 1) * (0.8 + 0.2 * Math.sin(now * 9 + s.walkPhase));
-    s.cloudMat.color.setHex(stunned ? 0xc9f8ff : 0x89edff);
-    s.eyeMat.emissiveIntensity = stunned ? 1.1 + Math.sin(now * 34) * 0.5 : chase ? 5.2 : 2.9;
-    s.bodyMat.emissiveIntensity = lunge > 0 ? 1.1 : 0.55;
-    void los;
+    // Jaw opens around the ear pivot instead of scaling.
+    const jawOpen = clamp((chase ? 0.16 : 0.03) + lunge * 0.5 + breath * 0.6 + (stunned ? 0.14 : 0) + (chase ? Math.sin(now * 5.2) * 0.035 : 0), 0, 0.78);
+    s.jaw.rotation.x = jawOpen;
+    s.jaw.rotation.z = -0.045 + tremble * 0.35;
+
+    // Surface cloud: faint silhouette shimmer at rest, hot cyan when scanned or stunned.
+    const cloudLevel = clamp(this.cloudLevel, 0, 1);
+    const cloudPulse = 0.84 + 0.16 * Math.sin(now * 8.5 + s.walkPhase);
+    s.rig.setTime(now);
+    s.rig.setCloud(clamp(0.24 + cloudLevel * 0.44, 0, 0.8), stunned ? 0xd6f6ff : 0x86e8ff);
+    s.rig.setShimmer(clamp(cloudLevel * 0.55 + (scanned ? 0.3 : 0) + (chase ? 0.2 : 0) + lunge * 0.4, 0, 1.4));
+    s.rig.setRim(0.8 + cloudLevel * 0.25 + lunge * 0.4 + (stunned ? 0.2 : 0));
+
+    s.eyeMat.emissiveIntensity = stunned ? 1.4 + Math.sin(now * 17) * 0.3 : chase ? 1.45 : 0.95;
+    s.bodyMat.emissiveIntensity = lunge > 0 ? 0.8 : 0.35;
   }
 
   private updateVisual(_dt: number, _now: number, hidden: boolean): void {
@@ -808,6 +654,8 @@ export class StillEntity {
     this.z = z;
     this.facing = facing;
     this.root.visible = true;
+    this.root.position.set(x, 0, z);
+    this.root.rotation.set(0, facing, 0);
     this.path = [];
     this.pathTimer = 0;
     this.lastTargetKey = '';
