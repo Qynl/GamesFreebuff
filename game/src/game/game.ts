@@ -3618,6 +3618,8 @@ export class Game {
           g.glitch = 0;
           g.forcedGlitch = 0;
           g.screenFlash = 0;
+          // Push the cleared values into the grade uniforms now; the next simulate frame may be frozen.
+          g.updateGrade(0, 0);
         },
         holdScare: (progress: number | null) => {
           if (progress === null) {

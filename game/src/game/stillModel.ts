@@ -198,13 +198,13 @@ function makeArm(a: typeof ARM_L | typeof ARM_R): Part {
     [sx - side * 0.002, sy - upper * 0.5, -0.018, 0.04, upper * 0.26, 0.042, 0.045],
     [sx + side * 0.002, elbowY - fore * 0.3, 0.018, 0.04, fore * 0.2, 0.045, 0.04],
     [sx - side * 0.005, elbowY - fore * 0.34, -0.018, 0.035, fore * 0.2, 0.04, 0.04],
-    [sx, wristY - 0.055, 0.014, 0.045, 0.064, 0.023, 0.03],
-    [sx, wristY - 0.1, 0.016, 0.049, 0.033, 0.024, 0.025],
+    [sx, wristY - 0.05, 0.013, 0.037, 0.06, 0.019, 0.04],
+    [sx, wristY - 0.095, 0.015, 0.04, 0.032, 0.019, 0.04],
   ];
   const caps: number[][] = [
     [sx, sy, 0.0, sx, elbowY, 0.0, 0.057, 0.041, 0.045],
     [sx, elbowY, -0.004, sx + side * 0.004, elbowY - fore * 0.5, 0.018, 0.041, 0.032, 0.04],
-    [sx + side * 0.004, elbowY - fore * 0.5, 0.018, sx, wristY, 0.01, 0.032, 0.025, 0.035],
+    [sx + side * 0.004, elbowY - fore * 0.5, 0.018, sx, wristY, 0.01, 0.032, 0.022, 0.035],
     [sx, elbowY - 0.04, -0.048, sx, elbowY + 0.05, -0.046, 0.012, 0.01, 0.025],
   ];
   const xMin = Math.min(sx, sx - 0.008) - 0.13;
@@ -221,7 +221,7 @@ function makeLeg(l: typeof LEG_L | typeof LEG_R): Part {
     [hx + side * 0.006, HIP_Y - thigh * 0.48, 0.022, 0.061, thigh * 0.3, 0.064, 0.045],
     [hx - side * 0.004, HIP_Y - thigh * 0.52, -0.022, 0.056, thigh * 0.275, 0.06, 0.045],
     [hx, kneeY, 0.004, 0.051, 0.068, 0.055, 0.04],
-    [hx, kneeY + 0.004, 0.046, 0.034, 0.04, 0.028, 0.03],
+    [hx, kneeY + 0.004, 0.04, 0.03, 0.036, 0.024, 0.035],
     [hx, kneeY - shin * 0.34, -0.028, 0.047, shin * 0.22, 0.052, 0.04],
     [hx + side * 0.004, kneeY - shin * 0.36, 0.01, 0.04, shin * 0.22, 0.042, 0.035],
     [hx, ankleY, -0.004, 0.035, 0.04, 0.041, 0.03],
@@ -299,8 +299,6 @@ const HEAD_SUB_ELLS: number[][] = [
   [-0.009, -0.008, 0.103, 0.0055, 0.0055, 0.008, 0.006],
   [0.02, -0.01, 0.101, 0.0055, 0.0055, 0.008, 0.006],
 ];
-const HEAD_SUB_CAPS: number[][] = [];
-
 function headSdfLocal(lx: number, ly: number, lz: number): number {
   const b = HEAD_ZONE;
   if (lx < b[0] || lx > b[3] || ly < b[1] || ly > b[4] || lz < b[2] || lz > b[5]) return 9;
@@ -308,7 +306,6 @@ function headSdfLocal(lx: number, ly: number, lz: number): number {
   for (const e of HEAD_ELLS) d = smin(d, evalEll(lx, ly, lz, e), e[6]);
   for (const c of HEAD_CAPS) d = smin(d, evalCap(lx, ly, lz, c), c[8]);
   for (const e of HEAD_SUB_ELLS) d = smax(d, -evalEll(lx, ly, lz, e), e[6]);
-  for (const c of HEAD_SUB_CAPS) d = smax(d, -evalCap(lx, ly, lz, c), c[8]);
   return d;
 }
 
@@ -729,7 +726,7 @@ function skinMaps(): { map: THREE.CanvasTexture; bump: THREE.CanvasTexture; roug
   ro.width = 512;
   ro.height = 512;
   const rctx = ro.getContext('2d')!;
-  rctx.fillStyle = 'rgb(208,208,208)';
+  rctx.fillStyle = 'rgb(224,224,224)';
   rctx.fillRect(0, 0, 512, 512);
   for (let i = 0; i < 80; i++) {
     const x = rng() * 512;
@@ -849,9 +846,9 @@ export function createStillRig(seed: number, opts: StillRigOptions = {}): StillR
     roughness: 1.0,
     color: 0xa9b0a9,
     metalness: 0.0,
-    specularIntensity: 0.22,
-    clearcoat: 0.025,
-    clearcoatRoughness: 0.3,
+    specularIntensity: 0.12,
+    clearcoat: 0.0,
+    clearcoatRoughness: 0.4,
     sheen: 0.0,
     vertexColors: true,
     emissive: new THREE.Color(0x020607),
@@ -1004,7 +1001,7 @@ export function createStillRig(seed: number, opts: StillRigOptions = {}): StillR
     const { sx, side } = a;
     const wristY = a.sy - a.upper - a.fore;
     const geos: THREE.BufferGeometry[] = [];
-    const xs = [-0.036, -0.012, 0.012, 0.036];
+    const xs = [-0.03, -0.01, 0.01, 0.03];
     xs.forEach((bx, i) => {
       const len = (0.205 + (i === 1 || i === 2 ? 0.035 : 0)) * (0.92 + rng() * 0.18);
       const y0 = wristY - 0.088;
@@ -1014,18 +1011,18 @@ export function createStillRig(seed: number, opts: StillRigOptions = {}): StillR
         [sx + bx * 1.12, y0 - len * 0.72, 0.05],
         [sx + bx * 1.1 + (rng() - 0.5) * 0.016, y0 - len, 0.03 + (i % 2) * 0.012],
       ];
-      chain(geos, pts, [0.015, 0.0125, 0.0105, 0.0072], 7);
+      chain(geos, pts, [0.0135, 0.0115, 0.0098, 0.0068], 7);
     });
     // Thumb on the inner side.
     chain(
       geos,
       [
-        [sx - side * 0.032, wristY - 0.03, 0.02],
-        [sx - side * 0.07, wristY - 0.085, 0.046],
-        [sx - side * 0.086, wristY - 0.14, 0.06],
-        [sx - side * 0.078, wristY - 0.185, 0.05],
+        [sx - side * 0.026, wristY - 0.03, 0.02],
+        [sx - side * 0.062, wristY - 0.085, 0.044],
+        [sx - side * 0.076, wristY - 0.14, 0.056],
+        [sx - side * 0.07, wristY - 0.18, 0.046],
       ],
-      [0.016, 0.013, 0.0105, 0.0074],
+      [0.0145, 0.012, 0.0098, 0.0068],
       7,
     );
     const merged = merge(geos);
@@ -1117,11 +1114,7 @@ export function createStillRig(seed: number, opts: StillRigOptions = {}): StillR
     let wy = y + ny * off;
     let wz = z + nz * off;
     let bi = body.skinIndex[vi * 4];
-    let bw = body.skinWeight[vi * 4];
-    if (body.skinWeight[vi * 4 + 1] > bw) {
-      bi = body.skinIndex[vi * 4 + 1];
-      bw = body.skinWeight[vi * 4 + 1];
-    }
+    if (body.skinWeight[vi * 4 + 1] > body.skinWeight[vi * 4]) bi = body.skinIndex[vi * 4 + 1];
     const inv = boneInv[bi];
     const e = inv.elements;
     const lx = e[0] * wx + e[4] * wy + e[8] * wz + e[12];
