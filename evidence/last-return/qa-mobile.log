@@ -1,0 +1,13 @@
+PASS mobile title visible
+PASS title no horizontal overflow · 0px
+PASS touch controls visible
+PASS touch controls exposed to assistive tech
+PASS touch detected
+PASS game no horizontal overflow · 0px
+PASS touch buttons inside viewport · MAP:true TORCH:true RUN:true PULSE:true USE:true
+PASS touch pulse works · 0 -> 1
+PASS touch map opens
+PASS map fits mobile panel · 0px
+PASS map closes
+LOGS count=0
+FAILURES 0

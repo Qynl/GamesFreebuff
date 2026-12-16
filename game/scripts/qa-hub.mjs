@@ -15,7 +15,7 @@ const logs = [];
 const dctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1 });
 const dpage = await dctx.newPage();
 dpage.on('pageerror', (e) => logs.push(`[desktop pageerror] ${e.message}`));
-dpage.on('console', (m) => { if (m.type() === 'error') logs.push(`[desktop error] ${m.text()}`); });
+dpage.on('console', (m) => { if (m.type() === 'error' || m.type() === 'warning') logs.push(`[desktop ${m.type()}] ${m.text()}`); });
 await dpage.goto(HUB, { waitUntil: 'domcontentloaded', timeout: 60000 });
 await dpage.waitForTimeout(1500);
 check('hub has five cards', (await dpage.locator('a.game').count()) === 5);
@@ -53,6 +53,7 @@ const mctx = await browser.newContext({
 });
 const mpage = await mctx.newPage();
 mpage.on('pageerror', (e) => logs.push(`[mobile pageerror] ${e.message}`));
+mpage.on('console', (m) => { if (m.type() === 'error' || m.type() === 'warning') logs.push(`[mobile ${m.type()}] ${m.text()}`); });
 await mpage.goto(HUB, { waitUntil: 'domcontentloaded', timeout: 60000 });
 await mpage.waitForTimeout(1200);
 const overflowM = await mpage.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);

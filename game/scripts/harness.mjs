@@ -5,10 +5,17 @@ export const OUT = process.env.LR_OUT || '../evidence/last-return';
 fs.mkdirSync(OUT, { recursive: true });
 
 export const BASE_URL = process.env.LR_URL || 'http://127.0.0.1:4173/';
+// This VM's headless Chromium needs a sysroot and fontconfig. Other machines can omit them
+// or point LR_LD_LIBRARY_PATH / LR_FONTCONFIG_FILE at their own copies.
+const defaultSysroot = '/tmp/lr-sysroot';
+const ldPath =
+  process.env.LR_LD_LIBRARY_PATH ||
+  (fs.existsSync(defaultSysroot) ? `${defaultSysroot}/usr/lib/x86_64-linux-gnu:${defaultSysroot}/lib/x86_64-linux-gnu` : '');
+const fontConf = process.env.LR_FONTCONFIG_FILE || (fs.existsSync('/tmp/lr-fonts.conf') ? '/tmp/lr-fonts.conf' : '');
 export const LAUNCH_ENV = {
   ...process.env,
-  LD_LIBRARY_PATH: '/tmp/lr-sysroot/usr/lib/x86_64-linux-gnu:/tmp/lr-sysroot/lib/x86_64-linux-gnu',
-  FONTCONFIG_FILE: '/tmp/lr-fonts.conf',
+  ...(ldPath ? { LD_LIBRARY_PATH: ldPath } : {}),
+  ...(fontConf ? { FONTCONFIG_FILE: fontConf } : {}),
 };
 export const LAUNCH_ARGS = [
   '--no-sandbox',

@@ -913,12 +913,20 @@ export class Game {
     this.player?.applySettings(this.settings);
     if (audio.ready) audio.setVolume(this.effectiveVolume());
     if (this.postfx) {
+      const qualityChanged = prevQuality !== this.settings.quality;
       this.postfx.setQuality(this.settings.quality);
-      this.world?.setQuality(this.settings.quality);
+      this.world?.setQuality(this.settings.quality, POINT_BUDGET[this.settings.quality]);
       this.world?.resize(this.width, this.height, this.postfx.pixelRatio);
-      if (prevQuality !== this.settings.quality && this.phase !== 'title') {
-        this.renderScale = 1;
-        this.postfx.setRenderScale(1);
+      if (qualityChanged) {
+        if (this.phase !== 'title') {
+          this.renderScale = 1;
+          this.postfx.setRenderScale(1);
+        }
+        if (this.world && this.layout) {
+          // Dust density and ghost sprites are tier-dependent too; rebuild them in place.
+          this.atmosphere?.dispose();
+          this.atmosphere = new Atmosphere(this.world.scene, this.layout.seedNum, this.settings.quality);
+        }
       }
     }
   }

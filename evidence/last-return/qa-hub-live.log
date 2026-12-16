@@ -1,0 +1,15 @@
+PASS hub has five cards
+PASS hub heading updated
+PASS hub stats updated
+PASS hub images loaded · ./rivals/art/home-bg.jpg:true, ./rivals/art/home-agent.jpg:true, ./paradise-vice/loading/panel-boulevard.jpg:true, ./portovela/card.jpg:true, ./hadal/card.jpg:true, ./last-return/card.jpg:true
+PASS hub desktop no horizontal overflow · 0px
+PASS LAST RETURN card present
+PASS HADAL card preserved
+PASS LAST RETURN is fifth card
+PASS card navigates to /last-return/ · https://qynl.github.io/GamesFreebuff/last-return/
+PASS game boots from live path
+PASS live title site populated · Vale Field StationVL-04INTAKE · CONTAINMENT LAB · HYDROPONICS · DORMITORIES · CHAPEL · UTILITY · 9 ROOMS
+PASS hub mobile no horizontal overflow · 0px
+PASS mobile hub has five cards
+LOGS count=0
+FAILURES 0

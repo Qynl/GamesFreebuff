@@ -1,0 +1,27 @@
+PASS boot overlay hidden
+PASS title visible
+PASS boot case matches title case · CASE 08 · LIDAR RETURN SYSTEM / title 08
+PASS field manual opens
+PASS settings opens
+PASS modal has accessible name · Field settings
+PASS modal keeps keyboard focus inside · focus starts outside
+PASS quality setting applies · low
+PASS reduced flashes applies
+PASS HUD scale applies · 1.15
+PASS HUD scale variable set · 1.15
+PASS archive opens
+PASS archive lists locked slots · 14 slots
+PASS seed rebuilds site · Vale Relay Station / NIGHT-SHIFT-99
+PASS seed changed
+PASS mode button activates
+PASS deep mode starts · deep
+PASS rebuild used low quality · low
+PASS pause opens
+PASS pause settings opens
+PASS quality switch rebuilds point cloud in place · low 12173 pts -> high 30393 pts
+PASS settings returns to pause
+PASS resume returns to play
+PASS return to title works
+PASS settings persist across runs · high
+LOGS count=0
+FAILURES 0

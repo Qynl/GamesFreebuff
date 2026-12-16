@@ -23,6 +23,7 @@ await waitFor(() => window.__LR.snapshot().phase === 'playing', 60000);
 await page.waitForTimeout(900);
 const s1 = await snap(page);
 check('touch controls visible', await page.isVisible('#touch'));
+check('touch controls exposed to assistive tech', (await page.getAttribute('#touch', 'aria-hidden')) === 'false');
 check('touch detected', s1.touch === true);
 check('game no horizontal overflow', (await overflow()) <= 1, `${await overflow()}px`);
 const btns = await page.evaluate(() => [...document.querySelectorAll('.touch-btn')].map((b) => { const r = b.getBoundingClientRect(); return { label: b.textContent, ok: r.left >= 0 && r.top >= 0 && r.right <= innerWidth + 1 && r.bottom <= innerHeight + 1 }; }));

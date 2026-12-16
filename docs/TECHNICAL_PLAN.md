@@ -102,6 +102,8 @@ Fonts and colours follow `docs/ART_BIBLE.md`. One tone map only (FinalGradePass,
 
 Default tier is `high` when `navigator.hardwareConcurrency >= 8` on a fine pointer, otherwise `medium`; the user can override in Settings. There is no MSAA; antialiasing relies on resolution, bloom, film grain and dither.
 
+Switching tier during a run calls `World.setQuality(tier, pointBudget)`, which resamples the LiDAR cloud from the merged bucket geometries (deterministic per bucket seed) and swaps it into the scene, and `applySettings()` recreates `Atmosphere` at the new dust/ghost density. Hidden state (witnessed points) resets on the new cloud.
+
 Adaptive scale: with `?adaptive=0` absent, the game tracks a rolling FPS average. If the average of the last four windows (0.6 s each) is under 32 FPS, render scale drops by 0.12 (floor 0.68); above 57 FPS it rises by 0.06 toward 1.0. A toast is shown when it changes.
 
 ## Debug and test hooks

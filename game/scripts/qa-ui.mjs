@@ -16,6 +16,11 @@ const waitFor = async (fn, timeout = 30000, arg = null) => page.waitForFunction(
 await page.waitForTimeout(2300);
 check('boot overlay hidden', await page.evaluate(() => document.querySelector('#boot')?.classList.contains('hidden')));
 check('title visible', await page.isVisible('#title'));
+const caseMeta = await page.evaluate(() => ({
+  boot: document.querySelector('#boot-build')?.textContent ?? '',
+  title: document.querySelector('#title-case')?.textContent?.trim() ?? '',
+}));
+check('boot case matches title case', caseMeta.title.length > 0 && caseMeta.boot.includes(`CASE ${caseMeta.title}`), `${caseMeta.boot} / title ${caseMeta.title}`);
 const titleSeedStart = await page.evaluate(() => window.__LR.snapshot().titleSeed);
 await shot(page, '40-title');
 
@@ -31,6 +36,19 @@ await waitFor(() => window.__LR.modal === null);
 await page.click('#btn-title-settings');
 await waitFor(() => window.__LR.modal === 'settings');
 check('settings opens', true);
+await page.waitForTimeout(250);
+const dialogMeta = await page.evaluate(() => {
+  const panel = document.querySelector('#modal-panel');
+  return { label: panel?.getAttribute('aria-label') ?? '', focusInside: !!panel?.contains(document.activeElement) };
+});
+check('modal has accessible name', dialogMeta.label.length > 2, dialogMeta.label);
+let trapped = true;
+for (let i = 0; i < 10; i++) {
+  await page.keyboard.press('Tab');
+  const inside = await page.evaluate(() => document.querySelector('#modal-panel')?.contains(document.activeElement) ?? false);
+  if (!inside) trapped = false;
+}
+check('modal keeps keyboard focus inside', trapped, dialogMeta.focusInside ? 'focus starts inside' : 'focus starts outside');
 await page.click('[data-seg="quality"][data-val="low"]');
 await page.click('[data-setting="reducedFlashes"]');
 await page.evaluate(() => {
@@ -87,6 +105,17 @@ check('pause opens', true);
 await page.click('[data-action="pause-settings"]');
 await waitFor(() => window.__LR.modal === 'settings');
 check('pause settings opens', true);
+const beforeQuality = await snap(page);
+await page.click('[data-seg="quality"][data-val="high"]');
+await page.waitForTimeout(600);
+const afterQuality = await snap(page);
+check(
+  'quality switch rebuilds point cloud in place',
+  afterQuality.render.quality === 'high' &&
+    afterQuality.world.points > beforeQuality.world.points * 1.4 &&
+    afterQuality.render.points > beforeQuality.render.points * 1.4,
+  `${beforeQuality.render.quality} ${beforeQuality.world.points} pts -> ${afterQuality.render.quality} ${afterQuality.world.points} pts`,
+);
 await page.evaluate(() => window.__LR.closeModal());
 await waitFor(() => window.__LR.modal === 'pause');
 check('settings returns to pause', true);
@@ -103,7 +132,7 @@ await page.click('[data-action="pause-title"]');
 await waitFor(() => window.__LR.snapshot().phase === 'title', 45000);
 check('return to title works', (await snap(page)).phase === 'title');
 const persisted = await page.evaluate(() => JSON.parse(localStorage.getItem('last-return.save.v1') || '{}').settings?.quality);
-check('settings persist across runs', persisted === 'low', persisted);
+check('settings persist across runs', persisted === 'high', persisted);
 
 reportLogs(logs);
 console.log('FAILURES', failures);

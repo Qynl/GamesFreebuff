@@ -239,8 +239,10 @@ export class World {
   readonly layout: Layout;
   readonly grid: Uint8Array;
   readonly colliders: WorldBuilder['colliders'];
-  readonly lidar: LidarSystem;
-  readonly pointSample: PointSample;
+  lidar: LidarSystem;
+  pointSample: PointSample;
+  private readonly pointGeos: Array<[BucketKey, THREE.BufferGeometry]>;
+  private pointBudget: number;
   readonly group: THREE.Group;
   readonly reflector: Reflector | null;
   readonly textures: TextureLibrary;
@@ -283,6 +285,7 @@ export class World {
     this.camera = camera;
     this.textures = textures;
     this.tier = tier;
+    this.pointBudget = pointBudget;
     this.rng = mulberry32(layout.seedNum ^ 0x51f15e);
 
     const scene = new THREE.Scene();
@@ -557,12 +560,26 @@ export class World {
     scene.add(reflector);
     this.reflector = reflector;
 
-    // Point cloud samples from the merged static world.
+    // Point cloud samples from the merged static world. The bucket geometries stay alive so the
+    // cloud can be resampled at a new density when the quality tier changes mid-run.
+    this.pointGeos = Object.entries(built.geometries) as Array<[BucketKey, THREE.BufferGeometry]>;
+    const sampled = this.samplePointCloud(pointBudget);
+    this.pointSample = sampled.sample;
+    this.lidar = new LidarSystem(this.pointSample, { seed: layout.seedNum, pointSize: 2.5 });
+    scene.add(this.lidar.points);
+    this.buildStats = {
+      drawCalls: 0,
+      triangles: sampled.triangles,
+      points: this.pointSample.count,
+      colliders: this.colliders.length,
+    };
+  }
+
+  private samplePointCloud(pointBudget: number): { sample: PointSample; triangles: number } {
     const samples: PointSample[] = [];
-    const entries = Object.entries(built.geometries) as Array<[BucketKey, THREE.BufferGeometry]>;
+    const entries = this.pointGeos;
     const areas = entries.map(([, geo]) => geometryArea(geo));
     const totalArea = areas.reduce((a, c) => a + c, 0) || 1;
-    let allocated = 0;
     let triTotal = 0;
     for (let i = 0; i < entries.length; i++) {
       const [key, geo] = entries[i];
@@ -571,20 +588,19 @@ export class World {
       if (def.samplePoints === false) continue;
       let count = Math.max(300, Math.round((pointBudget * areas[i]) / totalArea));
       if (key === 'ceiling') count = Math.round(count * 0.45);
-      allocated += count;
-      samples.push(sampleGeometryPoints(geo, count, def.pointColor, hashString(`${layout.seed}|${key}`)));
+      samples.push(sampleGeometryPoints(geo, count, def.pointColor, hashString(`${this.layout.seed}|${key}`)));
     }
-    this.pointSample = mergePointSamples(samples);
-    this.lidar = new LidarSystem(this.pointSample, { seed: layout.seedNum, pointSize: 2.5 });
-    scene.add(this.lidar.points);
+    return { sample: mergePointSamples(samples), triangles: triTotal };
+  }
 
-    this.buildStats = {
-      drawCalls: 0,
-      triangles: triTotal,
-      points: this.pointSample.count,
-      colliders: this.colliders.length,
-    };
-    void allocated;
+  private rebuildPointCloud(pointBudget: number): void {
+    const { sample } = this.samplePointCloud(pointBudget);
+    this.scene.remove(this.lidar.points);
+    this.lidar.dispose();
+    this.pointSample = sample;
+    this.lidar = new LidarSystem(sample, { seed: this.layout.seedNum, pointSize: 2.5 });
+    this.scene.add(this.lidar.points);
+    this.buildStats.points = sample.count;
   }
 
   private collectLampDefs(): LampDef[] {
@@ -731,9 +747,13 @@ export class World {
     }
   }
 
-  setQuality(tier: Quality): void {
+  setQuality(tier: Quality, pointBudget?: number): void {
     this.tier = tier;
     if (this.reflector) this.reflector.visible = tier === 'ultra' || tier === 'high';
+    if (pointBudget !== undefined && pointBudget !== this.pointBudget && this.pointGeos.length > 0) {
+      this.pointBudget = pointBudget;
+      this.rebuildPointCloud(pointBudget);
+    }
   }
 
   update(dt: number, now: number, cameraPos: THREE.Vector3, state: WorldFrameState): void {

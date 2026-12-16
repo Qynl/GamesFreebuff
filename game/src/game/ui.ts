@@ -253,7 +253,9 @@ export class GameUI {
   setTitleMeta(info: TitleMeta): void {
     this.seedInput.value = info.seed;
     must('#title-site').innerHTML = `<b>${esc(info.siteName)}</b><span id="title-code">${esc(info.siteCode)}</span><span id="title-theme-line">${info.themes.map((t) => esc(THEME_LABEL[t])).join(' · ')} · ${info.roomCount} ROOMS</span>`;
-    must('#title-case').textContent = String(info.caseNumber).padStart(2, '0');
+    const caseNo = String(info.caseNumber).padStart(2, '0');
+    must('#title-case').textContent = caseNo;
+    must('#boot-build').textContent = `CASE ${caseNo} · LIDAR RETURN SYSTEM`;
   }
 
   setTitleBest(bestLine: string): void {
@@ -543,6 +545,9 @@ export class GameUI {
     this.modalKind = kind;
     this.modalPanel.className = `modal-panel cut${opts.size === 'wide' ? ' wide' : opts.size === 'narrow' ? ' narrow' : ''}${opts.extraClass ? ` ${opts.extraClass}` : ''}`;
     this.modalPanel.innerHTML = html;
+    const titleEl = this.modalPanel.querySelector<HTMLElement>('.modal-title, .summary-title, .echo-title, h1, h2');
+    const label = titleEl?.textContent?.replace(/\s+/g, ' ').trim();
+    this.modalPanel.setAttribute('aria-label', label || kind);
     this.modalBackdrop.style.pointerEvents = opts.dismissable === false ? 'none' : 'auto';
     this.modalRoot.classList.remove('hidden');
     this.app.dataset.state = 'modal';
@@ -571,6 +576,36 @@ export class GameUI {
   }
 
   private bindModal(): void {
+    // Keep keyboard focus inside the open dialog.
+    this.modalPanel.addEventListener(
+      'keydown',
+      (e) => {
+        if (e.key !== 'Tab') return;
+        const nodes = Array.from(
+          this.modalPanel.querySelectorAll<HTMLElement>(
+            'button:not([disabled]), a[href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])',
+          ),
+        ).filter((el) => el.getClientRects().length > 0);
+        if (nodes.length === 0) {
+          e.preventDefault();
+          this.modalPanel.focus({ preventScroll: true });
+          return;
+        }
+        const first = nodes[0];
+        const last = nodes[nodes.length - 1];
+        const active = document.activeElement;
+        if (e.shiftKey) {
+          if (active === first || !this.modalPanel.contains(active)) {
+            e.preventDefault();
+            last.focus({ preventScroll: true });
+          }
+        } else if (active === last || !this.modalPanel.contains(active)) {
+          e.preventDefault();
+          first.focus({ preventScroll: true });
+        }
+      },
+      true,
+    );
     this.modalPanel.addEventListener('click', (e) => {
       const t = e.target as HTMLElement;
       const keyBtn = t.closest<HTMLElement>('[data-key]');
@@ -981,6 +1016,7 @@ export class GameUI {
   setTouchVisible(on: boolean): void {
     this.isTouchDevice = on;
     this.touchEl.classList.toggle('hidden', !on);
+    this.touchEl.setAttribute('aria-hidden', String(!on));
     this.app.classList.toggle('is-touch', on);
     if (!on) {
       this.resetTouch();

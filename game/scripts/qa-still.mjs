@@ -33,7 +33,7 @@ await waitFor(() => window.__LR.snapshot().position?.hidden === true);
 let s = await state();
 check('locker hides player', s.position.hidden === true);
 check('locker overlay visible', await page.isVisible('#locker-view'));
-await shot(page, '21-locker');
+await shot(page, '50-locker');
 await page.keyboard.press('e');
 await waitFor(() => window.__LR.snapshot().position?.hidden === false);
 check('locker exit works', (await state()).position.hidden === false);
@@ -50,7 +50,7 @@ await waitFor(() => window.__LR.snapshot().still?.visible === true);
 await page.waitForTimeout(800);
 s = await state();
 check('Still becomes visible', s.still?.visible === true, `${s.still?.distance} m / ${s.still?.state}`);
-await shot(page, '20-still');
+await shot(page, '51-still');
 
 // Gaze freezes it.
 await page.evaluate(() => {
@@ -95,10 +95,10 @@ check('jumpscare overlay activates', jsClass.includes('active') && !jsClass.incl
 await page.evaluate(() => {
   const js = document.querySelector('#jumpscare');
   js?.classList.remove('hidden');
-  js?.classList.add('on');
+  js?.classList.add('active');
 });
 await page.waitForTimeout(200);
-await shot(page, '22-jumpscare');
+await shot(page, '52-jumpscare');
 
 // Failure ending.
 await page.evaluate(() => {

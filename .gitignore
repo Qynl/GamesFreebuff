@@ -6,4 +6,5 @@ game/dist/
 .live/
 # logs and temp files
 *.log
+!evidence/last-return/qa-*.log
 .DS_Store
