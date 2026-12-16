@@ -99,6 +99,14 @@ Each echo shows a short vignette, then adds its title to the survey archive.
 - Each room starts **UNMEASURED**. A pulse surveys the room the player stands in and every room reachable within five walkable tiles (about 16 m) through doors and corridors; staying in a room for about 3.4 s also maps it. A mapped room's points stay bright, the HUD adds `· MEASURED`, the map names it, and the scanner reports the return count. Only the room under the player produces the toast and scanner chirp; other reached rooms are reported in one `+N ADJACENT ROOMS MAPPED` line.
 - Point budget rises with quality (low 34,000 / medium 48,000 / high 68,000 / ultra 92,000). A density gain keeps high tiers readable instead of washing the room out.
 
+## Score, soundscape and atmosphere pass (latest)
+
+- **Adaptive original score:** every run now has a score in D minor. Title: 64 BPM, low pad, cello, sparse felt piano and glass bell. Explore: 60 BPM, Dm–Bbmaj7–Gm–Asus4, with layers that rise with tension (sub swell, tremolo minor-second strings, heartbeat subs) and leaner notes while calm. Lockdown shifts the progression to Dm–Bb–Ebmaj7–A and adds a distant bell toll. Chase: 126 BPM ostinato, kick, tick, wail and riser. Endings: a Picardy D major bloom for escape, a low cluster with falling notes for failure. The score ducks to near silence during the director's hard silence and under pause/read modals, and returns in step with play.
+- **Room scene:** each room theme and feature sets a drone colour and a pool of distant one-shots (water lap, lab hum, glass ping, wood creak, choir swell, bell toll, pipe knock, electric buzz, intercom static, wind gust, rare far whisper) scattered every few seconds.
+- **New sounds:** jumpscare hit, Still growl when close, close-pulse stun burst, flooded/sprint/crouch footsteps, relay clicks on the breaker, klaxon tail, bone clicks, two-layer whisper.
+- **Light and air:** warm lamp halos and cone shafts in wet air, ripple rings in flooded floors, low drifting mist, film halation on the brightest returns, rounder bloom. Title screen: a pale smoky apparition sometimes stands in the corridor beside the menu.
+- **Measured:** `qa-audio.mjs` checks mode changes, scheduling, silence ducking and post-compressor RMS. See `docs/VERIFICATION_REPORT.md`.
+
 ## Scare direction
 
 - Opening 30 s: no threat, only wind, drips, distant metal, flickering tube, and small scanner tells. One early chair/object shift when the player looks away.

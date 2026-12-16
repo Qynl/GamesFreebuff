@@ -8,11 +8,11 @@ import { SSAOPass } from 'three/addons/postprocessing/SSAOPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import type { Quality } from './save';
 
-export const QUALITY_TIERS: Record<Quality, { dpr: number; ao: boolean; bloom: number; wave: number; label: string }> = {
-  ultra: { dpr: 1.75, ao: true, bloom: 0.58, wave: 1.0, label: 'ULTRA' },
-  high: { dpr: 1.35, ao: true, bloom: 0.52, wave: 1.0, label: 'HIGH' },
-  medium: { dpr: 1.0, ao: false, bloom: 0.45, wave: 0.9, label: 'MEDIUM' },
-  low: { dpr: 0.8, ao: false, bloom: 0.32, wave: 0.7, label: 'LOW' },
+export const QUALITY_TIERS: Record<Quality, { dpr: number; ao: boolean; bloom: number; wave: number; halation: number; label: string }> = {
+  ultra: { dpr: 1.75, ao: true, bloom: 0.62, wave: 1.0, halation: 1.15, label: 'ULTRA' },
+  high: { dpr: 1.35, ao: true, bloom: 0.56, wave: 1.0, halation: 0.95, label: 'HIGH' },
+  medium: { dpr: 1.0, ao: false, bloom: 0.47, wave: 0.9, halation: 0.65, label: 'MEDIUM' },
+  low: { dpr: 0.8, ao: false, bloom: 0.34, wave: 0.7, halation: 0.0, label: 'LOW' },
 };
 
 export const LiDARWaveShader = {
@@ -81,13 +81,14 @@ export const FinalGradeShader = {
     uFear: { value: 0 },
     uGlitch: { value: 0 },
     uFlash: { value: 0 },
-    uExposure: { value: 1.18 },
-    uVignette: { value: 0.46 },
+    uExposure: { value: 1.22 },
+    uVignette: { value: 0.44 },
     uGrain: { value: 0.05 },
     uAberration: { value: 0.0016 },
     uReduced: { value: 0 },
     uBlackout: { value: 0 },
     uScare: { value: 0 },
+    uHalation: { value: 0.95 },
     uRoomTint: { value: new THREE.Vector3(1, 1, 1) },
   },
   vertexShader: /* glsl */ `
@@ -110,6 +111,7 @@ export const FinalGradeShader = {
     uniform float uReduced;
     uniform float uBlackout;
     uniform float uScare;
+    uniform float uHalation;
     uniform vec3 uRoomTint;
     varying vec2 vUv;
 
@@ -166,6 +168,23 @@ export const FinalGradeShader = {
       float cg = texture2D(tDiffuse, uv).g;
       float cb = texture2D(tDiffuse, uv - off).b;
       vec3 col = vec3(cr, cg, cb);
+
+      // Film halation: a soft warm bloom bleeding out of the brightest HDR values (lamps, pulse, embers).
+      if (uHalation > 0.001) {
+        float hr = 0.015;
+        vec3 halo = vec3(0.0);
+        halo += texture2D(tDiffuse, uv + vec2(hr, 0.0)).rgb;
+        halo += texture2D(tDiffuse, uv + vec2(-hr, 0.0)).rgb;
+        halo += texture2D(tDiffuse, uv + vec2(0.0, hr)).rgb;
+        halo += texture2D(tDiffuse, uv + vec2(0.0, -hr)).rgb;
+        halo += texture2D(tDiffuse, uv + vec2(hr * 0.7, hr * 0.7)).rgb;
+        halo += texture2D(tDiffuse, uv + vec2(-hr * 0.7, hr * 0.7)).rgb;
+        halo += texture2D(tDiffuse, uv + vec2(hr * 0.7, -hr * 0.7)).rgb;
+        halo += texture2D(tDiffuse, uv + vec2(-hr * 0.7, -hr * 0.7)).rgb;
+        halo *= 0.125;
+        vec3 hb = min(max(halo - vec3(0.82), vec3(0.0)), vec3(5.0));
+        col += hb * vec3(1.0, 0.8, 0.64) * uHalation;
+      }
 
       // Sensor noise / fine stripes in deep shadows only, keeping highlights clean.
       float lum = dot(col, vec3(0.2126, 0.7152, 0.0722));
@@ -281,10 +300,11 @@ export class PostFX {
       this.composer.addPass(this.ssaoPass);
     }
 
-    this.bloomPass = new UnrealBloomPass(new THREE.Vector2(width * pr, height * pr), cfg.bloom, 0.62, 0.8);
+    this.bloomPass = new UnrealBloomPass(new THREE.Vector2(width * pr, height * pr), cfg.bloom, 0.72, 0.72);
     this.composer.addPass(this.bloomPass);
 
     this.gradePass = new ShaderPass(FinalGradeShader);
+    this.gradePass.uniforms.uHalation.value = cfg.halation;
     this.composer.addPass(this.gradePass);
 
     this.composer.setPixelRatio(pr);
@@ -328,6 +348,7 @@ export class PostFX {
     if (this.ssaoPass) this.ssaoPass.enabled = cfg.ao;
     this.bloomPass.strength = cfg.bloom;
     this.bloomPass.enabled = cfg.bloom > 0.01;
+    this.gradePass.uniforms.uHalation.value = cfg.halation;
   }
 
   setSize(width: number, height: number): void {

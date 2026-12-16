@@ -126,7 +126,19 @@ const WetFloorShader = {
         fbm(xz * 1.9 + vec2(uTime * 0.06, 0.0)),
         fbm(xz * 1.9 + vec2(4.2, -uTime * 0.05))
       ) - 0.5;
-      float blur = mix(0.018, 0.0022, puddle);
+      // Slow drip rings spread across the standing water; each cell fires on its own cycle.
+      vec2 rcell = xz * 0.42;
+      vec2 rc = floor(rcell);
+      float rh = hash21(rc + 11.3);
+      float rcyc = fract(uTime * (0.085 + rh * 0.055) + rh * 5.0);
+      vec2 rcen = rc + 0.5 + (vec2(hash21(rc + 3.7), hash21(rc + 9.1)) - 0.5) * 0.55;
+      vec2 rv = rcell - rcen;
+      float rd = length(rv);
+      float rrad = rcyc * 0.58;
+      float rring = exp(-pow((rd - rrad) / 0.05, 2.0)) * (1.0 - rcyc) * smoothstep(0.0, 0.07, rcyc);
+      float rmask = step(0.52, rh) * puddle;
+      vec2 rdir = rv / max(rd, 0.0001);
+      float blur = mix(0.017, 0.0016, puddle);
       vec3 refl = vec3(0.0);
       float wsum = 0.0;
       for (int i = 0; i < 7; i++) {
@@ -135,6 +147,7 @@ const WetFloorShader = {
         float rr = sqrt((fi + 0.5) / 7.0);
         vec2 off = vec2(cos(ang), sin(ang)) * rr * blur;
         off += rip * mix(0.016, 0.0025, puddle);
+        off += rdir * rring * rmask * 0.0042;
         float w = 1.0 - rr * 0.32;
         vec2 suv = clamp(proj + off, vec2(0.004), vec2(0.996));
         refl += texture2D(tDiffuse, suv).rgb * w;
@@ -146,11 +159,12 @@ const WetFloorShader = {
                  * smoothstep(0.0, 0.055, proj.y) * smoothstep(1.0, 0.945, proj.y);
       vec3 V = normalize(cameraPosition - vWorldPos);
       float fres = pow(1.0 - clamp(V.y, 0.0, 1.0), 2.5);
-      float reflAmt = mix(damp, 0.9, puddle) * mix(0.42, 1.0, fres) * edge;
+      float reflAmt = mix(damp, 0.94, puddle) * mix(0.42, 1.0, fres) * edge;
       vec3 base = mix(dry, dry * 0.3, puddle);
       // Slight cold tint in the water, then add real reflected scene light.
       vec3 col = base + refl * reflAmt * vec3(0.9, 0.97, 1.0);
       col += refl * (1.0 - puddle) * 0.045 * fres * edge;
+      col += vec3(0.42, 0.68, 0.78) * rring * rmask * 0.02 * (0.35 + 0.65 * fres);
       col *= mix(vec3(1.0), vec3(1.0, 0.88, 0.86), uLockdown * 0.35);
 
       // Scanner pulse ring and orthogonal sample grid across the floor.
@@ -196,6 +210,9 @@ interface Lamp {
   index: number;
   glowMat: THREE.MeshStandardMaterial;
   glow: THREE.Mesh;
+  glowSprite: THREE.Sprite | null;
+  shaft: THREE.Mesh | null;
+  shaftMat: THREE.ShaderMaterial | null;
   flickerUntil: number;
   effectiveOn: boolean;
   effectiveIntensity: number;
@@ -356,6 +373,30 @@ export class World {
       glow.position.set(d.x, d.y, d.z);
       glow.frustumCulled = false;
       scene.add(glow);
+      // Halo sprite + volumetric shaft: a working practical reads as a pool of light in wet air.
+      const haloMat = new THREE.SpriteMaterial({
+        map: lampGlowTexture(),
+        color: d.color,
+        transparent: true,
+        opacity: 0,
+        depthWrite: false,
+        blending: THREE.AdditiveBlending,
+        fog: true,
+      });
+      const halo = new THREE.Sprite(haloMat);
+      halo.position.set(d.x, d.y - 0.04, d.z);
+      const haloSize = d.kind === 'room' ? 2.7 : 1.55;
+      halo.scale.set(haloSize, haloSize * 0.74, 1);
+      halo.renderOrder = 2;
+      scene.add(halo);
+      const shaftMat = makeBeamMaterial(d.color, d.kind === 'room' ? 1.25 : 0.95);
+      const shaftH = d.kind === 'room' ? 2.3 : 1.7;
+      const shaft = new THREE.Mesh(new THREE.ConeGeometry(d.kind === 'room' ? 1.36 : 0.72, shaftH, 20, 4, true), shaftMat);
+      shaft.position.set(d.x, d.y - shaftH * 0.5 - 0.01, d.z);
+      shaft.visible = false;
+      shaft.frustumCulled = false;
+      shaft.renderOrder = 2;
+      scene.add(shaft);
       this.lamps.push({
         kind: d.kind,
         x: d.x,
@@ -371,6 +412,9 @@ export class World {
         index: -1,
         glowMat: mat,
         glow,
+        glowSprite: halo,
+        shaft,
+        shaftMat,
         flickerUntil: 0,
         effectiveOn: d.working,
         effectiveIntensity: d.intensity,
@@ -477,6 +521,9 @@ export class World {
         index: i,
         glowMat: mat,
         glow: mesh,
+        glowSprite: null,
+        shaft: null,
+        shaftMat: null,
         flickerUntil: 0,
         effectiveOn: false,
         effectiveIntensity: 0,
@@ -522,6 +569,9 @@ export class World {
       index: 0,
       glowMat: this.coreMat,
       glow: this.coreOrb,
+      glowSprite: null,
+      shaft: null,
+      shaftMat: null,
       flickerUntil: 0,
       effectiveOn: true,
       effectiveIntensity: 24,
@@ -972,6 +1022,20 @@ export class World {
       lamp.effectiveOn = on;
       lamp.effectiveIntensity = on ? intensity * mult : 0;
       lamp.effectiveColor.setHex(colorHex);
+      if (lamp.glowSprite) {
+        // Halo and shaft follow the real lamp output, including flicker, blackout and red lockdown.
+        const ratio = clamp(lamp.effectiveIntensity / Math.max(1, lamp.baseIntensity), 0, 1.25);
+        const gm = lamp.glowSprite.material as THREE.SpriteMaterial;
+        gm.color.copy(lamp.effectiveColor);
+        gm.opacity = clamp(ratio * (lamp.kind === 'corridor' ? 0.34 : 0.46), 0, 0.6);
+        lamp.glowSprite.visible = ratio > 0.015;
+        if (lamp.shaft && lamp.shaftMat) {
+          lamp.shaft.visible = ratio > 0.02;
+          lamp.shaftMat.uniforms.uPower.value = clamp(ratio, 0, 1.2);
+          lamp.shaftMat.uniforms.uTime.value = t + lamp.phase;
+          (lamp.shaftMat.uniforms.uColor.value as THREE.Color).copy(lamp.effectiveColor);
+        }
+      }
       if (lamp.kind === 'room' || lamp.kind === 'corridor') {
         const e = on ? (lamp.working || state.lockdown ? 2.5 * mult : 0) : 0;
         lamp.glowMat.emissive.setHex(colorHex);
@@ -1094,7 +1158,8 @@ export class World {
     }
     this.scene.traverse((obj) => {
       const mesh = obj as THREE.Mesh;
-      if (mesh.geometry) mesh.geometry.dispose();
+      // Sprites share one internal geometry in three.js; disposing it would break every later sprite.
+      if (mesh.geometry && !(obj as THREE.Sprite).isSprite) mesh.geometry.dispose();
     });
     this.scene.clear();
   }
@@ -1102,6 +1167,28 @@ export class World {
 
 
 let cachedMote: THREE.CanvasTexture | null = null;
+let cachedLampGlow: THREE.CanvasTexture | null = null;
+
+/** Soft radial halo used by practical lamps; additive so it reads as light in wet air. */
+function lampGlowTexture(): THREE.CanvasTexture {
+  if (cachedLampGlow) return cachedLampGlow;
+  const c = document.createElement('canvas');
+  c.width = 128;
+  c.height = 128;
+  const ctx = c.getContext('2d')!;
+  const g = ctx.createRadialGradient(64, 64, 0, 64, 64, 64);
+  g.addColorStop(0, 'rgba(255,255,255,0.95)');
+  g.addColorStop(0.1, 'rgba(255,255,255,0.6)');
+  g.addColorStop(0.3, 'rgba(255,255,255,0.2)');
+  g.addColorStop(0.62, 'rgba(255,255,255,0.05)');
+  g.addColorStop(1, 'rgba(255,255,255,0)');
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, 128, 128);
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  cachedLampGlow = tex;
+  return tex;
+}
 
 /** Soft radial glow sprite so additive point clusters read as light motes, not squares. */
 function moteTexture(): THREE.CanvasTexture {

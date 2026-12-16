@@ -39,7 +39,16 @@
 
 **Quality bar:** Any paused frame should be screenshot-worthy: a bright measured edge, a dark place to rest, a warm practical, and a wet reflection.
 
-## Latest art pass: one identity per room
+## Light, water and film pass (latest)
+
+- **Practical lamps:** every working lamp gets a soft halo sprite and an additive cone shaft; room lamps use the larger class, corridor lamps the smaller. Both follow flicker, blackout and lockdown colour; shafts add volume to wet air and double in the floor reflection.
+- **Water:** flooded floors carry slow expanding drip ripple rings in puddles and a crisper reflection.
+- **Film:** a halation block in the final grade bleeds a warm tint `(1.0, 0.8, 0.64)` out of values above 0.82 (ultra 1.15, high 0.95, medium 0.65, low off). Bloom radius 0.72, threshold 0.72; exposure 1.22; vignette 0.44.
+- **Air:** low mist billboards (5 / 8 / 11 / 14 by tier) drift around the camera and fade near the lens.
+- **Title:** the camera drifts through the live site; at intervals a pale smoky apparition stands in the corridor to the right of the title panel.
+- **Sound key:** D minor motif family — felt piano and glass bell over pad and cello, tremolo minor seconds under tension, 126 BPM ostinato in chase, Picardy third for escape, low cluster for failure.
+
+## One identity per room (previous pass)
 
 - **Per-room light:** each room keeps one dim practical lamp (flickering, warm in dorm/chapel/intake/utility, teal in hydro, cool white in lab). Extra lamps are mostly dead. Darkness stays the default; the breathing torch and the pulse carry the frame.
 - **Per-room atmosphere:** fog colour and density, colour grade and lamp scale follow the room's theme and feature. Teal wet hydroponics (stairwell) and cistern (collapsed wall), warm flooded dorm, amber pillar chapel, cyan-white lab (collapsed wall), warm dead-end utility, dark dead-end bunk room, suspended-ceiling archive, warm intake with catwalk.

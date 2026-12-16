@@ -1,14 +1,14 @@
-[3s] start: simNow 0.31 dread {"phase":"quiet","cycles":0,"lastKind":"","buildStart":0,"buildUntil":0,"phaseUntil":0,"phaseRemaining":0,"nextScareIn":40.234417048716544,"silence":false,"audioSilence":false}
-PASS opens in quiet with the natural opening timer · phase quiet, cycles 0, next scare in 40.2 s
-PASS opening quiet expires on its own into build · phase build, cycles 1, build 6.81 s, at 45s
-PASS the Still peeks at the edge of the beam during the build · glimpse seen at 48s
-PASS build cuts to silence on both the visual and audio phase · silence=true, audioSilence=true, cycles=1, at 54s
-PASS exactly one hit lands after the silence · kind "ghostGaze", cycles 1, hit at 56s
+[5s] start: simNow 0.16 dread {"phase":"quiet","cycles":0,"lastKind":"","buildStart":0,"buildUntil":0,"phaseUntil":0,"phaseRemaining":0,"nextScareIn":41.70368322099447,"silence":false,"audioSilence":false}
+PASS opens in quiet with the natural opening timer · phase quiet, cycles 0, next scare in 41.7 s
+PASS opening quiet expires on its own into build · phase build, cycles 1, build 6.81 s, at 61s
+PASS the Still peeks at the edge of the beam during the build · glimpse seen at 65s
+PASS build cuts to silence on both the visual and audio phase · silence=true, audioSilence=true, cycles=1, at 73s
+PASS exactly one hit lands after the silence · kind "ghostGaze", cycles 1, hit at 75s
 PASS hit starts the release window with no audio duck and no scheduled scare · phase release, release 49.9 s remaining, audioSilence=false, nextScareIn=0
-PASS release stays quiet to the end: zero hits after the one · release ran 50.0 sim s, extra hits 0, ended in quiet at 112s
+PASS release stays quiet to the end: zero hits after the one · release ran 50.0 sim s, extra hits 0, ended in quiet at 135s
 PASS release never re-ducks the audio after the hit · audioSilence stayed false through release
 PASS following quiet schedules the next scare far away · next scare in 38.1 s, audioSilence=false
-PASS no hit during the following quiet · phase quiet, cycles 1, kind "ghostGaze", next scare in 35.0 s, at 115s
+PASS no hit during the following quiet · phase quiet, cycles 1, kind "ghostGaze", next scare in 34.9 s, at 139s
 PASS no console errors · 0 logs
 LOGS count=0
 FAILURES 0

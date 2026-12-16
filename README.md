@@ -19,6 +19,8 @@ A first-person procedural LiDAR horror game. One surveyor, one scanner, and an a
 
 The Still moves only while unobserved. Gaze or a LiDAR pulse freezes it; a close pulse stuns and displaces it; lockers hide you unless it watched you enter. Composure is your life.
 
+An adaptive D minor score (title, explore, chase, good and bad endings), a themed room soundscape, lamp halos and cone shafts, ripple rings on flooded floors, low mist and film halation carry the atmosphere.
+
 - Player build: `game/` (TypeScript, Vite 8, Three.js 0.187)
 - Design + technical plan: `docs/GAME_DESIGN.md`, `docs/TECHNICAL_PLAN.md`, `docs/ART_BIBLE.md`
 - Verification plan + actual results: `docs/VERIFICATION_PLAN.md`, `docs/VERIFICATION_REPORT.md`
@@ -45,6 +47,7 @@ node scripts/qa-still.mjs     # Still rules, lockers, jumpscare, failure
 node scripts/qa-ui.mjs        # title modals, settings, seed, pause
 node scripts/qa-mobile.mjs    # 390x844 touch layout + controls
 node scripts/qa-hub.mjs       # staged hub + navigation (serves .live on :4174)
+node scripts/qa-audio.mjs     # adaptive score modes, scheduling, silence duck, RMS
 node scripts/bench.mjs        # frame-time evidence -> evidence/last-return/bench.json
 ```
 

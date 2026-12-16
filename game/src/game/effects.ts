@@ -99,6 +99,82 @@ interface ActiveGhost {
 }
 
 
+function makeMistTexture(seed: number): THREE.CanvasTexture {
+  const size = 128;
+  const c = document.createElement('canvas');
+  c.width = size;
+  c.height = size;
+  const ctx = c.getContext('2d')!;
+  const img = ctx.createImageData(size, size);
+  const rng = mulberry32(seed);
+  const gs = 24;
+  const grid = new Float32Array(gs * gs);
+  for (let i = 0; i < grid.length; i++) grid[i] = rng();
+  const at = (x: number, y: number): number => grid[((y % gs + gs) % gs) * gs + ((x % gs + gs) % gs)];
+  const vnoise = (x: number, y: number): number => {
+    const xi = Math.floor(x);
+    const yi = Math.floor(y);
+    const xf = x - xi;
+    const yf = y - yi;
+    const u = xf * xf * (3 - 2 * xf);
+    const v = yf * yf * (3 - 2 * yf);
+    const a = at(xi, yi);
+    const b = at(xi + 1, yi);
+    const cc = at(xi, yi + 1);
+    const d = at(xi + 1, yi + 1);
+    return a + (b - a) * u + (cc - a) * v + (a - b - cc + d) * u * v;
+  };
+  const fbm = (x: number, y: number): number => {
+    let s = 0;
+    let amp = 0.5;
+    let fx = 1;
+    let norm = 0;
+    for (let o = 0; o < 4; o++) {
+      s += vnoise(x * fx, y * fx) * amp;
+      norm += amp;
+      amp *= 0.5;
+      fx *= 2.07;
+    }
+    return s / norm;
+  };
+  for (let y = 0; y < size; y++) {
+    for (let x = 0; x < size; x++) {
+      const nx = (x / size - 0.5) * 2;
+      const ny = (y / size - 0.5) * 2;
+      const r = Math.hypot(nx, ny);
+      const radial = Math.pow(Math.max(0, 1 - r), 1.15);
+      const n = fbm(nx * 1.7 + 3.1 + (seed % 97) * 0.01, ny * 1.4 + 7.7);
+      const wisp = fbm(nx * 3.4 + 11, ny * 3.4 + 5);
+      const a = Math.max(0, Math.min(1, radial * (n * 1.6 - 0.42) * (0.65 + 0.55 * wisp)));
+      const i = (y * size + x) * 4;
+      const v = 205 + wisp * 40;
+      img.data[i] = v;
+      img.data[i + 1] = v;
+      img.data[i + 2] = v;
+      img.data[i + 3] = a * 255;
+    }
+  }
+  ctx.putImageData(img, 0, 0);
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.minFilter = THREE.LinearFilter;
+  tex.magFilter = THREE.LinearFilter;
+  return tex;
+}
+
+interface MistPuff {
+  sprite: THREE.Sprite;
+  mat: THREE.SpriteMaterial;
+  baseX: number;
+  baseZ: number;
+  baseY: number;
+  driftX: number;
+  driftZ: number;
+  phase: number;
+  rotSpeed: number;
+  baseOpacity: number;
+}
+
 /**
  * Additive light-shaft shader used for the torch beam and active beacon shafts.
  * Colour, strength and time are per-material uniforms so each cone can fade independently.
@@ -149,6 +225,8 @@ export class Atmosphere {
   private readonly dustTex: THREE.CanvasTexture;
   private readonly ghosts: ActiveGhost[] = [];
   private readonly ghostTextures: THREE.CanvasTexture[];
+  private readonly mists: MistPuff[] = [];
+  private readonly mistTex: THREE.CanvasTexture;
   private readonly scene: THREE.Scene;
   private readonly rng: () => number;
   private beamPower = 0;
@@ -158,6 +236,40 @@ export class Atmosphere {
   constructor(scene: THREE.Scene, seed: number, quality = 'high') {
     this.scene = scene;
     this.rng = mulberry32(seed ^ 0x0f0e11);
+    this.mistTex = makeMistTexture(seed ^ 0x51f7a1);
+    const mistRng = mulberry32(seed ^ 0x3a9e21);
+    const mistCount = quality === 'low' ? 5 : quality === 'medium' ? 8 : quality === 'ultra' ? 14 : 11;
+    for (let i = 0; i < mistCount; i++) {
+      const mat = new THREE.SpriteMaterial({
+        map: this.mistTex,
+        transparent: true,
+        opacity: 0,
+        depthWrite: false,
+        depthTest: true,
+        fog: false,
+        color: 0x8fa3ad,
+        blending: THREE.NormalBlending,
+      });
+      const sprite = new THREE.Sprite(mat);
+      const scale = 4.4 + mistRng() * 4.8;
+      sprite.scale.set(scale, scale * (0.4 + mistRng() * 0.2), 1);
+      sprite.renderOrder = 1;
+      sprite.frustumCulled = false;
+      sprite.visible = false;
+      this.scene.add(sprite);
+      this.mists.push({
+        sprite,
+        mat,
+        baseX: mistRng() * 18,
+        baseZ: mistRng() * 18,
+        baseY: 0.3 + mistRng() * 1.15,
+        driftX: 0.05 + mistRng() * 0.09,
+        driftZ: (mistRng() - 0.5) * 0.1,
+        phase: mistRng() * 20,
+        rotSpeed: (mistRng() - 0.5) * 0.055,
+        baseOpacity: 0.045 + mistRng() * 0.055,
+      });
+    }
     this.ghostTextures = [0, 1, 2].map((v) => makeGhostTexture(seed + v * 97, v));
     const count = quality === 'low' ? 260 : quality === 'medium' ? 460 : quality === 'ultra' ? 860 : 700;
     const arr = new Float32Array(count * 3);
@@ -300,6 +412,30 @@ export class Atmosphere {
     this.dustMat.uniforms.uTime.value = now;
     this.dustMat.uniforms.uPower.value = this.beamPower;
     this.dustMat.uniforms.uPR.value = Math.min(window.devicePixelRatio || 1, 1.75);
+    // Low mist: soft billboards that wrap around the camera, thicken with the room's fog and part near the lens.
+    const fog = this.scene.fog instanceof THREE.FogExp2 ? this.scene.fog : null;
+    const densK = fog ? Math.min(1.35, Math.max(0.22, (fog.density - 0.02) / 0.042)) : 0.7;
+    const camX = camera.position.x;
+    const camZ = camera.position.z;
+    const range = 18;
+    for (const m of this.mists) {
+      const ox = ((((m.baseX + now * m.driftX - camX) % range) + range) % range) - range / 2;
+      const oz = ((((m.baseZ + now * m.driftZ - camZ) % range) + range) % range) - range / 2;
+      const dist = Math.hypot(ox, oz);
+      const fade = Math.min(1, Math.max(0, (dist - 0.8) / 1.8)) * Math.max(0, 1 - Math.max(0, dist - 6.2) / 3.2);
+      const op = m.baseOpacity * densK * fade;
+      m.sprite.position.set(camX + ox, m.baseY + Math.sin(now * 0.11 + m.phase) * 0.18, camZ + oz);
+      m.mat.opacity = op;
+      m.mat.rotation = m.phase + now * m.rotSpeed;
+      if (fog) {
+        m.mat.color.copy(fog.color).multiplyScalar(2.4);
+        const lift = 0.06 + 0.035 * Math.sin(now * 0.07 + m.phase);
+        m.mat.color.r += lift * 0.9;
+        m.mat.color.g += lift;
+        m.mat.color.b += lift * 1.05;
+      }
+      m.sprite.visible = op > 0.004;
+    }
     const camDir = new THREE.Vector3();
     camera.getWorldDirection(camDir);
     for (let i = this.ghosts.length - 1; i >= 0; i--) {
@@ -346,5 +482,11 @@ export class Atmosphere {
     this.dustMat.dispose();
     this.dustTex.dispose();
     for (const tex of this.ghostTextures) tex.dispose();
+    for (const m of this.mists) {
+      this.scene.remove(m.sprite);
+      m.mat.dispose();
+    }
+    this.mists.length = 0;
+    this.mistTex.dispose();
   }
 }

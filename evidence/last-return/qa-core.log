@@ -3,7 +3,7 @@ PASS run starts · Vale Field Station / BLACKWATER-01
 PASS world generated · {"points":29429,"triangles":48920,"colliders":75,"activeLights":5,"ghosts":0,"blackout":false,"roomPoints":[{"id":0,"name":"Hydroponics","total":4055,"persistent":0,"surveyed":false},{"id":1,"name":"Staff Quarters","total":3853,"persistent":0,"surveyed":false},{"id":2,"name":"Power & Bus","total":2341,"persistent":0,"surveyed":false},{"id":3,"name":"Reliquary","total":2801,"persistent":0,"surveyed":false},{"id":4,"name":"Bunk Room","total":3255,"persistent":0,"surveyed":false},{"id":5,"name":"Ward C","total":2445,"persistent":0,"surveyed":false},{"id":6,"name":"Sealed Archive","total":3141,"persistent":0,"surveyed":false},{"id":7,"name":"Intake · Lift","total":3286,"persistent":3286,"surveyed":true},{"id":8,"name":"Cistern","total":3723,"persistent":0,"surveyed":false}]}
 PASS HUD visible
 PASS torch on
-PASS WASD moves player · 2.30 m
+PASS WASD moves player · 2.21 m
 PASS Q fires LiDAR pulse · battery 99.8 -> 91.8
 PASS pulse costs cell · 91.8
 PASS breaker prompt

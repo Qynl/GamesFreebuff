@@ -599,6 +599,11 @@ export function installQaHooks(g: any): void {
           if (g.dreadPhase === 'quiet') g.nextScareAt = g.simNow;
           return g.dreadPhase;
         },
+        audio: () => audio.meter(),
+        audioInit: () => g.initAudio().then(() => audio.meter()),
+        titleGhost: () => {
+          if (g.attract) g.attract.ghostTimer = 0;
+        },
         viewRoom: (id: number, yawOffset = 0, pitch = -0.02, attempt = 0) => debugViewRoom(g, id, yawOffset, pitch, attempt),
 
         setQuality: (q: Quality) => {

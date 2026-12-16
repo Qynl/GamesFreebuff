@@ -106,6 +106,7 @@ interface AttractState {
   lookBias: number;
   pulseTimer: number;
   telemetryTimer: number;
+  ghostTimer: number;
   rng: RNG;
 }
 
@@ -410,6 +411,7 @@ export class Game {
     await wait(180);
     this.ui.finishBoot();
     this.ui.showTitle(true);
+    audio.setMusicMode('title');
     // QA hooks (including the camera solvers) live in a separate chunk and load only for ?qa=1,
     // so the main production bundle does not carry them and normal players never fetch them.
     if (new URLSearchParams(window.location.search).get('qa') === '1') {
@@ -482,7 +484,8 @@ export class Game {
       this.postfx.render(dt);
       this.captureRenderInfo();
     } else if (this.phase === 'ended' && this.postfx) {
-      // Frozen scene under the summary.
+      // Frozen scene under the summary; the ending cue keeps its own level.
+      audio.updateMusic(dt, { tension: 0, lockdown: false, silence: false });
       this.postfx.render(dt);
     }
 
@@ -661,6 +664,7 @@ export class Game {
       lookBias: 1.0 + rng() * 0.55,
       pulseTimer: 1.8 + rng() * 1.2,
       telemetryTimer: 0,
+      ghostTimer: 3.2 + rng() * 2.5,
       rng: mulberry32(layout.seedNum ^ 0x7e1e55),
     };
     const themes = THEMES.filter((t) => layout.rooms.some((r) => r.theme === t));
@@ -745,6 +749,40 @@ export class Game {
     this.postfx!.setWave(radius, intensity, this.titleNow);
     this.fear = 0.06;
     this.updateGrade(dt, 0);
+
+    // Title score and room ambience follow the live attract scene.
+    const here = world.roomAt(this.camera.position.x, this.camera.position.z);
+    audio.setRoomScene(here ? here.theme : '', here ? here.feature : '');
+    audio.updateMusic(dt, { tension: 0.05, lockdown: false, silence: false });
+    // Every so often a figure stands at the edge of the measured room, then is gone.
+    a.ghostTimer -= dt;
+    if (a.ghostTimer <= 0) {
+      a.ghostTimer = 8 + a.rng() * 4;
+      if (atmo.activeGhostCount === 0) {
+        this.camera.getWorldDirection(this.tmpFwd);
+        const fl = Math.hypot(this.tmpFwd.x, this.tmpFwd.z) || 1;
+        // Bias the figure to the right of the lens, where the live scene is visible beside the title panel.
+        const rx = Math.cos(this.camera.rotation.y);
+        const rz = -Math.sin(this.camera.rotation.y);
+        const gx = this.tmpFwd.x / fl + rx * 0.42;
+        const gz = this.tmpFwd.z / fl + rz * 0.42;
+        const gl = Math.hypot(gx, gz) || 1;
+        const pcx = Math.floor(this.camera.position.x / TILE);
+        const pcz = Math.floor(this.camera.position.z / TILE);
+        for (const dist of [6.4, 5.4, 7.4, 4.6]) {
+          const x = this.camera.position.x + (gx / gl) * dist;
+          const z = this.camera.position.z + (gz / gl) * dist;
+          const cx = Math.floor(x / TILE);
+          const cz = Math.floor(z / TILE);
+          if (!tileWalkable(cx, cz, world.grid)) continue;
+          if (this.pointBlocked(x, z, 0.3)) continue;
+          if (!hasLineOfSight(world.grid, pcx, pcz, cx, cz)) continue;
+          atmo.spawnGhost(x, z, 'stand', { life: 3.6, scale: 1.0 });
+          if (audio.ready) audio.whisper(0.2, 0.045);
+          break;
+        }
+      }
+    }
 
     a.telemetryTimer -= dt;
     if (a.telemetryTimer <= 0) {
@@ -897,6 +935,8 @@ export class Game {
     this.ui.showHud(true);
     this.ui.setHud(this.buildHud());
 
+    audio.setMusicMode('explore');
+    audio.setMusicDuck(false);
     void this.initAudio();
     for (const line of COMMS.intro) this.say(line, false, 4.3);
 
@@ -987,6 +1027,8 @@ export class Game {
       .init()
       .then(() => {
         audio.setVolume(this.effectiveVolume());
+        if (this.phase === 'title') audio.setMusicMode('title');
+        else if (this.phase === 'playing') audio.setMusicMode('explore');
         if (this.phase === 'playing') audio.setPaused(this.modalBlocksGameplay);
       })
       .catch(() => undefined);
@@ -997,6 +1039,8 @@ export class Game {
   }
 
   private audioPause(paused: boolean): void {
+    // Pause and reading modals duck the score; the summary screen keeps it at full level.
+    audio.setMusicDuck(paused && this.phase === 'playing');
     if (audio.ready) audio.setPaused(paused);
   }
 
@@ -1159,6 +1203,7 @@ export class Game {
     // Atmosphere follows the camera: room tone thickness and torch beam on the dust.
     const here = world.roomAt(this.camera.position.x, this.camera.position.z);
     audio.setRoomTone(here ? here.fogDensity : 0.036);
+    audio.setRoomScene(here ? here.theme : '', here ? here.feature : '');
     atmo?.setBeam(this.tmpFwd, this.torchBeam && this.torchBeam.visible ? this.torchBeamPower : 0);
     if (frozenPlayer) {
       atmo?.update(dt, this.simNow, this.camera);
@@ -1296,6 +1341,7 @@ export class Game {
       danger = clamp(1 - still.distanceToPlayer / 16, 0, 1) * (still.state === 'chase' ? 1 : 0.68);
       if (player?.hidden && !this.hideKnown) danger *= 0.55;
     }
+    const silence = this.dreadSilenceActive();
     audio.update(dt, {
       playing: this.phase === 'playing' && !this.ui.modalKind && !this.dead && !this.extracting,
       fear: this.fear,
@@ -1304,12 +1350,22 @@ export class Game {
       sprinting: player?.sprinting ?? false,
       crouching: player?.crouching ?? false,
       hidden: player?.hidden ?? false,
-      silence: this.dreadSilenceActive(),
+      silence,
+    });
+    // The score follows the Still: explore -> chase, with tension rising through the dread build.
+    const chase = !!(still && still.active && still.state === 'chase');
+    audio.setMusicMode(chase ? 'chase' : 'explore');
+    audio.updateMusic(dt, {
+      tension: clamp(this.fear * 0.55 + danger * 0.55, 0, 1),
+      lockdown: this.lockdown,
+      silence,
     });
   }
 
   private onFootstep(sprinting: boolean, crouching: boolean): void {
-    audio.footstep(sprinting, crouching, true);
+    const room = this.world && this.player ? this.world.roomAt(this.player.x, this.player.z) : null;
+    const flooded = !!room && (room.feature === 'flooded' || room.theme === 'hydro');
+    audio.footstep(sprinting, crouching, flooded);
     if (!this.settings.reducedMotion) this.player?.addTrauma(sprinting ? 0.028 : 0.012);
     this.forcedGlitch = Math.max(this.forcedGlitch, sprinting ? 0.06 : 0);
   }
@@ -2510,6 +2566,7 @@ export class Game {
     this.screenFlash = 0.3;
     this.forcedGlitch = 1;
     audio.scream((this.runRng() - 0.5) * 1.2);
+    audio.jumpscareHit((this.runRng() - 0.5) * 0.8);
     this.say(`SCANNER // CONTACT. COMPOSURE −${dmg}%.`, true, 2.8);
     this.ui.toast(`ATTACK · COMPOSURE −${dmg}`, 2.6);
     const room = this.world?.roomAt(this.player?.x ?? 0, this.player?.z ?? 0);
@@ -2526,12 +2583,14 @@ export class Game {
     this.player?.addTrauma(0.22);
     this.world?.forceLampFlicker(-1, this.simNow, 0.8);
     audio.stinger(0.3);
+    audio.stunBurst();
   }
 
   private onStillChaseStart(): void {
     this.say('SCANNER // Subject is closing. Keep it observed or break line of sight.', true, 3.4);
     this.ui.toast('IT IS CLOSING', 2.2);
     audio.radioBurst(0.4);
+    audio.growl(0.3, 0.11);
     this.player?.addTrauma(0.32);
     this.nextScareAt = Math.min(this.nextScareAt, this.simNow + 2.0);
   }
@@ -2838,6 +2897,7 @@ export class Game {
     this.player?.exitLock();
     this.clearInputState();
     this.audioPause(true);
+    audio.setMusicMode(extracted ? 'ended-good' : 'ended-bad');
     this.modalBlocksGameplay = false;
     this.pendingEchoGhost = false;
     if (this.pendingKeypadTimeout !== null) {
@@ -2901,6 +2961,8 @@ export class Game {
     this.extracting = false;
     this.dead = false;
     this.audioPause(false);
+    audio.setMusicDuck(false);
+    audio.setMusicMode('title');
     this.titleSeed = normalizeSeed(seedRaw);
     this.phase = 'title';
     this.loadTitleWorld(this.titleSeed);
