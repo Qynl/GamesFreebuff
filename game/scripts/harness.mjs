@@ -50,7 +50,9 @@ export async function openGame(opts = {}) {
     if (m.type() === 'error' || m.type() === 'warning') logs.push(`[${m.type()}] ${m.text()}`);
   });
   page.on('pageerror', (e) => logs.push(`[pageerror] ${e.message}`));
-  const url = `${BASE_URL}?${params}`;
+  // QA hooks (window.__LR) only exist with ?qa=1; every QA script opts in here.
+  const query = /(?:^|&)qa=1(?:&|$)/.test(params) ? params : `${params}&qa=1`;
+  const url = `${BASE_URL}?${query}`;
   const t0 = Date.now();
   await page.goto(url, { waitUntil: 'domcontentloaded', timeout: 60000 });
   await page.waitForFunction(() => window.__LR && window.__LR.ready, null, { timeout: 90000 });

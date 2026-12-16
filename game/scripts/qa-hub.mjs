@@ -31,13 +31,51 @@ check('HADAL card preserved', await dpage.locator('a.game[href="./hadal/"]').isV
 check('LAST RETURN is fifth card', await dpage.locator('a.game').nth(4).getAttribute('href') === './last-return/');
 await shot(dpage, '60-hub-desktop');
 
-// Click through to the game.
+// Click through to the game. The production boot has no QA hooks, so wait for the
+// real title screen through the DOM exactly as a player would see it.
 await cardLink.click();
 await dpage.waitForURL('**/last-return/', { timeout: 30000 });
-await dpage.waitForFunction(() => window.__LR && window.__LR.ready, null, { timeout: 90000 });
+await dpage.waitForFunction(
+  () => {
+    const title = document.querySelector('#title');
+    const start = document.querySelector('#btn-start');
+    const site = document.querySelector('#title-site')?.textContent?.replace(/\s+/g, ' ').trim() ?? '';
+    return (
+      !!title &&
+      !title.classList.contains('hidden') &&
+      !!start &&
+      start.offsetParent !== null &&
+      site.length > 0 &&
+      !site.includes('GENERATING')
+    );
+  },
+  null,
+  { timeout: 90000 },
+);
 await dpage.waitForTimeout(1500);
 check('card navigates to /last-return/', dpage.url().includes('/last-return/'), dpage.url());
-check('game boots from live path', await dpage.evaluate(() => window.__LR.snapshot().phase === 'title'));
+check(
+  'game boots from live path (title DOM visible)',
+  await dpage.evaluate(() => {
+    const title = document.querySelector('#title');
+    const start = document.querySelector('#btn-start');
+    return (
+      !!title &&
+      !title.classList.contains('hidden') &&
+      !!start &&
+      start.offsetParent !== null &&
+      document.querySelector('#app')?.getAttribute('data-state') !== 'boot'
+    );
+  }),
+);
+check('QA hooks absent without qa=1', await dpage.evaluate(() => typeof window.__LR === 'undefined'));
+const qaChunkRequests = await dpage.evaluate(() =>
+  performance
+    .getEntriesByType('resource')
+    .map((e) => e.name)
+    .filter((n) => /\/assets\/qa-[^/]+\.js$/.test(n)),
+);
+check('QA chunk not requested without qa=1', qaChunkRequests.length === 0, qaChunkRequests.join(', ') || 'none');
 const liveTitle = await dpage.evaluate(() => document.querySelector('#title-site')?.textContent?.replace(/\s+/g, ' ').trim());
 check('live title site populated', !!liveTitle && !liveTitle.includes('GENERATING'), liveTitle);
 await shot(dpage, '61-live-title');

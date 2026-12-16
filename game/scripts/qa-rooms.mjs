@@ -28,6 +28,9 @@ await page.evaluate(() => window.__LR.debug.clearGhosts());
 // 1. Room identity: every room differs in footprint, shape, feature, height,
 //    atmosphere, event text, layout seed, geometry signature and prop plan.
 // ---------------------------------------------------------------------------
+const ROOM_FEATURES = ['pillars', 'suspended', 'flooded', 'catwalk', 'stairwell', 'collapsed', 'deadend'];
+const shellKey = (r) => `${r.w}x${r.h}:${r.shape}:${r.ceiling.toFixed(2)}:${r.carved.slice().sort().join(';')}`;
+const kitKey = (r) => `${r.theme}:${(r.placedKits ?? []).slice().sort((a, b) => a - b).join(',')}`;
 const rooms = await page.evaluate(() => window.__LR.layout.roomList);
 const ids = await page.evaluate(() => window.__LR.debug.roomIdentities());
 check('layout has nine rooms', rooms.length === 9, `${rooms.length} rooms`);
@@ -53,6 +56,75 @@ console.log('\nROOM IDENTITY TABLE');
 for (const r of ids) {
   console.log(
     `  #${r.id} ${r.name.padEnd(16)} ${r.theme.padEnd(8)} ${r.shape.padEnd(8)} ${r.feature.padEnd(10)} h=${r.ceiling.toFixed(2)} fog=${r.fogDensity.toFixed(3)} ${r.fogColor} grade=${r.grade.join('/')} kits=${r.plan.kitIndices.slice(0, r.plan.count).join('')} | ${r.eventCaption}`,
+  );
+}
+
+// ---------------------------------------------------------------------------
+// 1b. Built distinctness: what props.ts actually built, not just the plan.
+// ---------------------------------------------------------------------------
+const built = rooms.map((r) => ({
+  id: r.id,
+  name: r.name,
+  theme: r.theme,
+  w: r.w,
+  h: r.h,
+  shape: r.shape,
+  feature: r.feature,
+  builtFeature: r.builtFeature,
+  fallback: r.featureFallbackFrom,
+  placedKits: r.placedKits,
+  builtSignature: r.builtSignature,
+  ceiling: r.ceiling,
+  carved: r.carved,
+  planCount: r.plan.count,
+  kitIndices: r.plan.kitIndices,
+}));
+const fallbacks = built.filter((r) => r.fallback);
+const builtFeatures = new Set(built.map((r) => r.builtFeature));
+const kitSets = new Set(built.map(kitKey));
+check(
+  'every room records a built feature from the real builders',
+  built.every((r) => ROOM_FEATURES.includes(r.builtFeature)),
+  built.map((r) => r.builtFeature).join(', '),
+);
+check(
+  'fallbacks are recorded, never silent',
+  built.every((r) => (r.fallback === null ? r.builtFeature === r.feature : r.fallback === r.feature && r.builtFeature !== r.feature)),
+  `${fallbacks.length} fallback(s)${fallbacks.length ? ': ' + fallbacks.map((r) => `#${r.id} ${r.fallback}->${r.builtFeature}`).join(', ') : ''}`,
+);
+check(
+  'built geometry signatures are unique and match the built shell',
+  new Set(built.map((r) => r.builtSignature)).size === 9 &&
+    built.every((r) => r.builtSignature === `${shellKey(r)}:${r.builtFeature}`),
+  `${new Set(built.map((r) => r.builtSignature)).size}/9 unique built signatures`,
+);
+check('base shells without the feature are unique too', new Set(built.map(shellKey)).size === 9, `${new Set(built.map(shellKey)).size}/9 unique shells`);
+check(
+  'built structural features differ across rooms',
+  builtFeatures.size >= 6,
+  `${builtFeatures.size} built features: ${built.map((r) => r.builtFeature).join(',')}`,
+);
+check(
+  'every room placed at least one planned kit, with no repeats',
+  built.every(
+    (r) =>
+      Array.isArray(r.placedKits) &&
+      r.placedKits.length >= 1 &&
+      r.placedKits.length <= r.planCount &&
+      new Set(r.placedKits).size === r.placedKits.length &&
+      r.placedKits.every((k) => Number.isInteger(k) && k >= 0 && r.kitIndices.includes(k)),
+  ),
+  built.map((r) => `#${r.id}:${r.placedKits ? r.placedKits.length : 'null'}`).join(' '),
+);
+check(
+  'placed kit sets differ across rooms',
+  kitSets.size >= 7,
+  `${kitSets.size}/9 distinct placed kit sets: ${built.map(kitKey).join(' ')}`,
+);
+console.log('\nBUILT ROOM TABLE (actually built, default seed BLACKWATER-01)');
+for (const r of built) {
+  console.log(
+    `  #${r.id} ${r.name.padEnd(16)} ${r.w}x${r.h} ${r.shape.padEnd(8)} built=${String(r.builtFeature).padEnd(10)} declared=${r.feature.padEnd(10)} fallback=${r.fallback ?? '-'} kits=${r.placedKits.join('')} (${r.placedKits.length}/${r.planCount}) h=${r.ceiling.toFixed(2)} sig=${r.builtSignature}`,
   );
 }
 
@@ -195,17 +267,75 @@ while (Date.now() < buildDeadline) {
 }
 check('the Still peeks at the edge of the beam during the build', sawGlimpse, `glimpse seen: ${sawGlimpse}`);
 const dSil = dNow.phase === 'silence' ? dNow : await page.waitForFunction(() => window.__LR.debug.dread().phase === 'silence', null, { timeout: 60000, polling: 150 }).then(() => page.evaluate(() => window.__LR.debug.dread()));
-check('build cuts to a hard silence before the hit', dSil.phase === 'silence' && dSil.silence === true && dSil.cycles === 1, `silence ${(dSil.phaseUntil - (await state()).simNow).toFixed(2)} s remaining, lastKind "${dSil.lastKind}"`);
+check(
+  'build cuts to a hard silence on both clocks before the hit',
+  dSil.phase === 'silence' && dSil.silence === true && dSil.audioSilence === true && dSil.cycles === 1,
+  `silence ${(dSil.phaseUntil - (await state()).simNow).toFixed(2)} s remaining, visual=${dSil.silence}, audio=${dSil.audioSilence}, lastKind "${dSil.lastKind}"`,
+);
+// A modal inside the silence freezes the sim; the audio duck must follow the state, not a stale timer.
+const modalSync = await page.evaluate(async () => {
+  window.__LR.openMap();
+  await new Promise((r) => setTimeout(r, 300));
+  const during = window.__LR.debug.dread();
+  window.__LR.closeModal();
+  const t0 = performance.now();
+  let after = window.__LR.debug.dread();
+  while (performance.now() - t0 < 1500) {
+    await new Promise((r) => requestAnimationFrame(r));
+    after = window.__LR.debug.dread();
+    if (after.audioSilence === true || after.phase !== 'silence') break;
+  }
+  return { during, after };
+});
+check(
+  'a modal during silence releases the audio duck and restores it in step',
+  modalSync.during.phase === 'silence' && modalSync.during.audioSilence === false && modalSync.after.phase === 'silence' && modalSync.after.audioSilence === true,
+  `modal open: ${modalSync.during.phase} audioSilence=${modalSync.during.audioSilence}; closed: ${modalSync.after.phase} audioSilence=${modalSync.after.audioSilence}`,
+);
 await page.waitForFunction(() => window.__LR.debug.dread().phase === 'release', null, { timeout: 60000, polling: 100 });
 const dRel = await page.evaluate(() => window.__LR.debug.dread());
 const nineKinds = ['blackout', 'lightKill', 'ghostAhead', 'ghostGaze', 'rush', 'whisperSweep', 'glimpse', 'hudGhost', 'stepsBehind'];
 check('exactly one hit lands after the silence', nineKinds.includes(dRel.lastKind), `kind "${dRel.lastKind}"`);
 check('hit is followed by a long release window', dRel.phase === 'release' && dRel.phaseUntil - dRel.buildStart > 30, `release ends ${((dRel.phaseUntil - dRel.buildStart)).toFixed(1)} s after build start`);
-check('next scare is scheduled far away', dRel.nextScareIn > 25, `next scare in ${dRel.nextScareIn.toFixed(1)} s`);
+check(
+  'release has no scheduled scare and a long window left',
+  dRel.nextScareIn === 0 && dRel.audioSilence === false && dRel.phaseRemaining > 25,
+  `next scare in quiet ${dRel.nextScareIn.toFixed(1)} s, audioSilence=${dRel.audioSilence}, release ${dRel.phaseRemaining.toFixed(1)} s remaining`,
+);
 // Release must stay quiet: no second hit while the window runs.
 await waitSim(2.0, 120000);
 const dPost = await page.evaluate(() => window.__LR.debug.dread());
-check('release stays quiet: no second hit inside the window', dPost.phase === 'release' && dPost.cycles === dRel.cycles && dPost.lastKind === dRel.lastKind, `phase ${dPost.phase}, cycles ${dPost.cycles}, kind "${dPost.lastKind}"`);
+check(
+  'release stays quiet: no second hit, audio unducked inside the window',
+  dPost.phase === 'release' && dPost.cycles === dRel.cycles && dPost.lastKind === dRel.lastKind && dPost.audioSilence === false,
+  `phase ${dPost.phase}, cycles ${dPost.cycles}, kind "${dPost.lastKind}", audioSilence=${dPost.audioSilence}`,
+);
+
+// ---------------------------------------------------------------------------
+// 5. Built distinctness on other seeds: generation resolves feature feasibility
+//    against the reserved cells; no room may silently fall back to identical geometry.
+// ---------------------------------------------------------------------------
+for (const seed of ['NIGHT-SHIFT-99', 'AUDIT-777']) {
+  await page.evaluate((s) => window.__LR.start(s), seed);
+  await page.waitForFunction((s) => window.__LR.snapshot().phase === 'playing' && window.__LR.layout.seed === s, seed, { timeout: 45000, polling: 100 });
+  const list = await page.evaluate(() => window.__LR.layout.roomList);
+  const fb = list.filter((r) => r.featureFallbackFrom);
+  const sigs = new Set(list.map((r) => r.builtSignature)).size;
+  const shells = new Set(list.map(shellKey)).size;
+  const feats = new Set(list.map((r) => r.builtFeature)).size;
+  const kits = new Set(list.map(kitKey)).size;
+  const okFallback = list.every((r) =>
+    r.featureFallbackFrom === null ? r.builtFeature === r.feature : r.featureFallbackFrom === r.feature && r.builtFeature !== r.feature,
+  );
+  const okKits = list.every(
+    (r) => Array.isArray(r.placedKits) && r.placedKits.length >= 1 && r.placedKits.every((k) => r.plan.kitIndices.includes(k)),
+  );
+  check(
+    `seed ${seed}: built rooms are all distinct, fallbacks recorded`,
+    list.length === 9 && sigs === 9 && shells === 9 && feats >= 6 && okFallback && okKits,
+    `built sigs ${sigs}/9, shells ${shells}/9, built features ${feats}/7, placed kit sets ${kits}/9, fallbacks ${fb.length}${fb.length ? ' (' + fb.map((r) => `#${r.id} ${r.featureFallbackFrom}->${r.builtFeature}`).join(', ') + ')' : ''}`,
+  );
+}
 check('no console errors', logs.length === 0, `${logs.length} logs`);
 reportLogs(logs);
 console.log('FAILURES', failures);

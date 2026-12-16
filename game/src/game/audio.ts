@@ -53,8 +53,6 @@ export class AudioEngine {
   private dread = 0;
   private dreadTarget = 0;
   private toneDensity = 0.3;
-  /** Hard silence before a hit: all beds and buses duck until this AudioContext time. */
-  private silenceUntil = 0;
   private booted = false;
 
   get ready(): boolean {
@@ -276,12 +274,6 @@ export class AudioEngine {
     this.dreadGain = dread;
   }
 
-  /** Duck every bed and SFX bus to near silence for a short beat before a hit. */
-  silence(duration: number): void {
-    if (!this.ctx || !this.started) return;
-    this.silenceUntil = Math.max(this.silenceUntil, this.ctx.currentTime + Math.max(0.1, duration));
-  }
-
   /** Drive the sub-bass dread swell: 0 = silent, 1 = about to break. */
   setDread(level: number): void {
     this.dreadTarget = clamp(level, 0, 1);
@@ -374,12 +366,17 @@ export class AudioEngine {
   // Per-frame update: adaptive fear layer and heartbeat.
   // ---------------------------------------------------------------------------
 
-  update(dt: number, opts: { playing: boolean; fear: number; danger: number; moving: boolean; sprinting: boolean; crouching: boolean; hidden: boolean }): void {
+  update(
+    dt: number,
+    opts: { playing: boolean; fear: number; danger: number; moving: boolean; sprinting: boolean; crouching: boolean; hidden: boolean; silence: boolean },
+  ): void {
     if (!this.started || !this.ctx) return;
     const t = this.ctx.currentTime;
     const activeFear = opts.playing ? clamp(opts.fear, 0, 1) : 0.08;
     this.fear = activeFear;
-    const silent = t < this.silenceUntil;
+    // The silence comes from the director's sim state every frame, so a modal or chase
+    // cannot leave the duck running after the visual phase ended (or miss it when it resumes).
+    const silent = opts.silence;
     const k = silent ? 0.035 : 1;
     if (this.buses) {
       this.buses.amb.gain.setTargetAtTime(0.9 * k, t, silent ? 0.045 : 0.1);

@@ -7,7 +7,9 @@ PASS LAST RETURN card present
 PASS HADAL card preserved
 PASS LAST RETURN is fifth card
 PASS card navigates to /last-return/ · http://127.0.0.1:4174/last-return/
-PASS game boots from live path
+PASS game boots from live path (title DOM visible)
+PASS QA hooks absent without qa=1
+PASS QA chunk not requested without qa=1 · none
 PASS live title site populated · Vale Field StationVL-04INTAKE · CONTAINMENT LAB · HYDROPONICS · DORMITORIES · CHAPEL · UTILITY · 9 ROOMS
 PASS hub mobile no horizontal overflow · 0px
 PASS mobile hub has five cards

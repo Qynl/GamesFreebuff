@@ -15,11 +15,14 @@ import {
   Tile,
   type WallSpot,
   CORRIDOR_H,
+  FEATURE_PREFS,
   GRID,
+  ROOM_FEATURES,
   ROOM_H,
   TILE,
   WALL_T,
   cellCenter,
+  doorClearanceCells,
   planRoomProps,
   roomCells,
   tileAt,
@@ -1456,12 +1459,8 @@ export function buildProps(b: WorldBuilder, layout: Layout, seed: number, labels
   void seed;
   const grid = layout.grid;
   const occupied = new Set(layout.reserved);
-  const blocked = new Set<string>();
-  for (const room of layout.rooms) {
-    for (const d of room.doors) {
-      for (let dz = -1; dz <= 1; dz++) for (let dx = -1; dx <= 1; dx++) blocked.add(`${d.x + dx},${d.z + dz}`);
-    }
-  }
+  // Same doorway clearance as the generator: door cells and their wall neighbours stay clear.
+  const blocked = doorClearanceCells(layout.rooms);
   // Keep a little clearance in the corridor in front of archive doors.
   for (const d of layout.archive.doors) {
     occupied.add(`${d.nx},${d.nz}`);
@@ -1521,11 +1520,54 @@ export function buildProps(b: WorldBuilder, layout: Layout, seed: number, labels
       occupied.add(`${x},${z}`);
     };
     const ctx: FeatureCtx = { b, room, layout, labels, rng, grid, free: freeCell, claim: claimCell };
-    const built = FEATURE_BUILDERS[room.feature](ctx);
+    let built = FEATURE_BUILDERS[room.feature](ctx);
+    let builtFeature: RoomFeature = room.feature;
+    let fallbackFrom: RoomFeature | null = null;
     if (!built) {
-      // Fallback geometry: a pillar hall always fits. Identity fields stay as planned.
-      FEATURE_BUILDERS.pillars(ctx);
+      // Declared feature cannot be built from the planned cells: try feasible alternatives
+      // in theme preference order and record the substitution instead of hiding it.
+      fallbackFrom = room.feature;
+      const prefs = FEATURE_PREFS[room.theme];
+      const alternatives = [
+        ...prefs.filter((f) => f !== room.feature),
+        ...ROOM_FEATURES.filter((f) => f !== room.feature && !prefs.includes(f)),
+      ];
+      for (const f of alternatives) {
+        if (FEATURE_BUILDERS[f](ctx)) {
+          built = true;
+          builtFeature = f;
+          break;
+        }
+      }
+      if (!built) {
+        builtFeature = 'pillars';
+        built = FEATURE_BUILDERS.pillars(ctx);
+      }
     }
+    room.builtFeature = builtFeature;
+    room.featureFallbackFrom = fallbackFrom;
+
+    // Kits are placed right after the structural feature, so every room has floor space for its
+    // planned props before the optional poster and archive shelf take what is left.
+    const kit = KITS[room.theme];
+    const plan = planRoomProps(room);
+    const freeCount = roomCells(room).filter((c) => tileAt(grid, c.x, c.z) === Tile.Room && !occupied.has(`${c.x},${c.z}`) && !blocked.has(`${c.x},${c.z}`)).length;
+    const cap = room.id === layout.archiveRoomId ? 2 : plan.count;
+    const wanted = Math.max(1, Math.min(cap, Math.floor(freeCount / 3.4) + 1));
+    let placed = 0;
+    const placedKits: number[] = [];
+    for (let k = 0; k < plan.kitIndices.length && placed < wanted; k++) {
+      const fn = kit[plan.kitIndices[k]];
+      if (!fn) continue;
+      const spot = takeCell(rng, room, true, 0.46) ?? takeCell(rng, room, false, 0.42);
+      if (!spot) break;
+      fn(b, spot, rng, room.ceiling);
+      placedKits.push(plan.kitIndices[k]);
+      placed++;
+    }
+    room.placedKits = placedKits;
+    const carvedKey = room.carved.slice().sort().join(';');
+    room.builtSignature = `${room.w}x${room.h}:${room.shape}:${room.ceiling.toFixed(2)}:${carvedKey}:${builtFeature}`;
 
     const posterSpot = takeCell(rng, room, true, 0.07);
     if (posterSpot) buildWallPoster(b, posterSpot, room.theme, labels);
@@ -1538,21 +1580,6 @@ export function buildProps(b: WorldBuilder, layout: Layout, seed: number, labels
         for (let r = 0; r < 4; r++) lb(b, 'darkMetal', spot, 1.08, 0.035, 0.04, 0, 0.3 + r * 0.4, 0.18);
         for (let i = 0; i < 6; i++) lb(b, 'paper', spot, 0.13 + (i % 2) * 0.04, 0.25, 0.2, -0.42 + (i % 3) * 0.36, 0.5 + Math.floor(i / 3) * 0.4, 0.06);
       }
-    }
-
-    const kit = KITS[room.theme];
-    const plan = planRoomProps(room);
-    const freeCount = roomCells(room).filter((c) => tileAt(grid, c.x, c.z) === Tile.Room && !occupied.has(`${c.x},${c.z}`) && !blocked.has(`${c.x},${c.z}`)).length;
-    const cap = room.id === layout.archiveRoomId ? 2 : plan.count;
-    const wanted = Math.max(1, Math.min(cap, Math.floor(freeCount / 3.4) + 1));
-    let placed = 0;
-    for (let k = 0; k < plan.kitIndices.length && placed < wanted; k++) {
-      const fn = kit[plan.kitIndices[k]];
-      if (!fn) continue;
-      const spot = takeCell(rng, room, true, 0.46) ?? takeCell(rng, room, false, 0.42);
-      if (!spot) break;
-      fn(b, spot, rng, room.ceiling);
-      placed++;
     }
   }
 }

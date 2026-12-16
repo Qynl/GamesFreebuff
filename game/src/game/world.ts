@@ -178,6 +178,8 @@ const ROOM_LIGHT: Record<Theme, { color: number; intensity: number; distance: nu
 };
 const FOG_DEFAULT_COLOR = 0x04080b;
 const FOG_DEFAULT_DENSITY = 0.036;
+/** Wall padding (metres) of the survey box that defines a room's cloud points. */
+const ROOM_SURVEY_PAD = 0.42;
 
 interface Lamp {
   kind: 'room' | 'corridor' | 'beacon' | 'core';
@@ -599,8 +601,12 @@ export class World {
 
   /** Box (with wall padding) that defines a room's cloud points. */
   roomSurveyRect(room: Room): { minX: number; maxX: number; minZ: number; maxZ: number } {
-    const pad = 0.42;
-    return { minX: room.minX - pad, maxX: room.maxX + pad, minZ: room.minZ - pad, maxZ: room.maxZ + pad };
+    return {
+      minX: room.minX - ROOM_SURVEY_PAD,
+      maxX: room.maxX + ROOM_SURVEY_PAD,
+      minZ: room.minZ - ROOM_SURVEY_PAD,
+      maxZ: room.maxZ + ROOM_SURVEY_PAD,
+    };
   }
 
   /**
@@ -616,10 +622,10 @@ export class World {
     for (const [, geo] of entries) triTotal += Math.floor(geo.getAttribute('position').count / 3);
     const rooms = this.layout.rooms;
     const regions: SampleRegion[] = rooms.map((room) => ({
-      minX: room.minX - 0.42,
-      maxX: room.maxX + 0.42,
-      minZ: room.minZ - 0.42,
-      maxZ: room.maxZ + 0.42,
+      minX: room.minX - ROOM_SURVEY_PAD,
+      maxX: room.maxX + ROOM_SURVEY_PAD,
+      minZ: room.minZ - ROOM_SURVEY_PAD,
+      maxZ: room.maxZ + ROOM_SURVEY_PAD,
       maxY: room.ceiling + 0.45,
     }));
     // One pass over every bucket: attribute each triangle's area to the room whose box holds it.
@@ -705,13 +711,28 @@ export class World {
     return this.lidar.rectStats(rect.minX, rect.maxX, rect.minZ, rect.maxZ);
   }
 
+  /** True when the scanner has permanently mapped this room. Single survey owner for HUD, map, labels and debug. */
+  isRoomSurveyed(roomId: number): boolean {
+    return this.surveyedRooms.has(roomId);
+  }
+
+  /** Number of rooms permanently mapped by the scanner. */
+  surveyedCount(): number {
+    return this.surveyedRooms.size;
+  }
+
+  /** Sorted ids of rooms permanently mapped by the scanner. */
+  surveyedRoomIds(): number[] {
+    return [...this.surveyedRooms.keys()].sort((a, b) => a - b);
+  }
+
   /** Live measured point counts for a room's cloud box. */
   roomPointStats(roomId: number): { total: number; seen: number; persistent: number; surveyed: boolean; rect: { minX: number; maxX: number; minZ: number; maxZ: number } | null } {
     const room = this.layout.rooms.find((r) => r.id === roomId);
     if (!room) return { total: 0, seen: 0, persistent: 0, surveyed: false, rect: null };
     const rect = this.roomSurveyRect(room);
     const stats = this.lidar.rectStats(rect.minX, rect.maxX, rect.minZ, rect.maxZ);
-    return { ...stats, surveyed: this.surveyedRooms.has(roomId), rect };
+    return { ...stats, surveyed: this.isRoomSurveyed(roomId), rect };
   }
 
   /** More points need less per-point energy: keep the surveyed/white-hot look readable at every tier. */

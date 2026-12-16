@@ -101,8 +101,16 @@ export interface Room {
   lampScale: number;
   eventLine: string;
   eventCaption: string;
-  /** Geometry signature: footprint, shape, feature, ceiling and carve pattern. */
+  /** Geometry signature: footprint, shape, ceiling, carve pattern and planned feature. */
   signature: string;
+  /** Structural feature actually built at runtime; `null` until props are built. */
+  builtFeature: RoomFeature | null;
+  /** Declared feature that failed to build and was replaced, or `null` when it was built. */
+  featureFallbackFrom: RoomFeature | null;
+  /** Indices of the themed prop kits actually placed; `null` until props are built. */
+  placedKits: number[] | null;
+  /** Signature of the built geometry: footprint, shape, ceiling, carve pattern and built feature. */
+  builtSignature: string | null;
 }
 
 export interface Spot {
@@ -197,6 +205,27 @@ export interface Layout {
 
 export function idx(x: number, z: number): number {
   return z * GRID + x;
+}
+
+/**
+ * Cells kept clear around every doorway so no prop can narrow an entrance: the door cell
+ * and the room cells directly beside it along the same wall. Interior room cells stay usable.
+ */
+export function doorClearanceCells(rooms: Array<Pick<Room, 'doors'>>): Set<string> {
+  const out = new Set<string>();
+  for (const r of rooms) {
+    for (const d of r.doors) {
+      out.add(`${d.x},${d.z}`);
+      if (d.x !== d.nx) {
+        out.add(`${d.x},${d.z - 1}`);
+        out.add(`${d.x},${d.z + 1}`);
+      } else {
+        out.add(`${d.x - 1},${d.z}`);
+        out.add(`${d.x + 1},${d.z}`);
+      }
+    }
+  }
+  return out;
 }
 
 export function inGrid(x: number, z: number): boolean {
@@ -394,6 +423,10 @@ function makeRoomDraft(id: number, leaf: Leaf, rng: RNG): RoomDraft {
     eventLine: '',
     eventCaption: '',
     signature: '',
+    builtFeature: null,
+    featureFallbackFrom: null,
+    placedKits: null,
+    builtSignature: null,
   };
 }
 
@@ -575,7 +608,7 @@ function assignShapes(grid: Uint8Array, rooms: Room[], rng: RNG): void {
   computeDoors(grid, rooms);
 }
 
-const FEATURE_PREFS: Record<Theme, RoomFeature[]> = {
+export const FEATURE_PREFS: Record<Theme, RoomFeature[]> = {
   hydro: ['flooded', 'suspended', 'pillars', 'stairwell', 'collapsed', 'catwalk', 'deadend'],
   utility: ['catwalk', 'pillars', 'stairwell', 'collapsed', 'suspended', 'flooded', 'deadend'],
   lab: ['suspended', 'pillars', 'deadend', 'flooded', 'collapsed', 'catwalk', 'stairwell'],
@@ -695,6 +728,16 @@ function applyRoomIdentity(grid: Uint8Array, rooms: Room[], seedNum: number, rng
     usedFeatures.add(feat);
   }
 
+  deriveRoomIdentity(rooms, seedNum, rng);
+}
+
+/**
+ * Derive every identity field that follows from a room's theme, shape and feature:
+ * height, atmosphere, event line, layout seed, signatures and prop plan.
+ * The base shell signature (footprint, shape, carve pattern and ceiling) is unique on
+ * its own, so no feature fallback can ever make two rooms build the same geometry.
+ */
+function deriveRoomIdentity(rooms: Room[], seedNum: number, rng: RNG): void {
   for (const room of rooms) {
     const [lo, hi] = FEATURE_CEIL[room.feature];
     room.ceiling = round2(lo + rng() * (hi - lo));
@@ -713,6 +756,7 @@ function applyRoomIdentity(grid: Uint8Array, rooms: Room[], seedNum: number, rng
   const usedLines = new Set<string>();
   const usedSeeds = new Set<number>();
   const usedSigs = new Set<string>();
+  const usedBases = new Set<string>();
   const usedPlans = new Set<string>();
   for (const room of rooms) {
     let ev = roomEventContent(room.theme, room.feature, 0);
@@ -727,11 +771,12 @@ function applyRoomIdentity(grid: Uint8Array, rooms: Room[], seedNum: number, rng
     let assigned = false;
     for (let tries = 0; tries < 96 && !assigned; tries++) {
       const localCarved = room.carved.slice().sort().join(';');
-      const sig = `${room.w}x${room.h}:${room.shape}:${room.feature}:${room.ceiling.toFixed(2)}:${localCarved}`;
+      const base = `${room.w}x${room.h}:${room.shape}:${room.ceiling.toFixed(2)}:${localCarved}`;
+      const sig = `${base}:${room.feature}`;
       let seed = (hashString(`ROOM::${seedNum}::${room.id}::${tries}`) ^ Math.floor(rng() * 0xffffffff)) >>> 0;
       if (seed === 0) seed = 1;
       if (usedSeeds.has(seed)) continue;
-      if (usedSigs.has(sig)) {
+      if (usedSigs.has(sig) || usedBases.has(base)) {
         room.ceiling = round2(clampVal(room.ceiling + (tries % 2 === 0 ? 0.05 : -0.1), 3.0, 4.95));
         continue;
       }
@@ -742,11 +787,245 @@ function applyRoomIdentity(grid: Uint8Array, rooms: Room[], seedNum: number, rng
       room.signature = sig;
       usedSeeds.add(seed);
       usedSigs.add(sig);
+      usedBases.add(base);
       usedPlans.add(pk);
       assigned = true;
     }
     if (!assigned) throw new GenerationError(`room identity collision in room ${room.id}`);
   }
+}
+
+/**
+ * Mirror of a feature builder's early checks and floor-cell claims against the final
+ * reserved cells and door clearances. Returns how many cells the builder will claim, or
+ * null when it cannot build this feature. Mirrors the builders in props.ts.
+ */
+export function featureClaimCount(
+  grid: Uint8Array,
+  room: Room,
+  feature: RoomFeature,
+  occupied: Set<string>,
+  blocked: Set<string>,
+): number | null {
+  const free = (x: number, z: number): boolean => {
+    if (x < 0 || z < 0 || x >= GRID || z >= GRID) return false;
+    if (tileAt(grid, x, z) !== Tile.Room) return false;
+    if (x === room.cx && z === room.cz) return false;
+    const key = `${x},${z}`;
+    return !occupied.has(key) && !blocked.has(key);
+  };
+  const hasFloor = (): boolean => {
+    for (let z = room.z; z < room.z + room.h; z++) {
+      for (let x = room.x; x < room.x + room.w; x++) if (tileAt(grid, x, z) === Tile.Room) return true;
+    }
+    return false;
+  };
+  const gx = Math.floor(room.wx / TILE);
+  const gz = Math.floor(room.wz / TILE);
+  switch (feature) {
+    case 'pillars': {
+      const offX = room.w >= 7 ? 2 : 1;
+      const offZ = room.h >= 6 ? 2 : 1;
+      let n = 0;
+      for (const dx of [-offX, offX]) for (const dz of [-offZ, offZ]) if (free(gx + dx, gz + dz)) n++;
+      if (n >= 2) return n;
+      let fallback = 0;
+      for (const dx of [-1, 1]) {
+        for (const dz of [-1, 0, 1]) {
+          if (free(gx + dx, gz + dz)) {
+            fallback++;
+            break;
+          }
+        }
+      }
+      return fallback > 0 ? fallback : null;
+    }
+    case 'suspended':
+      return hasFloor() ? 0 : null;
+    case 'flooded': {
+      if (!hasFloor()) return null;
+      // The sump pump claims the first free cell of its scan, if any.
+      for (const dx of [1, -1, 2, -2]) {
+        for (const dz of [1, -1, 0, 2, -2]) {
+          if (free(gx + dx, gz + dz)) return 1;
+        }
+      }
+      return 0;
+    }
+    case 'catwalk':
+      return room.ceiling - 1.42 >= 2.6 ? 0 : null;
+    case 'stairwell': {
+      const ax = room.w >= room.h;
+      const L = (ax ? room.w : room.h) * TILE;
+      const W = (ax ? room.h : room.w) * TILE;
+      const run = Math.min(4.3, L - 1.7);
+      if (run < 2.4) return null;
+      const aCenter = ax ? room.wx : room.wz;
+      const cCenter = ax ? room.wz : room.wx;
+      const lanes = W >= 3 * TILE - 0.2 ? [-1.02, 1.02] : [0, -0.85, 0.85];
+      const n = Math.ceil((run + 0.4) / TILE) + 1;
+      for (const dir of [1, -1] as const) {
+        for (const lane of lanes) {
+          const startEdge = dir > 0 ? aCenter - L / 2 + 0.4 : aCenter + L / 2 - 0.4;
+          const cells = new Set<string>();
+          let ok = true;
+          for (let k = 0; k <= n; k++) {
+            const along = startEdge + dir * Math.min(run, k * TILE + 0.4);
+            const wx = ax ? along : cCenter + lane;
+            const wz = ax ? cCenter + lane : along;
+            const cx = Math.floor(wx / TILE);
+            const cz = Math.floor(wz / TILE);
+            if (!free(cx, cz)) {
+              ok = false;
+              break;
+            }
+            cells.add(`${cx},${cz}`);
+          }
+          if (ok) return cells.size;
+        }
+      }
+      return null;
+    }
+    case 'collapsed': {
+      for (const sx of [-1, 1] as const) {
+        for (const sz of [-1, 1] as const) {
+          for (const inset of [0, 1]) {
+            const cx = sx < 0 ? room.x + inset : room.x + room.w - 1 - inset;
+            const cz = sz < 0 ? room.z + inset : room.z + room.h - 1 - inset;
+            if (free(cx, cz)) return 1;
+          }
+        }
+      }
+      return null;
+    }
+    case 'deadend': {
+      for (let z = room.z; z < room.z + room.h; z++) {
+        for (let x = room.x; x < room.x + room.w; x++) {
+          if (!free(x, z)) continue;
+          if (
+            tileAt(grid, x + 1, z) === Tile.Void ||
+            tileAt(grid, x - 1, z) === Tile.Void ||
+            tileAt(grid, x, z + 1) === Tile.Void ||
+            tileAt(grid, x, z - 1) === Tile.Void
+          ) {
+            return 1;
+          }
+        }
+      }
+      return null;
+    }
+  }
+}
+
+/** Whether a room's structural feature can be built with the final reserved cells and door clearances. */
+export function featureFeasible(
+  grid: Uint8Array,
+  room: Room,
+  feature: RoomFeature,
+  occupied: Set<string>,
+  blocked: Set<string>,
+): boolean {
+  return featureClaimCount(grid, room, feature, occupied, blocked) !== null;
+}
+
+/**
+ * Confirm every room's feature can be built against the final reserved cells.
+ * When a planned feature cannot be built, pick another feasible feature in theme
+ * preference order, keep at least six distinct features, and re-derive the identity
+ * fields. props.ts still records any fallback that might happen at build time.
+ */
+function resolveRoomFeatures(
+  grid: Uint8Array,
+  rooms: Room[],
+  reserved: Set<string>,
+  seedNum: number,
+  rng: RNG,
+): void {
+  const blocked = doorClearanceCells(rooms);
+  const openIn = (room: Room): number => {
+    let n = 0;
+    for (let z = room.z; z < room.z + room.h; z++) {
+      for (let x = room.x; x < room.x + room.w; x++) {
+        if (tileAt(grid, x, z) !== Tile.Room) continue;
+        if (x === room.cx && z === room.cz) continue;
+        const key = `${x},${z}`;
+        if (reserved.has(key) || blocked.has(key)) continue;
+        n++;
+      }
+    }
+    return n;
+  };
+  // A feature fits when it can be built and leaves at least one floor cell for a prop kit.
+  const fits = (room: Room, feature: RoomFeature): boolean => {
+    const claims = featureClaimCount(grid, room, feature, reserved, blocked);
+    return claims !== null && openIn(room) - claims >= 1;
+  };
+  const counts = new Map<RoomFeature, number>();
+  for (const r of rooms) counts.set(r.feature, (counts.get(r.feature) ?? 0) + 1);
+  let changed = false;
+  for (const room of rooms) {
+    if (fits(room, room.feature)) continue;
+    const prefs = FEATURE_PREFS[room.theme];
+    const alternatives = [
+      ...prefs.filter((f) => f !== room.feature),
+      ...ROOM_FEATURES.filter((f) => f !== room.feature && !prefs.includes(f)),
+    ];
+    const sole = (counts.get(room.feature) ?? 0) <= 1;
+    let best: RoomFeature | null = null;
+    let bestScore = -Infinity;
+    for (let i = 0; i < alternatives.length; i++) {
+      const f = alternatives[i];
+      if (!fits(room, f)) continue;
+      const use = counts.get(f) ?? 0;
+      let score = -use * 10 + (prefs.includes(f) ? 1 : 0) - i * 0.01;
+      // Do not drop a feature only this room uses while the target is already in use.
+      if (sole && use > 0) score -= 100;
+      if (score > bestScore) {
+        bestScore = score;
+        best = f;
+      }
+    }
+    if (!best) {
+      // No alternative leaves kit space: take the buildable feature that claims the fewest cells.
+      const buildable = alternatives
+        .map((f) => ({ f, claims: featureClaimCount(grid, room, f, reserved, blocked) }))
+        .filter((e): e is { f: RoomFeature; claims: number } => e.claims !== null)
+        .sort((a, b) => a.claims - b.claims);
+      best = buildable[0]?.f ?? null;
+    }
+    if (!best) continue;
+    counts.set(room.feature, (counts.get(room.feature) ?? 1) - 1);
+    room.feature = best;
+    counts.set(best, (counts.get(best) ?? 0) + 1);
+    changed = true;
+  }
+  // Restore feature diversity after substitutions: move duplicate rooms onto any missing
+  // feature they can build, as long as their current feature stays represented.
+  const distinct = new Set(rooms.map((r) => r.feature));
+  for (let pass = 0; pass < ROOM_FEATURES.length; pass++) {
+    let moved = false;
+    for (const missing of ROOM_FEATURES) {
+      if (distinct.has(missing)) continue;
+      const hosts = rooms
+        .filter((r) => (counts.get(r.feature) ?? 0) > 1 && fits(r, missing))
+        .sort((a, b) => {
+          // Prefer a host whose theme lists the missing feature earlier (keeps features on-theme).
+          const pa = FEATURE_PREFS[a.theme].indexOf(missing);
+          const pb = FEATURE_PREFS[b.theme].indexOf(missing);
+          return pa - pb || (counts.get(b.feature) ?? 0) - (counts.get(a.feature) ?? 0);
+        });
+      if (hosts.length === 0) continue;
+      const host = hosts[0];
+      counts.set(host.feature, (counts.get(host.feature) ?? 1) - 1);
+      host.feature = missing;
+      counts.set(missing, (counts.get(missing) ?? 0) + 1);
+      distinct.add(missing);
+      changed = true;
+      moved = true;
+    }
+    if (!moved) break;
+  }
+  if (changed) deriveRoomIdentity(rooms, seedNum, rng);
 }
 
 function carveCorridorBetween(grid: Uint8Array, rooms: RoomDraft[], a: number, b: number, rng: RNG, avoidRooms = false): boolean {
@@ -1052,7 +1331,9 @@ function generateAttempt(seedNum: number, rng: RNG): Omit<Layout, 'seed' | 'meta
     return rooms.some((r) => r.theme === theme && r.id !== startRoomId && r.id !== archiveRoomId);
   });
   for (const theme of echoThemes) {
-    const hosts = rooms.filter((r) => r.theme === theme && r.id !== startRoomId && r.id !== archiveRoomId);
+    const themeHosts = rooms.filter((r) => r.theme === theme && r.id !== startRoomId && r.id !== archiveRoomId);
+    const openHosts = themeHosts.filter((r) => placer.canFit(r));
+    const hosts = openHosts.length > 0 ? openHosts : themeHosts;
     if (hosts.length === 0) continue;
     const host = pick(rng, hosts);
     const spot = placer.floorSpot(host, rng);
@@ -1085,8 +1366,10 @@ function generateAttempt(seedNum: number, rng: RNG): Omit<Layout, 'seed' | 'meta
   };
   const noteRooms = rooms.filter((r) => r.id !== archiveRoomId);
   const pickNoteRoom = (): Room => {
-    const eligible = noteRooms.filter((r) => (noteCounts.get(r.id) ?? 0) < 2);
-    return pick(rng, eligible.length > 0 ? eligible : noteRooms);
+    const open = noteRooms.filter((r) => placer.canFit(r));
+    const pool = open.length > 0 ? open : noteRooms;
+    const eligible = pool.filter((r) => (noteCounts.get(r.id) ?? 0) < 2);
+    return pick(rng, eligible.length > 0 ? eligible : pool);
   };
   const notes: NoteSpec[] = [];
   notes.push(addNote('protocol', startRoom));
@@ -1105,8 +1388,11 @@ function generateAttempt(seedNum: number, rng: RNG): Omit<Layout, 'seed' | 'meta
   caches.push({ ...cacheSpot, id: 'cache-0' });
   const cacheRooms = shuffle(
     rng,
-    rooms.filter((r) => r.id !== archiveRoomId && r.id !== startRoomId),
+    rooms.filter((r) => r.id !== archiveRoomId && r.id !== startRoomId && placer.canFit(r)),
   );
+  if (cacheRooms.length === 0) {
+    cacheRooms.push(...rooms.filter((r) => r.id !== archiveRoomId && r.id !== startRoomId));
+  }
   for (let i = 0; i < cacheCount - 1; i++) {
     const room = cacheRooms[i % cacheRooms.length];
     const spot = placer.floorSpot(room, rng);
@@ -1124,9 +1410,13 @@ function generateAttempt(seedNum: number, rng: RNG): Omit<Layout, 'seed' | 'meta
     if (lockers.length >= lockerWanted) break;
     const inRoom = lockers.filter((l) => l.roomId === room.id).length;
     if (inRoom >= 2) continue;
+    if (!placer.canFit(room)) continue;
     const spot = placer.wallSpot(room, rng, true);
     lockers.push({ ...spot, id: `locker-${lockers.length}` });
   }
+
+  // 13. Feature feasibility against the final reserved cells, so every declared feature builds.
+  resolveRoomFeatures(grid, rooms, placer.reserved, seedNum, rng);
 
   return {
     seedNum,
@@ -1155,6 +1445,9 @@ function generateAttempt(seedNum: number, rng: RNG): Omit<Layout, 'seed' | 'meta
   };
 }
 
+/** Room cells an anchor placement must leave free for the structural feature and a prop kit. */
+const PROPS_KEEP_OPEN = 5;
+
 class Placer {
   readonly reserved = new Set<string>();
   private readonly blocked = new Set<string>();
@@ -1164,16 +1457,8 @@ class Placer {
 
   constructor(private readonly grid: Uint8Array, rooms: Room[]) {
     this.roomMap = new Map(rooms.map((r) => [r.id, r]));
-    // Doorways and their neighbours stay clear so no prop ever blocks a route.
-    for (const r of rooms) {
-      for (const door of r.doors) {
-        for (let dz = -1; dz <= 1; dz++) {
-          for (let dx = -1; dx <= 1; dx++) {
-            this.blocked.add(`${door.x + dx},${door.z + dz}`);
-          }
-        }
-      }
-    }
+    // Doorways and their wall neighbours stay clear so no prop ever blocks a route.
+    for (const key of doorClearanceCells(rooms)) this.blocked.add(key);
   }
 
   reserve(cx: number, cz: number): boolean {
@@ -1193,6 +1478,27 @@ class Placer {
     return x >= r.x && x < r.x + r.w && z >= r.z && z < r.z + r.h && tileAt(this.grid, x, z) === Tile.Room;
   }
 
+  /** Room floor cells that are free, not door-cleared and not the center: space left for props and kits. */
+  private openCount(r: Room): number {
+    let n = 0;
+    for (let z = r.z; z < r.z + r.h; z++) {
+      for (let x = r.x; x < r.x + r.w; x++) {
+        if (!this.isRoomCell(r, x, z)) continue;
+        if (x === r.cx && z === r.cz) continue;
+        const key = `${x},${z}`;
+        if (this.reserved.has(key) || this.blocked.has(key)) continue;
+        n++;
+      }
+    }
+    return n;
+  }
+
+  /** True when the room can host one more anchor and still keep PROPS_KEEP_OPEN cells free. */
+  canFit(roomOrId: Room | number): boolean {
+    const r = typeof roomOrId === 'number' ? this.room(roomOrId) : roomOrId;
+    return this.openCount(r) > PROPS_KEEP_OPEN;
+  }
+
   private usable(r: Room, allowBlocked = false): Cell[] {
     const out: Cell[] = [];
     for (let z = r.z; z < r.z + r.h; z++) {
@@ -1204,6 +1510,8 @@ class Placer {
         out.push({ x, z });
       }
     }
+    // Anchors must leave room for the structural feature and at least one prop kit.
+    if (!allowBlocked && out.length > 0 && !this.canFit(r)) return [];
     return out;
   }
 

@@ -18,7 +18,7 @@ PASS deep mode starts · deep
 PASS rebuild used low quality · low
 PASS pause opens
 PASS pause settings opens
-PASS quality switch rebuilds point cloud in place · low 29376 pts -> high 58045 pts
+PASS quality switch rebuilds point cloud in place · low 29411 pts -> high 58065 pts
 PASS settings returns to pause
 PASS resume returns to play
 PASS return to title works

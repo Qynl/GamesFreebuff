@@ -7,6 +7,9 @@ import {
   findRoomOfNote,
 } from './helpers';
 import {
+  doorClearanceCells,
+  featureClaimCount,
+  featureFeasible,
   generateLayout,
   hasLineOfSight,
   idx,
@@ -22,6 +25,33 @@ import {
 import { THEMES } from '../src/game/lore';
 
 const INF = 65535;
+
+/** Door clearances that props.ts keeps free, mirrored for the feasibility checks. */
+function blockedFor(layout: Layout): Set<string> {
+  return doorClearanceCells(layout.rooms);
+}
+
+/** Room cells left for props after anchors, door clearance and the centre cell are removed. */
+function freeCellsFor(layout: Layout, room: Layout['rooms'][number]): number {
+  const occupied = new Set(layout.reserved);
+  const blocked = blockedFor(layout);
+  let n = 0;
+  for (let z = room.z; z < room.z + room.h; z++) {
+    for (let x = room.x; x < room.x + room.w; x++) {
+      if (tileAt(layout.grid, x, z) !== Tile.Room) continue;
+      if (x === room.cx && z === room.cz) continue;
+      const key = `${x},${z}`;
+      if (occupied.has(key) || blocked.has(key)) continue;
+      n++;
+    }
+  }
+  return n;
+}
+
+/** Geometry signature of a room shell without its feature: footprint, shape, ceiling, carve. */
+function baseShell(r: { w: number; h: number; shape: string; ceiling: number; carved: string[] }): string {
+  return `${r.w}x${r.h}:${r.shape}:${r.ceiling.toFixed(2)}:${r.carved.slice().sort().join(';')}`;
+}
 
 function assertSpotInRoom(layout: Layout, spot: { x: number; z: number; roomId: number; cellX: number; cellZ: number }, label: string) {
   const r = layout.rooms[spot.roomId];
@@ -208,6 +238,7 @@ describe('procedural facility generator', () => {
       const rooms = l.rooms;
       expect(new Set(rooms.map((r) => r.layoutSeed)).size, `layout seeds unique in ${l.seed}`).toBe(rooms.length);
       expect(new Set(rooms.map((r) => r.signature)).size, `geometry signatures unique in ${l.seed}`).toBe(rooms.length);
+      expect(new Set(rooms.map(baseShell)).size, `base shells unique in ${l.seed}`).toBe(rooms.length);
       expect(new Set(rooms.map((r) => propPlanKey(r.theme, planRoomProps(r)))).size, `prop plans unique in ${l.seed}`).toBe(rooms.length);
       expect(new Set(rooms.map((r) => r.eventLine)).size, `event lines unique in ${l.seed}`).toBe(rooms.length);
       expect(new Set(rooms.map((r) => r.eventCaption)).size, `event captions unique in ${l.seed}`).toBeGreaterThanOrEqual(5);
@@ -274,6 +305,39 @@ describe('procedural facility generator', () => {
     });
     console.info(`[BLACKWATER-01 rooms]\n${rows.join('\n')}`);
     expect(new Set(l.rooms.map((r) => r.signature)).size).toBe(9);
+    expect(new Set(l.rooms.map(baseShell)).size).toBe(9);
+    const occupied = new Set(l.reserved);
+    const blocked = blockedFor(l);
+    for (const r of l.rooms) expect(featureFeasible(l.grid, r, r.feature, occupied, blocked), `room ${r.id} feature ${r.feature}`).toBe(true);
+  });
+
+  it('keeps every planned feature buildable and keeps floor space free for props over 150 seeds', () => {
+    let rooms = 0;
+    let minOpen = Infinity;
+    for (let i = 0; i < 150; i++) {
+      const l = generateLayout(`FEASIBLE-${i}`);
+      const occupied = new Set(l.reserved);
+      const blocked = blockedFor(l);
+      expect(new Set(l.rooms.map(baseShell)).size, `base shells unique in ${l.seed}`).toBe(l.rooms.length);
+      for (const r of l.rooms) {
+        rooms++;
+        expect(featureFeasible(l.grid, r, r.feature, occupied, blocked), `${l.seed} room ${r.id} feature ${r.feature}`).toBe(true);
+        // Every room's chosen feature must leave at least one free floor cell for a prop kit,
+        // even in small carved rooms with several doors and fixed anchors.
+        const claims = featureClaimCount(l.grid, r, r.feature, occupied, blocked);
+        expect(claims, `${l.seed} room ${r.id} feature claims`).not.toBeNull();
+        const open = freeCellsFor(l, r);
+        minOpen = Math.min(minOpen, open - (claims ?? 0));
+        expect(open - (claims ?? 0), `${l.seed} room ${r.id} free cells after feature claims (${claims})`).toBeGreaterThanOrEqual(1);
+        // Built records stay unset until props.ts actually builds the room.
+        expect(r.builtFeature).toBeNull();
+        expect(r.featureFallbackFrom).toBeNull();
+        expect(r.placedKits).toBeNull();
+        expect(r.builtSignature).toBeNull();
+      }
+    }
+    expect(rooms).toBe(150 * 9);
+    console.info(`[feasibility] min free cells left for kits after feature claims over 150 seeds: ${minOpen}`);
   });
 
   it('keeps grid-sized invariants intact', () => {

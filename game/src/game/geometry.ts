@@ -319,28 +319,6 @@ function triangleInRegion(pos: THREE.BufferAttribute, i: number, region: SampleR
   return cx >= region.minX && cx <= region.maxX && cz >= region.minZ && cz <= region.maxZ && cy <= region.maxY;
 }
 
-/** Triangle area inside a region box (used to apportion the point budget between rooms). */
-export function geometryAreaInRegion(geo: THREE.BufferGeometry, region: SampleRegion): number {
-  const pos = geo.getAttribute('position') as THREE.BufferAttribute | undefined;
-  if (!pos) return 0;
-  let area = 0;
-  for (let i = 0; i + 2 < pos.count; i += 3) {
-    if (!triangleInRegion(pos, i, region)) continue;
-    const x1 = pos.getX(i + 1) - pos.getX(i);
-    const y1 = pos.getY(i + 1) - pos.getY(i);
-    const z1 = pos.getZ(i + 1) - pos.getZ(i);
-    const x2 = pos.getX(i + 2) - pos.getX(i);
-    const y2 = pos.getY(i + 2) - pos.getY(i);
-    const z2 = pos.getZ(i + 2) - pos.getZ(i);
-    const cx = y1 * z2 - z1 * y2;
-    const cy = z1 * x2 - x1 * z2;
-    const cz = x1 * y2 - y1 * x2;
-    const a = 0.5 * Math.sqrt(cx * cx + cy * cy + cz * cz);
-    if (Number.isFinite(a)) area += a;
-  }
-  return area;
-}
-
 /**
  * Uniform area sampling of a non-indexed geometry, offset slightly along normals so the
  * additive points survive the depth test against the surface they came from.
