@@ -543,6 +543,59 @@ export class AudioEngine {
     this.noise({ dur: 1.8, freq: 1400, endFreq: 60, q: 0.8, gain: 0.12, color: 'white', reverb: 0.7 });
   }
 
+  scanLock(): void {
+    this.tone({ freq: 660, endFreq: 990, dur: 0.09, gain: 0.035, type: 'triangle', bus: 'ui', reverb: 0.25 });
+    this.tone({ freq: 990, endFreq: 1320, dur: 0.14, gain: 0.03, type: 'sine', bus: 'ui', reverb: 0.3, delay: 0.08 });
+    this.noise({ dur: 0.18, freq: 2400, endFreq: 900, q: 1.2, gain: 0.018, color: 'white', bus: 'ui', reverb: 0.2, delay: 0.02 });
+  }
+
+  knock(pan = 0, gain = 0.12, delay = 0): void {
+    this.tone({ freq: 110, endFreq: 62, dur: 0.16, gain, type: 'sine', pan, reverb: 0.6, delay });
+    this.noise({ dur: 0.12, freq: 420, endFreq: 180, q: 1.4, gain: gain * 0.8, color: 'brown', pan, reverb: 0.65, delay });
+    this.noise({ dur: 0.03, freq: 2200, q: 2, gain: gain * 0.25, color: 'white', pan, reverb: 0.5, delay: delay + 0.005 });
+  }
+
+  musicBox(pan = 0, gain = 0.07): void {
+    // Slow, detuned lullaby phrase in a minor key.
+    const notes = [659.3, 587.3, 523.3, 493.9, 440.0, 392.0, 440.0, 493.9];
+    notes.forEach((f, i) => {
+      const d = i * 0.34;
+      this.tone({ freq: f, endFreq: f * 0.985, dur: 0.42, gain: gain * (0.8 + (i % 2) * 0.2), type: 'triangle', pan, reverb: 0.85, delay: d, attack: 0.01 });
+      this.tone({ freq: f * 2.01, dur: 0.22, gain: gain * 0.22, type: 'sine', pan, reverb: 0.8, delay: d + 0.01 });
+    });
+  }
+
+  steam(pan = 0, gain = 0.1): void {
+    this.noise({ dur: 1.1, freq: 3200, endFreq: 1400, q: 0.9, gain, color: 'white', pan, reverb: 0.5, attack: 0.08 });
+    this.noise({ dur: 0.9, freq: 900, endFreq: 500, q: 0.7, gain: gain * 0.5, color: 'brown', pan, reverb: 0.45, delay: 0.05, attack: 0.1 });
+  }
+
+  rustle(pan = 0, gain = 0.08): void {
+    for (let i = 0; i < 5; i++) {
+      this.noise({ dur: 0.12 + Math.random() * 0.1, freq: 1400 + Math.random() * 1600, endFreq: 700, q: 1.6, gain: gain * (0.5 + Math.random() * 0.5), color: 'white', pan, reverb: 0.45, delay: i * 0.11 + Math.random() * 0.04, attack: 0.03 });
+    }
+  }
+
+  intercomCrackle(pan = 0, gain = 0.08): void {
+    this.noise({ dur: 0.5, freq: 2100, endFreq: 1200, q: 2.4, gain, color: 'white', pan, reverb: 0.5 });
+    this.tone({ freq: 880, dur: 0.12, gain: gain * 0.5, type: 'square', pan, reverb: 0.4, delay: 0.04 });
+    this.tone({ freq: 660, dur: 0.2, gain: gain * 0.4, type: 'square', pan, reverb: 0.4, delay: 0.2 });
+    this.noise({ dur: 0.3, freq: 1500, endFreq: 800, q: 2, gain: gain * 0.6, color: 'white', pan, reverb: 0.45, delay: 0.42 });
+  }
+
+  stepsBehind(pan = 0, gain = 0.1): void {
+    for (let i = 0; i < 4; i++) {
+      const d = i * 0.42;
+      this.tone({ freq: 58, endFreq: 38, dur: 0.14, gain: gain * (0.8 + i * 0.08), type: 'sine', pan, reverb: 0.5, delay: d });
+      this.noise({ dur: 0.1, freq: 240, q: 0.9, gain: gain * 0.6, color: 'brown', pan, reverb: 0.55, delay: d + 0.01 });
+    }
+  }
+
+  glimpseOut(): void {
+    this.tone({ freq: 520, endFreq: 90, dur: 0.5, gain: 0.06, type: 'sine', reverb: 0.7 });
+    this.noise({ dur: 0.4, freq: 1800, endFreq: 300, q: 1.2, gain: 0.05, color: 'white', reverb: 0.7, delay: 0.03 });
+  }
+
   stopAllTransient(): void {
     if (!this.ctx) return;
     // No persistent sources to stop except buses; sound events are short lived.

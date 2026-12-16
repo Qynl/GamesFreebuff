@@ -26,7 +26,7 @@ import { StillEntity } from './entity';
 import { PostFX } from './postfx';
 import { buildTextureLibrary, type TextureLibrary } from './textures';
 import { Atmosphere, makeBeamMaterial } from './effects';
-import { createStillRig, type StillRig } from './stillModel';
+import { createStillRig, STILL_METRICS, type StillRig } from './stillModel';
 import { audio } from './audio';
 import {
   GameUI,
@@ -55,6 +55,7 @@ import {
   ECHO_CONTENT,
   ENDINGS,
   GHOST_HUD,
+  ROOM_EVENTS,
   SCARE_CAPTIONS,
   THEMES,
   THEME_LABEL,
@@ -118,7 +119,7 @@ interface PerfState {
 const MODE_LABEL: Record<Difficulty, string> = { guided: 'GUIDED', field: 'FIELD', deep: 'DEEP' };
 const QUALITIES: Quality[] = ['low', 'medium', 'high', 'ultra'];
 const MODES: Difficulty[] = ['guided', 'field', 'deep'];
-const POINT_BUDGET: Record<Quality, number> = { ultra: 48000, high: 34000, medium: 20000, low: 11000 };
+const POINT_BUDGET: Record<Quality, number> = { ultra: 88000, high: 62000, medium: 40000, low: 24000 };
 const MODE_TUNING: Record<Difficulty, { pulseCost: number; torchDrain: number; regen: number; regenDelay: number; cacheBoost: number }> = {
   guided: { pulseCost: 7, torchDrain: 0.19, regen: 2.0, regenDelay: 6.5, cacheBoost: 40 },
   field: { pulseCost: 8, torchDrain: 0.22, regen: 1.6, regenDelay: 8, cacheBoost: 35 },
@@ -200,6 +201,7 @@ export class Game {
   private battery = 100;
   private composure = 100;
   private torchOn = true;
+  private torchDebugScale = 1;
   private pulseCooldown = 0;
   private pulsesFired = 0;
   private breakerOn = false;
@@ -219,6 +221,16 @@ export class Game {
   private lastDamageAt = -100;
   private lastSeeStillLineAt = -100;
   private nextScareAt = 20;
+  private scareBag: string[] = [];
+  private lastScareKind = '';
+  private surveyedRooms = new Set<number>();
+  private visitedRooms = new Set<number>();
+  private themeEventUsed = new Set<number>();
+  private pendingThemeEvent: { roomId: number; at: number } | null = null;
+  private roomStayTime = 0;
+  private roomStayId = -1;
+  private glimpseCooldownUntil = 0;
+  private readonly tmpFwd = new THREE.Vector3();
   private nextWhisperAt = 10;
   private nextGhostHudAt = 0;
   private markerPingUntil = 0;
@@ -659,7 +671,8 @@ export class Game {
       a.pulseTimer = 4.2 + a.rng() * 2.4;
     }
 
-    lidar.update(dt, this.camera.position, this.titleNow, this.postfx!.pixelRatio);
+    this.camera.getWorldDirection(this.tmpFwd);
+    lidar.update(dt, this.camera.position, this.titleNow, this.postfx!.pixelRatio, this.tmpFwd);
     const ps = lidar.pulse;
     let radius = -1;
     let intensity = 0;
@@ -814,6 +827,7 @@ export class Game {
         onAttack: (damage) => this.onStillAttack(damage),
         onStun: () => this.onStillStun(),
         onChaseStart: () => this.onStillChaseStart(),
+        onGlimpseEnd: (observed) => this.onStillGlimpseEnd(observed),
       },
       layout.seedNum,
     );
@@ -839,6 +853,8 @@ export class Game {
 
     this.world!.forceLampFlicker(layout.startRoomId, 0, 0);
     this.world!.lidar.primeAt(this.camera.position, 4, 0.45);
+    const startRoom = this.world!.roomAt(spawn.x, spawn.z);
+    if (startRoom) this.markRoomSurveyed(startRoom, true);
     player.requestLock();
   }
 
@@ -866,6 +882,15 @@ export class Game {
     this.lastDamageAt = -100;
     this.lastSeeStillLineAt = -100;
     this.nextScareAt = 17 + this.sessionRng() * 8;
+    this.scareBag = [];
+    this.lastScareKind = '';
+    this.surveyedRooms = new Set();
+    this.visitedRooms = new Set();
+    this.themeEventUsed = new Set();
+    this.pendingThemeEvent = null;
+    this.roomStayTime = 0;
+    this.roomStayId = -1;
+    this.glimpseCooldownUntil = 0;
     this.nextWhisperAt = 8 + this.sessionRng() * 7;
     this.nextGhostHudAt = 0;
     this.markerPingUntil = 0;
@@ -993,6 +1018,7 @@ export class Game {
           });
         }
         this.updateDiscovery();
+        this.updateRooms(dt);
         this.updateScares(dt);
         this.updateWarnings();
         this.updateFlashlight(dt);
@@ -1051,7 +1077,8 @@ export class Game {
     const postfx = this.postfx;
     if (!world || !postfx) return;
     const lidar = world.lidar;
-    lidar.update(dt, this.camera.position, this.simNow, postfx.pixelRatio);
+    this.camera.getWorldDirection(this.tmpFwd);
+    lidar.update(dt, this.camera.position, this.simNow, postfx.pixelRatio, this.tmpFwd);
     const ps = lidar.pulse;
     let radius = -1;
     let intensity = 0;
@@ -1101,6 +1128,7 @@ export class Game {
       target = TORCH_INTENSITY * (low ? 0.72 : 1) * flick;
       if (this.settings.reducedFlashes) target = Math.max(target, TORCH_INTENSITY * 0.72);
     }
+    target *= this.torchDebugScale;
     this.flashlight.intensity += (target - this.flashlight.intensity) * Math.min(1, dt * 12);
     const beamPower = this.phase === 'playing' ? clamp(this.flashlight.intensity / TORCH_INTENSITY, 0, 1.25) : 0;
     if (this.torchBeamMat) {
@@ -1769,6 +1797,8 @@ export class Game {
     if (!this.settings.reducedMotion) this.player.addTrauma(0.1);
     this.screenFlash = Math.max(this.screenFlash, 0.26);
     this.pingDiscoveries();
+    const room = this.world.roomAt(this.player.x, this.player.z);
+    if (room) this.markRoomSurveyed(room);
     if (this.still) {
       this.still.repel(origin, this.world, this.world.lidar, this.simNow, this.player);
     }
@@ -1818,7 +1848,7 @@ export class Game {
     const contact = !still || !still.active || still.stalkLevel < 1 ? 'NO RETURN' : still.state === 'stunned' ? 'DISRUPTED' : `${Math.round(still.distanceToPlayer)} M · ${still.state.toUpperCase()}`;
     this.enterModalBlock();
     this.ui.openMap(
-      { siteName: this.layout.meta.siteName, seed: this.layout.seed, objective: obj.label, archive, contact, rooms: this.layout.rooms.length },
+      { siteName: this.layout.meta.siteName, seed: this.layout.seed, objective: obj.label, archive, contact, rooms: this.layout.rooms.length, surveyed: this.surveyedRooms.size },
       (ctx, canvas) => this.drawMap(ctx, canvas),
     );
   }
@@ -1835,7 +1865,7 @@ export class Game {
     return false;
   }
 
-  private triggerGhostScare(mode: 'ahead' | 'behind' | 'side', ghostMode: 'gaze' | 'stand' | 'rush' = 'stand'): boolean {
+  private triggerGhostScare(mode: 'ahead' | 'behind' | 'side', ghostMode: 'gaze' | 'stand' | 'rush' = 'stand', scale = 1): boolean {
     const p = this.player;
     const world = this.world;
     const atmo = this.atmosphere;
@@ -1870,7 +1900,7 @@ export class Game {
           this.screenFlash = Math.max(this.screenFlash, 0.22);
           this.forcedGlitch = Math.max(this.forcedGlitch, 0.45);
         } else {
-          atmo.spawnGhost(x, z, ghostMode, { life: ghostMode === 'gaze' ? 2.8 : 2.3, scale: 1.0 });
+          atmo.spawnGhost(x, z, ghostMode, { life: ghostMode === 'gaze' ? 2.8 : 2.3, scale });
           audio.whisper(off === 0 ? 0.05 : Math.sign(off) * 0.5, 0.09);
           p.addTrauma(ghostMode === 'gaze' ? 0.12 : 0.18);
         }
@@ -1888,8 +1918,8 @@ export class Game {
     const chasing = !!(still && still.active && still.state === 'chase');
     if (!chasing && this.simNow >= this.nextScareAt) {
       const multiplier = this.composure < 40 ? 0.74 : 1;
-      this.nextScareAt = this.simNow + (14 + this.runRng() * 17) * multiplier;
-      this.ambientScare();
+      this.nextScareAt = this.simNow + (11 + this.runRng() * 12) * multiplier;
+      this.nextAmbientScare();
     }
     if (this.simNow >= this.nextWhisperAt) {
       this.nextWhisperAt = this.simNow + 9 + this.runRng() * 11;
@@ -1909,46 +1939,243 @@ export class Game {
     }
   }
 
-  private ambientScare(): void {
-    const p = this.player;
-    const world = this.world;
-    if (!p || !world) return;
-    const r = this.runRng();
-    const aggressive = this.lockdown || (this.still?.stalkLevel ?? 0) >= 2;
-    if (aggressive && r < 0.26) {
-      if (this.triggerGhostScare('ahead', 'rush')) {
-        this.ui.toast('IT RUSHED THE RETURN', 2.6);
+  /** Shuffle-bag so each ambient scare kind fires once before any repeats. */
+  private refillScareBag(): void {
+    const bag = ['blackout', 'lightKill', 'ghostAhead', 'ghostGaze', 'rush', 'whisperSweep', 'glimpse', 'hudGhost', 'stepsBehind'];
+    for (let i = bag.length - 1; i > 0; i--) {
+      const j = Math.floor(this.runRng() * (i + 1)) % (i + 1);
+      [bag[i], bag[j]] = [bag[j], bag[i]];
+    }
+    if (bag[0] === this.lastScareKind) {
+      const swap = 1 + (Math.floor(this.runRng() * (bag.length - 1)) % (bag.length - 1));
+      [bag[0], bag[swap]] = [bag[swap], bag[0]];
+    }
+    this.scareBag = bag;
+  }
+
+  private nextAmbientScare(): void {
+    if (this.scareBag.length === 0) this.refillScareBag();
+    let guard = 0;
+    while (this.scareBag.length > 0 && guard++ < 12) {
+      const kind = this.scareBag.pop()!;
+      if (kind === this.lastScareKind && this.scareBag.length > 0) {
+        this.scareBag.unshift(kind);
+        continue;
+      }
+      if (this.runScareKind(kind)) {
+        this.lastScareKind = kind;
         return;
       }
     }
-    if (r < 0.44) {
-      const rid = world.roomAt(p.x, p.z)?.id ?? -1;
-      world.forceLampFlicker(rid, this.simNow, 1.4);
-      audio.flicker();
-      audio.bang(this.runRng() * 1.4 - 0.7, 0.07);
-      this.ui.toast(SCARE_CAPTIONS[Math.floor(this.runRng() * 6) % 6], 2.8);
-      p.addTrauma(0.1);
-      return;
-    }
-    if (r < 0.72) {
-      const gm = this.runRng() < 0.44 ? 'gaze' : 'stand';
-      const ok = this.triggerGhostScare('ahead', gm);
-      if (ok) {
-        this.ui.toast(this.runRng() < 0.5 ? 'A SHAPE HOLDS IN THE RETURN' : 'SOMETHING STOOD WHERE THE WALL ENDS', 2.8);
+    this.runScareKind('lightKill');
+  }
+
+  private runScareKind(kind: string): boolean {
+    const p = this.player;
+    const world = this.world;
+    const still = this.still;
+    if (!p || !world) return false;
+    const pan = this.runRng() * 1.4 - 0.7;
+    const roomId = world.roomAt(p.x, p.z)?.id ?? -1;
+    switch (kind) {
+      case 'blackout': {
+        world.blackout(this.simNow, 2.0 + this.runRng() * 1.4);
+        audio.flicker();
+        audio.bang(pan, 0.08);
+        this.ui.toast('THE LIGHTS DIE', 2.6);
+        p.addTrauma(0.18);
+        this.forcedGlitch = Math.max(this.forcedGlitch, 0.3);
+        return true;
       }
+      case 'lightKill': {
+        world.forceLampFlicker(roomId, this.simNow, 1.5);
+        audio.flicker();
+        audio.bang(pan, 0.07);
+        this.ui.toast(SCARE_CAPTIONS[Math.floor(this.runRng() * SCARE_CAPTIONS.length) % SCARE_CAPTIONS.length], 2.8);
+        p.addTrauma(0.1);
+        return true;
+      }
+      case 'ghostAhead': {
+        const gm = this.runRng() < 0.5 ? 'gaze' : 'stand';
+        const ok = this.triggerGhostScare('ahead', gm);
+        if (ok) this.ui.toast(this.runRng() < 0.5 ? 'A SHAPE HOLDS IN THE RETURN' : 'SOMETHING STOOD WHERE THE WALL ENDS', 2.8);
+        return ok;
+      }
+      case 'ghostGaze': {
+        const ok = this.triggerGhostScare(this.runRng() < 0.5 ? 'ahead' : 'side', 'gaze');
+        if (ok) this.ui.toast('IT IS LOOKING AT YOU', 2.6);
+        return ok;
+      }
+      case 'rush': {
+        const ok = this.triggerGhostScare('ahead', 'rush');
+        if (ok) this.ui.toast('IT RUSHED THE RETURN', 2.6);
+        return ok;
+      }
+      case 'whisperSweep': {
+        audio.whisper(pan, 0.12);
+        audio.radioBurst(pan * 0.6);
+        const line = WHISPERS[Math.floor(this.runRng() * WHISPERS.length) % WHISPERS.length];
+        this.ui.queueComms('UNKNOWN CARRIER', line, 3.1);
+        this.forcedGlitch = Math.max(this.forcedGlitch, 0.2);
+        p.addTrauma(0.06);
+        return true;
+      }
+      case 'glimpse': {
+        if (!still || this.simNow < this.glimpseCooldownUntil || still.isGlimpsing || still.state === 'stunned' || still.state === 'retreat') return false;
+        if (still.active && still.state === 'chase') return false;
+        if (!still.forceGlimpse(world, p, 2.6 + this.runRng() * 0.8)) return false;
+        this.glimpseCooldownUntil = this.simNow + 36;
+        audio.stinger(0.22);
+        audio.whisper(0, 0.08);
+        this.ui.toast('SOMETHING STANDS IN THE RETURN', 2.8);
+        this.forcedGlitch = Math.max(this.forcedGlitch, 0.16);
+        return true;
+      }
+      case 'hudGhost': {
+        this.ui.toast(GHOST_HUD[Math.floor(this.runRng() * GHOST_HUD.length) % GHOST_HUD.length], 3.4);
+        this.forcedGlitch = Math.max(this.forcedGlitch, 0.38);
+        audio.radioBurst(pan);
+        p.addTrauma(0.08);
+        return true;
+      }
+      case 'stepsBehind': {
+        audio.stepsBehind(-pan * 0.8, 0.1);
+        this.ui.toast('FOOTSTEPS · NOT YOURS', 2.6);
+        p.addTrauma(0.12);
+        return true;
+      }
+      default:
+        return false;
+    }
+  }
+
+  /** Room visits, scanner surveys and one-shot theme events. */
+  private updateRooms(dt: number): void {
+    const L = this.layout;
+    const p = this.player;
+    const world = this.world;
+    if (!L || !p || !world) return;
+    const room = world.roomAt(p.x, p.z);
+    if (!room) {
+      this.pendingThemeEvent = null;
+      this.roomStayId = -1;
+      this.roomStayTime = 0;
       return;
     }
-    if (r < 0.88) {
-      audio.bang(this.runRng() * 1.4 - 0.7, 0.1);
-      audio.doorCreak(this.runRng() * 1.2 - 0.6, 0.06);
-      this.ui.toast(SCARE_CAPTIONS[4], 2.8);
-      p.addTrauma(0.11);
-      return;
+    if (this.roomStayId !== room.id) {
+      this.roomStayId = room.id;
+      this.roomStayTime = 0;
+      if (!this.visitedRooms.has(room.id)) {
+        this.visitedRooms.add(room.id);
+        if (room.id !== L.startRoomId && !this.themeEventUsed.has(room.id) && this.runRng() < 0.72) {
+          this.pendingThemeEvent = { roomId: room.id, at: this.simNow + 1.4 + this.runRng() * 2.2 };
+        }
+      }
+    } else {
+      this.roomStayTime += dt;
     }
-    this.ui.toast(GHOST_HUD[Math.floor(this.runRng() * GHOST_HUD.length) % GHOST_HUD.length], 3.4);
-    this.forcedGlitch = Math.max(this.forcedGlitch, 0.38);
-    audio.radioBurst(this.runRng() * 1.2 - 0.6);
-    p.addTrauma(0.08);
+    if (!this.surveyedRooms.has(room.id)) {
+      const pulseHere = world.lidar.pulse.active && Math.hypot(world.lidar.pulse.origin.x - p.x, world.lidar.pulse.origin.z - p.z) < 30;
+      if (pulseHere || this.roomStayTime > 4.2) this.markRoomSurveyed(room);
+    }
+    if (this.pendingThemeEvent) {
+      if (this.pendingThemeEvent.roomId !== room.id) {
+        this.pendingThemeEvent = null;
+      } else if (this.simNow >= this.pendingThemeEvent.at) {
+        const id = this.pendingThemeEvent.roomId;
+        this.pendingThemeEvent = null;
+        const chasing = !!(this.still && this.still.active && this.still.state === 'chase');
+        if (!chasing && !this.dead && !this.extracting) {
+          this.themeEventUsed.add(id);
+          this.runThemeEvent(room);
+        }
+      }
+    }
+  }
+
+  private markRoomSurveyed(room: Room, silent = false): void {
+    if (this.surveyedRooms.has(room.id)) return;
+    this.surveyedRooms.add(room.id);
+    this.discovered.add(`room:${room.id}`);
+    const lidar = this.world?.lidar;
+    if (!lidar) return;
+    lidar.primeRect(room.minX, room.maxX, room.minZ, room.maxZ, 0.9);
+    if (silent) return;
+    const n = lidar.countInRect(room.minX, room.maxX, room.minZ, room.maxZ);
+    this.say(`SCANNER // ${room.name.toUpperCase()} MAPPED · ${n.toLocaleString('en-US')} RETURNS`, false, 3.4);
+    this.ui.toast(`${room.name.toUpperCase()} · MEASURED`, 2.2);
+    audio.scanLock();
+    if (this.runRng() < 0.22 && this.simNow > 8) {
+      if (this.runRng() < 0.5) {
+        this.triggerGhostScare('ahead', 'gaze');
+      } else if (
+        this.still &&
+        this.simNow >= this.glimpseCooldownUntil &&
+        !this.still.isGlimpsing &&
+        this.still.state !== 'stunned' &&
+        this.still.state !== 'retreat' &&
+        !(this.still.active && this.still.state === 'chase')
+      ) {
+        if (this.still.forceGlimpse(this.world!, this.player!, 2.4)) this.glimpseCooldownUntil = this.simNow + 36;
+      }
+    }
+  }
+
+  private runThemeEvent(room: Room): void {
+    const p = this.player;
+    const world = this.world;
+    const atmo = this.atmosphere;
+    if (!p || !world || !atmo) return;
+    const ev = ROOM_EVENTS[room.theme];
+    const pan = this.runRng() * 1.2 - 0.6;
+    this.say(ev.line, false, 3.8);
+    this.ui.toast(ev.caption, 2.8);
+    this.forcedGlitch = Math.max(this.forcedGlitch, 0.18);
+    p.addTrauma(0.14);
+    switch (room.theme) {
+      case 'intake':
+        audio.intercomCrackle(pan, 0.09);
+        this.triggerGhostScare('ahead', 'gaze');
+        break;
+      case 'lab':
+        audio.knock(pan, 0.16, 0);
+        audio.knock(pan * 0.8, 0.14, 0.42);
+        audio.knock(pan * 1.1, 0.17, 0.86);
+        this.triggerGhostScare('ahead', 'stand');
+        break;
+      case 'hydro':
+        world.forceLampFlicker(room.id, this.simNow, 1.9);
+        audio.rustle(pan, 0.11);
+        this.triggerGhostScare('ahead', 'stand', 0.72);
+        break;
+      case 'dorm':
+        audio.musicBox(pan, 0.075);
+        world.forceLampFlicker(room.id, this.simNow, 2.4);
+        this.triggerGhostScare('ahead', 'gaze');
+        break;
+      case 'chapel':
+        audio.whisper(pan, 0.12);
+        audio.stinger(0.3);
+        this.triggerGhostScare('ahead', 'gaze');
+        this.forcedGlitch = Math.max(this.forcedGlitch, 0.4);
+        break;
+      case 'utility':
+        audio.steam(pan, 0.11);
+        audio.knock(pan, 0.15, 0.5);
+        this.triggerGhostScare('ahead', 'rush');
+        break;
+    }
+  }
+
+  private onStillGlimpseEnd(observed: boolean): void {
+    if (observed) {
+      this.ui.toast('IT WAS NEVER THERE', 2.4);
+      this.forcedGlitch = Math.max(this.forcedGlitch, 0.35);
+      audio.glimpseOut();
+      this.player?.addTrauma(0.25);
+    } else {
+      audio.whisper(0, 0.06);
+    }
   }
 
   private updateWarnings(): void {
@@ -2114,8 +2341,8 @@ export class Game {
     rig.root.frustumCulled = false;
     rig.setCloud(0, 0x9fefff);
     world.scene.add(rig.root);
-    const key = new THREE.PointLight(0xd8eef4, 0, 9, 1.7);
-    key.position.set(0.28, 3.1, 1.0);
+    const key = new THREE.PointLight(0xffe2c4, 0, 9, 1.7);
+    key.position.set(0.22, 3.02, 0.8);
     rig.root.add(key);
     const rim = new THREE.PointLight(0x69d9ff, 0, 8, 1.7);
     rim.position.set(-0.95, 3.35, -0.3);
@@ -2289,19 +2516,19 @@ export class Game {
       -1.4 + lunge * 0.72 + Math.sin(t * 6.6 + 1.2) * 0.025 * amp,
       new THREE.Vector3(),
     );
-    this.solveArmIK(rig.armR, rig.elbowR, 0.67, 0.67, wristR, 0.45, -0.85, 0.1);
-    this.solveArmIK(rig.armL, rig.elbowL, 0.63, 0.65, wristL, -0.45, -0.85, 0.1);
+    this.solveArmIK(rig.armR, rig.elbowR, STILL_METRICS.armRUpper, STILL_METRICS.armRFore, wristR, 0.45, -0.85, 0.1);
+    this.solveArmIK(rig.armL, rig.elbowL, STILL_METRICS.armLUpper, STILL_METRICS.armLFore, wristL, -0.45, -0.85, 0.1);
 
     rig.setTime(t * 2.2 + this.simNow * 3.0);
     rig.setShimmer(0.85 + 0.35 * energy);
     rig.setRim(0.9 + 0.3 * energy);
     rig.setCloud(0.2 + 0.16 * energy, 0x9fefff);
-    rig.eyeMat.emissiveIntensity = 1.15 + 0.5 * energy + Math.sin(t * 23.0) * 0.14 * amp;
-    rig.bodyMat.emissiveIntensity = 0.38 + 0.2 * energy;
+    rig.eyeMat.emissiveIntensity = 0.14 + 0.08 * energy + Math.sin(t * 23.0) * 0.03 * amp;
+    rig.bodyMat.emissiveIntensity = 0.05 + 0.08 * energy;
 
     // Lights ride with the rig in its local space.
-    if (this.scareKey) this.scareKey.intensity = 1.55 * energy;
-    if (this.scareRim) this.scareRim.intensity = 2.3 * energy;
+    if (this.scareKey) this.scareKey.intensity = 3.8 * energy;
+    if (this.scareRim) this.scareRim.intensity = 2.6 * energy;
 
     // Torch dims under the creature.
     this.flashlight.intensity *= 1 - 0.965 * energy;
@@ -2683,7 +2910,7 @@ export class Game {
     void tune;
     return {
       siteName: L.meta.siteName,
-      roomName: room ? room.name : 'SERVICE PASSAGE',
+      roomName: room ? `${room.name}${this.surveyedRooms.has(room.id) ? ' · MEASURED' : ' · UNMEASURED'}` : 'SERVICE PASSAGE',
       objectiveLabel: objective.label,
       objectiveDetail: objective.detail,
       objectiveProgress: objective.progress,
@@ -2815,9 +3042,10 @@ export class Game {
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     for (const r of L.rooms) {
+      const mapped = this.surveyedRooms.has(r.id);
       ctx.font = '600 10px "IBM Plex Mono", monospace';
-      ctx.fillStyle = 'rgba(236,230,214,0.62)';
-      const label = r.name.toUpperCase();
+      ctx.fillStyle = mapped ? 'rgba(236,230,214,0.72)' : 'rgba(140,243,255,0.3)';
+      const label = mapped ? r.name.toUpperCase() : 'UNMEASURED';
       ctx.fillText(label, (r.wx / TILE) * s, (r.wz / TILE) * s, r.w * s - 8);
     }
 
@@ -3346,6 +3574,11 @@ export class Game {
       pulseCooldown: +this.pulseCooldown.toFixed(2),
       pulseActive: !!w?.lidar.pulse.active,
       pulsesFired: this.pulsesFired,
+      surveyed: this.surveyedRooms.size,
+      surveyedRooms: [...this.surveyedRooms].sort((a, b) => a - b),
+      visitedRooms: [...this.visitedRooms].sort((a, b) => a - b),
+      themeEvents: [...this.themeEventUsed].sort((a, b) => a - b),
+      scareBag: [...this.scareBag],
       breakerOn: this.breakerOn,
       beaconsOn: [...this.beaconsOn],
       lockdown: this.lockdown,
@@ -3369,6 +3602,7 @@ export class Game {
             distance: +s.distanceToPlayer.toFixed(2),
             observed: s.observed,
             visible: s.root.visible,
+            glimpse: s.isGlimpsing,
           }
         : null,
       jumpscare: {
@@ -3382,6 +3616,7 @@ export class Game {
             colliders: w.buildStats.colliders,
             activeLights: w.activeLightCount,
             ghosts: this.atmosphere?.activeGhostCount ?? 0,
+            blackout: this.simNow < w.blackoutUntil,
           }
         : null,
       render: {
@@ -3524,6 +3759,36 @@ export class Game {
           case 'glitch':
             g.forcedGlitch = 1;
             return true;
+          case 'blackout':
+            return g.runScareKind('blackout');
+          case 'glimpse':
+            g.glimpseCooldownUntil = 0;
+            return g.runScareKind('glimpse');
+          case 'steps':
+            return g.runScareKind('stepsBehind');
+          case 'musicbox':
+            audio.musicBox(0.1, 0.09);
+            return true;
+          case 'knock':
+            audio.knock(0.1, 0.16, 0);
+            audio.knock(-0.1, 0.14, 0.42);
+            audio.knock(0.05, 0.17, 0.86);
+            return true;
+          case 'steam':
+            audio.steam(0.1, 0.12);
+            return true;
+          case 'rustle':
+            audio.rustle(0.1, 0.12);
+            return true;
+          case 'intercom':
+            audio.intercomCrackle(0.1, 0.1);
+            return true;
+          case 'theme': {
+            const r = g.world?.roomAt(g.player?.x ?? 0, g.player?.z ?? 0);
+            if (!r) return false;
+            g.runThemeEvent(r);
+            return true;
+          }
           case 'attack':
             g.onStillAttack(45);
             return true;
@@ -3609,6 +3874,53 @@ export class Game {
         },
         setStillObserved: (on: boolean) => {
           g.still?.forceObserved(on);
+        },
+        setStillCloud: (v: number | null) => {
+          g.still?.setCloudOverride(v);
+        },
+        surveyAll: () => {
+          const L = g.layout;
+          if (!L) return 0;
+          for (const r of L.rooms) g.markRoomSurveyed(r, true);
+          return g.surveyedRooms.size;
+        },
+        surveyRoom: (id: number) => {
+          const r = g.layout?.rooms.find((x) => x.id === id);
+          if (r) g.markRoomSurveyed(r);
+        },
+        forceGlimpse: (life = 2.8) => {
+          if (!g.still || !g.world || !g.player) return false;
+          return g.still.forceGlimpse(g.world, g.player, life);
+        },
+        themeEvent: (theme?: string) => {
+          const L = g.layout;
+          if (!L) return false;
+          const r = theme ? L.rooms.find((x) => x.theme === theme) : g.world?.roomAt(g.player?.x ?? 0, g.player?.z ?? 0);
+          if (!r) return false;
+          g.runThemeEvent(r);
+          return true;
+        },
+        nextScare: () => {
+          g.nextAmbientScare();
+          return g.lastScareKind;
+        },
+        clearGhosts: () => {
+          g.atmosphere?.clearGhosts();
+        },
+        clearPulse: () => {
+          const p = g.world?.lidar.pulse;
+          if (p) {
+            p.active = false;
+            p.radius = 0;
+            p.age = 0;
+          }
+          g.pulseCooldown = 0;
+        },
+        stillFlat: (on: boolean) => {
+          g.still?.setFlatPreview(on);
+        },
+        torchPower: (v: number) => {
+          g.torchDebugScale = clamp(v, 0, 2);
         },
         freezeSim: (on: boolean) => {
           g.simFrozen = on;

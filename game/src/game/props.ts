@@ -129,11 +129,29 @@ export function buildArchitecture(b: WorldBuilder, layout: Layout): void {
     [0, 1],
     [0, -1],
   ];
+  // Upper walls take a finish per room theme so each place has its own colour and mood.
+  const themeWall: Record<Theme, BucketKey> = {
+    intake: 'plaster',
+    lab: 'plasterLab',
+    hydro: 'plasterHydro',
+    dorm: 'plasterDorm',
+    chapel: 'plasterChapel',
+    utility: 'plasterUtility',
+  };
+  const wallBucket = new Array<BucketKey>(GRID * GRID).fill('plaster');
+  for (const room of layout.rooms) {
+    for (let z = room.z; z < room.z + room.h; z++) {
+      for (let x = room.x; x < room.x + room.w; x++) {
+        if (x >= 0 && z >= 0 && x < GRID && z < GRID) wallBucket[z * GRID + x] = themeWall[room.theme];
+      }
+    }
+  }
   for (let z = 0; z < GRID; z++) {
     for (let x = 0; x < GRID; x++) {
       const t = tileAt(grid, x, z);
       if (t === 0) continue;
       const h = t === 2 ? CORRIDOR_H : ROOM_H;
+      const upperKey: BucketKey = t === 2 ? 'plaster' : wallBucket[z * GRID + x];
       const { x: wx, z: wz } = cellCenter(x, z);
       b.addBox('floor', TILE, 0.08, TILE, wx, -0.04, wz, { uv: 0.29 });
       b.addBox('ceiling', TILE, 0.12, TILE, wx, h + 0.06, wz, { uv: 0.22 });
@@ -154,7 +172,7 @@ export function buildArchitecture(b: WorldBuilder, layout: Layout): void {
           const bx = wx + dx * (TILE / 2);
           const cx = bx + dx * (WALL_T / 2);
           b.addBox('concrete', WALL_T, lowerH, TILE + 0.02, cx, lowerH / 2, wz, { uv: 0.3 });
-          b.addBox('plaster', WALL_T, upperH, TILE + 0.02, cx, lowerH + upperH / 2, wz, { uv: 0.3 });
+          b.addBox(upperKey, WALL_T, upperH, TILE + 0.02, cx, lowerH + upperH / 2, wz, { uv: 0.3 });
           const fx = bx - dx * 0.03;
           b.addBox('trimMetal', 0.06, 0.09, TILE, fx, lowerH, wz, { uv: 0.6 });
           b.addBox('darkMetal', 0.075, 0.24, TILE, fx, 0.12, wz, { uv: 0.6 });
@@ -173,7 +191,7 @@ export function buildArchitecture(b: WorldBuilder, layout: Layout): void {
           const bz = wz + dz * (TILE / 2);
           const cz = bz + dz * (WALL_T / 2);
           b.addBox('concrete', TILE + 0.02, lowerH, WALL_T, wx, lowerH / 2, cz, { uv: 0.3 });
-          b.addBox('plaster', TILE + 0.02, upperH, WALL_T, wx, lowerH + upperH / 2, cz, { uv: 0.3 });
+          b.addBox(upperKey, TILE + 0.02, upperH, WALL_T, wx, lowerH + upperH / 2, cz, { uv: 0.3 });
           const fz = bz - dz * 0.03;
           b.addBox('trimMetal', TILE, 0.09, 0.06, wx, lowerH, fz, { uv: 0.6 });
           b.addBox('darkMetal', TILE, 0.24, 0.075, wx, 0.12, fz, { uv: 0.6 });

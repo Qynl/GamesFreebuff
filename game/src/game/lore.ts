@@ -214,6 +214,10 @@ export const WHISPERS = [
   '...don’t blink...',
   '...one of us is late...',
   '...put the light down...',
+  '...you missed a room...',
+  '...count the returns...',
+  '...it is already inside...',
+  '...do not map me...',
 ];
 
 export const GHOST_HUD = [
@@ -223,6 +227,8 @@ export const GHOST_HUD = [
   'YOU ARE NOT THE FIRST SURVEYOR',
   'IT IS IN THE ROOM YOU JUST LEFT',
   'THE LIFT REMEMBERS YOU',
+  'ROOM 0 DOES NOT EXIST',
+  'THE SCANNER IS COUNTING YOU',
 ];
 
 export const ENDINGS = {
@@ -260,4 +266,34 @@ export const SCARE_CAPTIONS = [
   'For one frame, the corridor has one more shadow.',
   'Footsteps. Not yours.',
   'The lamp forgets how to stay on.',
+  'A door you closed is open again.',
+  'The air pressure drops. Something entered the passage.',
 ];
+
+/** One scripted scare per room theme, fired once on the first visit. */
+export const ROOM_EVENTS: Record<Theme, { line: string; caption: string }> = {
+  intake: {
+    line: 'INTERCOM // ...survey team, report to intake. Survey team, report.',
+    caption: 'THE INTERCOM CLICKS ON BY ITSELF',
+  },
+  lab: {
+    line: 'SCANNER // Three impacts. Glass, or bone. Not yours.',
+    caption: 'SOMETHING KNOCKS FROM INSIDE THE COLD ROOM',
+  },
+  hydro: {
+    line: 'SCANNER // The growth moved against the fan. There is no wind.',
+    caption: 'SOMETHING CROUCHES BETWEEN THE BEDS',
+  },
+  dorm: {
+    line: 'SCANNER // A music box, winding down. The bunks are empty.',
+    caption: 'A LULLABY FROM THE EMPTY BUNKS',
+  },
+  chapel: {
+    line: 'SCANNER // Four returns in the pews. You are alone.',
+    caption: 'THE VIGIL IS STILL WATCHING',
+  },
+  utility: {
+    line: 'SCANNER // Pressure spike. Something walked through the steam.',
+    caption: 'THE PIPES SCREAM AND THEN STOP',
+  },
+};

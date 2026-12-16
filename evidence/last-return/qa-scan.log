@@ -1,0 +1,24 @@
+PASS layout has hydro and chapel rooms · hydro,dorm,utility,chapel,dorm,lab,chapel,intake,hydro
+PASS world point budget raised at low · 22467 points
+PASS start room is measured · surveyed 7
+PASS HUD room shows measured state · INTAKE · LIFT · MEASURED
+PASS pulse in hydro room maps it · surveyed 0,7
+PASS hydro room has scanner returns · pulse true
+PASS pulse in chapel room maps it · surveyed 0,3,7
+PASS two rooms mapped by pulses · 3 / 9
+PASS map opens
+PASS map lists measured room count · 3 / 9
+PASS map marks unmapped rooms
+PASS surveyAll maps every room · 9 / 9
+PASS blackout scare fires · blackout true
+PASS all six theme events run
+PASS apparition places in view
+PASS apparition is held by the stare · dist 8 m
+PASS apparition stays frozen while observed · 8 -> 8
+PASS pulse dissolves the apparition · glimpse false
+PASS scare bag cycles distinct kinds · 9 distinct: whisperSweep > ghostAhead > blackout > hudGhost > glimpse > rush > stepsBehind > ghostGaze > lightKill
+PASS scare bag avoids immediate repeats · repeats 0
+PASS new audio / theme scare triggers respond
+PASS no console errors · 0 logs
+LOGS count=0
+FAILURES 0

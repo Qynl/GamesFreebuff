@@ -8,6 +8,11 @@ import type { TexKey, TextureLibrary } from './textures';
 export type BucketKey =
   | 'concrete'
   | 'plaster'
+  | 'plasterLab'
+  | 'plasterHydro'
+  | 'plasterDorm'
+  | 'plasterChapel'
+  | 'plasterUtility'
   | 'floor'
   | 'trimMetal'
   | 'darkMetal'
@@ -39,6 +44,12 @@ export interface BucketDef {
 export const BUCKET_DEFS: Record<BucketKey, BucketDef> = {
   concrete: { tex: 'concrete', color: 0x9aa3a0, roughness: 0.82, metalness: 0.02, bumpScale: 0.9, pointColor: [0.5, 0.58, 0.6], castShadow: true, receiveShadow: true },
   plaster: { tex: 'plaster', color: 0xb0ad9e, roughness: 0.9, metalness: 0.0, bumpScale: 0.75, pointColor: [0.56, 0.56, 0.5], castShadow: true, receiveShadow: true },
+  // Per-theme upper wall finishes so rooms read as different places, not one repeated corridor.
+  plasterLab: { tex: 'plaster', color: 0x92aaa9, roughness: 0.84, metalness: 0.0, bumpScale: 0.7, pointColor: [0.45, 0.6, 0.62], castShadow: true, receiveShadow: true },
+  plasterHydro: { tex: 'plaster', color: 0x7d917a, roughness: 0.92, metalness: 0.0, bumpScale: 0.85, pointColor: [0.38, 0.52, 0.4], castShadow: true, receiveShadow: true },
+  plasterDorm: { tex: 'plaster', color: 0xa08d80, roughness: 0.92, metalness: 0.0, bumpScale: 0.7, pointColor: [0.55, 0.47, 0.42], castShadow: true, receiveShadow: true },
+  plasterChapel: { tex: 'plaster', color: 0x7c6352, roughness: 0.9, metalness: 0.0, bumpScale: 0.8, pointColor: [0.5, 0.38, 0.3], castShadow: true, receiveShadow: true },
+  plasterUtility: { tex: 'plaster', color: 0x7e8682, roughness: 0.88, metalness: 0.02, bumpScale: 0.9, pointColor: [0.42, 0.47, 0.46], castShadow: true, receiveShadow: true },
   floor: { tex: 'floor', color: 0x8d9797, roughness: 0.62, metalness: 0.04, bumpScale: 0.7, pointColor: [0.36, 0.44, 0.47], castShadow: false, receiveShadow: true },
   ceiling: { tex: 'concrete', color: 0x66706f, roughness: 0.9, metalness: 0.02, bumpScale: 0.8, pointColor: [0.18, 0.22, 0.24], castShadow: false, receiveShadow: true },
   trimMetal: { tex: 'metal', color: 0x7e8a88, roughness: 0.44, metalness: 0.72, bumpScale: 0.45, pointColor: [0.5, 0.62, 0.64], castShadow: true, receiveShadow: true },

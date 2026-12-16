@@ -270,6 +270,7 @@ export class World {
   private coreTaken = false;
   private now = 0;
   private beaconStates = [false, false, false];
+  blackoutUntil = 0;
 
   constructor(
     layout: Layout,
@@ -293,7 +294,7 @@ export class World {
     const scene = new THREE.Scene();
     scene.name = `Site_${layout.meta.siteCode}`;
     scene.background = new THREE.Color(0x030608);
-    scene.fog = new THREE.FogExp2(0x04080b, 0.029);
+    scene.fog = new THREE.FogExp2(0x04080b, 0.032);
     this.scene = scene;
 
     this.hemisphere = new THREE.HemisphereLight(0x7d96a3, 0x0d1012, 0.52);
@@ -576,7 +577,7 @@ export class World {
     this.pointGeos = Object.entries(built.geometries) as Array<[BucketKey, THREE.BufferGeometry]>;
     const sampled = this.samplePointCloud(pointBudget);
     this.pointSample = sampled.sample;
-    this.lidar = new LidarSystem(this.pointSample, { seed: layout.seedNum, pointSize: 2.5 });
+    this.lidar = new LidarSystem(this.pointSample, this.lidarOpts(this.pointSample));
     scene.add(this.lidar.points);
     this.buildStats = {
       drawCalls: 0,
@@ -609,9 +610,15 @@ export class World {
     this.scene.remove(this.lidar.points);
     this.lidar.dispose();
     this.pointSample = sample;
-    this.lidar = new LidarSystem(sample, { seed: this.layout.seedNum, pointSize: 2.5 });
+    this.lidar = new LidarSystem(sample, this.lidarOpts(sample));
     this.scene.add(this.lidar.points);
     this.buildStats.points = sample.count;
+  }
+
+  /** More points need less per-point energy: keep the surveyed/white-hot look readable at every tier. */
+  private lidarOpts(sample: PointSample): { seed: number; pointSize: number; gain: number } {
+    const gain = clamp(Math.sqrt(24000 / Math.max(1, sample.count)), 0.42, 1.15);
+    return { seed: this.layout.seedNum, gain, pointSize: 2.9 * (0.62 + 0.38 * gain) };
   }
 
   private collectLampDefs(): LampDef[] {
@@ -637,7 +644,8 @@ export class World {
       positions.forEach((p, idx) => {
         const isStart = room.id === this.layout.startRoomId;
         // Start room always has at least one working warm lamp so the opening frame reads.
-        const working = isStart ? idx === 0 || rng() < 0.85 : rng() < 0.82;
+        // Other rooms fail more often now: darkness is the default, the scanner is the light.
+        const working = isStart ? idx === 0 || rng() < 0.8 : rng() < 0.68;
         const roll = rng();
         const flicker = !working ? 0 : roll < 0.14 ? 2 : roll < 0.44 ? 1 : 0;
         const maxW = room.w * TILE - 2.4;
@@ -649,7 +657,7 @@ export class World {
           z: p.z,
           axis: p.axis,
           color: light.color,
-          intensity: light.intensity * (area >= 34 ? 0.78 : 1),
+          intensity: light.intensity * 0.84 * (area >= 34 ? 0.78 : 1),
           distance: light.distance,
           working,
           flicker: isStart && idx === 0 ? 0 : flicker,
@@ -672,7 +680,7 @@ export class World {
       const c = corridorCells[i];
       const p = cellCenter(c.x, c.z);
       const alongX = tileAt(this.layout.grid, c.x + 1, c.z) === Tile.Corridor || tileAt(this.layout.grid, c.x - 1, c.z) === Tile.Corridor;
-      const working = rng() < 0.76;
+      const working = rng() < 0.6;
       const roll = rng();
       const flicker = !working ? 0 : roll < 0.26 ? 2 : roll < 0.6 ? 1 : 0;
       defs.push({
@@ -682,7 +690,7 @@ export class World {
         z: p.z,
         axis: alongX ? 'x' : 'z',
         color: 0xffc98b,
-        intensity: 17,
+        intensity: 15,
         distance: 11.5,
         working,
         flicker,
@@ -740,6 +748,11 @@ export class World {
     }
   }
 
+  /** Cut every practical lamps for a moment. Beacons and the anomaly core keep burning. */
+  blackout(now: number, duration = 2.2): void {
+    this.blackoutUntil = Math.max(this.blackoutUntil, now + duration);
+  }
+
   roomAt(x: number, z: number): Room | null {
     const cx = Math.floor(x / TILE);
     const cz = Math.floor(z / TILE);
@@ -789,6 +802,7 @@ export class World {
     }
 
     // Per-lamp state, flicker and emissive updates.
+    const blackout = t < this.blackoutUntil;
     const candidates: Array<{ lamp: Lamp; dist2: number }> = [];
     for (const lamp of this.lamps) {
       let on = lamp.working;
@@ -823,6 +837,14 @@ export class World {
         if (state.lockdown) {
           // Lockdown lamps breathe together.
           mult *= 0.86 + 0.14 * Math.sin(t * 2.4);
+        }
+        if (blackout) {
+          // Reduced-flash mode dims instead of cutting to full black.
+          if (state.reducedFlashes) mult *= 0.35;
+          else {
+            on = false;
+            mult = 0;
+          }
         }
       }
       if (state.reducedFlashes && lamp.flicker > 0 && on) mult = Math.max(mult, 0.82);

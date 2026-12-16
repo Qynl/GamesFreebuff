@@ -82,7 +82,7 @@ Each echo shows a short vignette, then adds its title to the survey archive.
 
 ## The Still — rules and AI
 
-- **Physical:** 2.55 m tall, gaunt, matte void body with cyan-white point cloud revealed under scan. Pinprick eyes, elongated jaw, long fingers. No gore.
+- **Physical:** about 2.7 m tall, gaunt and hunched, grey-green mottled skin with ribs, a scoliotic spine and joint creases, a low skull-like head with a heavy brow, deep sockets, a nasal cavity and a wide torn maw, dark wet eyes that catch light instead of glowing, long arms with clawed fingers, and a cyan-white point cloud that brightens under scan, when stunned or when close. No gore.
 - **Observation:** frozen while inside the central 26° of the camera view with clear line of sight, or while a recent LiDAR return is on it. When not observed, it navigates the grid toward the player.
 - **Stalk state:** speed 0.9–1.3 m/s (mode-dependent), prefers edge-of-fog appearances. It periodically relocates to an unseen cell 8–14 m from the player.
 - **Chase state:** triggered within 6.5 m or by loud sprinting at close range. Speed 2.9–3.8 m/s, slowed to 0.7 m/s while observed until it is within 3.2 m.
@@ -93,12 +93,20 @@ Each echo shows a short vignette, then adds its title to the survey archive.
 - **Composure:** 0–100. Drains near the Still, regenerates after 8 s away from it. Beacons restore 40. At low composure the image warps, the heartbeat rises and the HUD loses signal.
 - **Escalation:** breaker wakes it; first beacon starts stalking; second beacon adds relocations and a scripted apparition; third beacon starts lockdown with faster movement, red lamps and louder audio.
 
+## Scanner survey (final pass)
+
+- The LiDAR pulse reaches 42 m and the measured points remain as a ghostly map of the room. A forward scan fan also resolves surfaces in front of the lens between pulses.
+- Each room starts **UNMEASURED**. A pulse inside a room, or staying in it for a few seconds while the sweep runs, marks it **MEASURED**: its points brighten, the HUD adds `· MEASURED`, the map names it instead of showing `UNMEASURED`, and the scanner reports the return count.
+- Point density rises with quality (24k / 40k / 62k / 88k). A density gain keeps high tiers readable instead of washing the room out.
+
 ## Scare direction
 
 - Opening 30 s: no threat, only wind, drips, distant metal, flickering tube, and small scanner tells. One early chair/object shift when the player looks away.
 - Scripted beats: breaker blackout, first beacon silhouette, second beacon corridor apparition with whisper, third beacon red lockdown and announcement.
-- Ambient events on a cooldown: lamp flicker, radio whisper panned to one side, apparition at a corridor end that dissolves if looked at directly, props nudged while in an unobserved room, HUD ghost text.
-- Sound is the primary scare: synthesised wind, room drone, adaptive heartbeat, directional entity footsteps, scanner chirp, pulse echo, distant bangs, stinger cluster.
+- Ambient scares use a shuffle-bag so nine kinds appear once each before any repeat: lights-blackout, lamp kill, ahead shape, gaze shape, rush, whisper sweep, a scripted Still apparition, HUD ghost text and footsteps behind.
+- First visit to a room can fire one theme event: intercom and a watching shape (intake), three knocks (lab), lamp flicker and a crouched shape (hydro), a music box and lamp kill (dorm), a whisper, stinger and glitch (chapel), steam and a rush (utility).
+- The scripted apparition stands in clear view and stays frozen while stared at; it vanishes when a pulse lands, attention breaks or a few seconds pass. Mapping a room can also reveal a shape or the apparition.
+- Sound is the primary scare: synthesised wind, room drone, adaptive heartbeat, directional entity footsteps, scanner chirp, pulse echo, distant bangs, stinger cluster, knocks, music box, steam, rustle, intercom crackle and footsteps behind.
 
 ## Endings
 

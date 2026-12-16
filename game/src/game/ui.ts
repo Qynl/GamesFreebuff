@@ -937,7 +937,7 @@ export class GameUI {
 
   // ------------------------------------------------------------------ map
 
-  openMap(info: { siteName: string; seed: string; objective: string; archive: string; contact: string; rooms: number }, draw: (ctx: CanvasRenderingContext2D, canvas: HTMLCanvasElement) => void): void {
+  openMap(info: { siteName: string; seed: string; objective: string; archive: string; contact: string; rooms: number; surveyed: number }, draw: (ctx: CanvasRenderingContext2D, canvas: HTMLCanvasElement) => void): void {
     const html = `
       <button class="modal-x" type="button" data-action="close" aria-label="Close map">×</button>
       <span class="modal-kicker">SCHEMATIC RETURN · ${esc(info.seed)}</span>
@@ -946,12 +946,12 @@ export class GameUI {
         <div class="map-frame"><canvas id="map-canvas" width="720" height="720" aria-label="Generated floor plan"></canvas></div>
         <div class="map-side">
           <h3>${esc(info.siteName)}</h3>
-          <p>Every survey builds a different facility. Thick lines are measured walls. Soft fills are rooms. Your heading and task markers update as you walk.</p>
+          <p>Every survey builds a different facility. Thick lines are measured walls. Rooms stay unnamed until the scanner maps them: fire a pulse inside a room, or hold position while the forward sweep resolves it.</p>
           <ul class="map-list">
             <li><span>Current task</span><b>${esc(info.objective)}</b></li>
             <li><span>Archive</span><b>${esc(info.archive)}</b></li>
             <li><span>Contact</span><b>${esc(info.contact)}</b></li>
-            <li><span>Rooms</span><b>${info.rooms} mapped</b></li>
+            <li><span>Rooms</span><b>${info.surveyed} / ${info.rooms} measured</b></li>
           </ul>
           <div class="map-legend">
             <span><i class="lg-player"></i>YOU</span>

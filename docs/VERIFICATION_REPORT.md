@@ -2,6 +2,65 @@
 
 Date: 2026-12-16. Seed for scripted checks: `BLACKWATER-01` unless stated. Evidence is in `evidence/last-return/`. Raw QA transcripts are saved as `evidence/last-return/qa-*.log`.
 
+## Final Still / scanner / scare pass (latest; supersedes build-specific numbers below)
+
+Final bundle: `assets/index-BDdkUOfT.js` (875.78 kB, 239.97 kB gzip) and `assets/index-BBRWMhX2.css` (46.38 kB, 10.39 kB gzip). All checks in this section ran against this bundle.
+
+### What changed
+
+- **Still model:** the head SDF was rebuilt for a low skull-like cranium, heavy overhanging brow, deep eye sockets, a nasal cavity, sunken cheeks, a wide torn mouth cavity and a hanging lower jaw; the body is gaunter with a scoliotic spine, five uneven rib pairs, clavicles, hip bones, joint creases and separate radius/ulna ridges. Eyes are dark wet spheres with low emissive values (0.10–0.20 in the world, 0.14–0.22 in the jumpscare), not lamps. The surface cloud is 2,000 points of 0.02 size at a lower per-point alpha, and the world Still's cloud, rim and cloud-level values were rebalanced so it reads in both dark and lit rooms. The rig exports `STILL_METRICS`, used by the jumpscare IK so the claw reach matches the longer arms. The jumpscare key light is warm (3.8) and the rim 2.6, so the face reads without a blue wash.
+- **LiDAR:** point budgets raised to low 24k / medium 40k / high 62k / ultra 88k; pulse radius 42 m and duration 1.08 s; scanned points persist and decay slowly; a forward scan fan builds a measured surface in front of the lens between pulses. A density gain (`uGain`) lowers per-point brightness as the point count rises, so high tiers do not white out. Rooms are tracked as measured/unmeasured: a pulse inside a room (or staying in it for 4.2 s) marks it mapped, fast-primes its points and fires a scanner comms line with the return count. The HUD shows `· MEASURED` / `· UNMEASURED`; the map names mapped rooms and shows `UNMEASURED` for the rest; the modal reports `x / 9 measured`.
+- **Scares:** the random-only ambient scare is replaced by a shuffle-bag of nine distinct kinds (blackout, lamp kill, ahead ghost, gaze ghost, rush, whisper sweep, scripted Still apparition, HUD ghost, footsteps behind) that fires each once per bag with no immediate repeat. Each room theme has a one-shot event on first visit (intercom + gaze ghost, three knocks + stand ghost, lamp flicker + rustle + crouched ghost, music box + lamp kill + gaze ghost, whisper + stinger + gaze ghost + glitch, steam + knock + rush ghost). A scripted apparition (`StillEntity.forceGlimpse`) appears in view, stays while stared at and dissolves when a pulse lands or attention breaks. New synthesized cues: knock, music box, steam, rustle, intercom crackle, footsteps behind, scan lock, glimpse out. `World.blackout()` darks lamps for a short window.
+
+### Final checks (all 0 console errors/warnings)
+
+| Check | Result |
+| --- | --- |
+| `npm test` | 4 / 4 tests pass (9 rooms, 6 themes, generator statistics) |
+| `npm run typecheck` | Pass, 0 errors |
+| `npm run build` | Pass, bundle above |
+| `qa-core.mjs` | 34 / 34 pass (`qa-core.log`) |
+| `qa-still.mjs` | 12 / 12 pass (`qa-still.log`) |
+| `qa-ui.mjs` | 25 / 25 pass (`qa-ui.log`; low 22,393 → high 53,092 points on a quality switch) |
+| `qa-mobile.mjs` | 11 / 11 pass (`qa-mobile.log`) |
+| `qa-scan.mjs` | 22 / 22 pass (`qa-scan.log`): start room measured, pulses map the hydro and chapel rooms, map lists 3 / 9, `surveyAll` 9 / 9, blackout, all six theme events, apparition holds while observed and dissolves under a pulse, all nine scare kinds drawn with no immediate repeat, new sound triggers respond |
+| `bench.mjs` | Completed, 0 console issues (`bench.json`) |
+
+`qa-scan.mjs` is new in this pass and exercises the scanner survey, room mapping, apparition and scare-bag contracts; it uses debug hooks (`surveyAll`, `forceGlimpse`, `themeEvent`, `nextScare`, `clearGhosts`) and real `q` key presses.
+
+### Bench (SwiftShader, `?adaptive=0`)
+
+| Tier | Viewport | Frames in 4 s | Avg frame | p95 frame | Draw calls | Triangles | World points |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| low | 960 x 540 | 13 | 378.19 ms | 966.6 ms | 91 | 71,135 | 22,467 |
+| medium | 1280 x 720 | 6 | 732.33 ms | 1499.9 ms | 91 | 71,135 | 35,309 |
+| high | 1280 x 720 | 3 | 1571.3 ms | 3216.5 ms | 280 | 223,318 | 53,245 |
+
+High is slower than the previous pass on this CPU renderer (53k points instead of 30k); this is not a real-GPU measurement.
+
+### Evidence recaptured and viewed on the final bundle
+
+- `after-corridor.png` (high 1280 x 720): intake/corridor, measured floor and wall points, wet reflection, `INTAKE · LIFT · MEASURED`.
+- `after-still-mid.png` (high, 4.9 m): a thin skeletal cyan figure with a skull-like head standing in the intake room (passed on `try 2` after a cleared-canvas retry with refreeze).
+- `after-still-close.png` (high, 2.9 m, chase, chase glitch cleared): gaunt pale body with ribcage, long arms, skull face and open bright maw, cyan cloud.
+- `after-jumpscare.png` (high, held progress 0.42): skull face with a huge maw and long teeth, dark sockets, asymmetric eyes, both clawed hands, glitch rows, chromatic fringing and the red frame caption.
+- `after-pulse-hydro.png` and `after-pulse-chapel.png` (high): pulse wavefront plus measured walls in two different themed rooms, HUD `· MEASURED`. These were recaptured after the `uGain` fix; the first high-tier captures were white-outs.
+- `after-map.png` (high): Reliquary, Hydroponics and Intake · Lift named; six rooms `UNMEASURED`; `3 / 9 measured`.
+- `after-glimpse.png` (high): the Still standing in the Staff Quarters doorway as a cyan point-cloud apparition; HUD `STAFF QUARTERS · UNMEASURED`.
+- `after-theme-dorm.png` (high): Staff Quarters with two pale point-cloud apparitions and the `A LULLABY FROM THE EMPTY BUNKS` toast.
+- `50-locker.png`, `51-still.png`, `52-jumpscare.png` were regenerated by `qa-still` on the final bundle.
+- `shots-realism.mjs` now passes a refreeze callback for the mid-range shot too; a cleared canvas at 937 kB was replaced by a 1.39 MB frame on try 2.
+
+### Honest gaps after this pass
+
+- The Still is still a stylised procedural sculpt, not photoreal: the skull-like head is smooth on the crown, the teeth are simple pegs, hands/fingers are thin tubes, the body surface is soft clay at 0.015 m voxels, and the torso cloud covers some rib detail at close range. The jumpscare eye catchlight can still read as a small bright dot at some progress values.
+- The scare director is deterministic in variety (shuffle bag, theme events), but the scripted apparition and theme events were verified through hooks, not by a full human playthrough. Whether the pacing feels right over 8–15 minutes was not measured.
+- Audio was not listened to; the new cues run without console errors only.
+- High quality on SwiftShader is about 0.6 fps; real-GPU performance, phones and a 60 fps jumpscare were not verified.
+- The map `UNMEASURED` text and the new HUD suffix were checked in high-quality captures and QA snapshots, not on a phone-sized viewport after this change (the mobile layout suite itself passes 11 / 11).
+
+Everything below this section is the prior pass's record and keeps its own bundle names, counts and evidence; where it differs from this section, this section is current.
+
 ## Automated tests and build
 
 | Check | Command | Result |

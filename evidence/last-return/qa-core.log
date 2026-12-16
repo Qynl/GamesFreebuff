@@ -1,9 +1,9 @@
 PASS title visible
 PASS run starts · Vale Field Station / BLACKWATER-01
-PASS world generated · {"points":12189,"triangles":39800,"colliders":59,"activeLights":5,"ghosts":0}
+PASS world generated · {"points":22467,"triangles":39800,"colliders":59,"activeLights":5,"ghosts":0,"blackout":false}
 PASS HUD visible
 PASS torch on
-PASS WASD moves player · 2.19 m
+PASS WASD moves player · 2.20 m
 PASS Q fires LiDAR pulse · battery 99.8 -> 91.8
 PASS pulse costs cell · 91.8
 PASS breaker prompt
@@ -29,7 +29,7 @@ PASS pause resumes
 PASS echo count reaches ending threshold · 5/5
 PASS extraction ends run
 PASS summary opens
-SUMMARY {"title":"Last Return","rank":"S","stats":"TIME00:10ECHOES5 / 5FIELD NOTES1 / 8CACHES1 / 3PULSES FIRED1MODEFIELD SITEVale Field Station SEEDBLACKWATER-01"}
+SUMMARY {"title":"Last Return","rank":"S","stats":"TIME00:09ECHOES5 / 5FIELD NOTES1 / 8CACHES1 / 3PULSES FIRED1MODEFIELD SITEVale Field Station SEEDBLACKWATER-01"}
 PASS Last Return ending · Last Return
 PASS rank awarded · S
 PASS save persisted · archive 6 runs 1

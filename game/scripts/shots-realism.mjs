@@ -61,6 +61,17 @@ await page.evaluate(() => {
   const st = window.__LR.snapshot().still;
   window.__LR.lookAt(st.x, 1.6, st.z);
 });
+const refreeze = async () => {
+  await page.evaluate(() => window.__LR.debug.freezeSim?.(false));
+  await page.waitForTimeout(100);
+  await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
+  await page.evaluate(() => {
+    window.__LR.debug.clearDread?.();
+    window.__LR.debug.freezeSim?.(true);
+  });
+  await page.waitForTimeout(250);
+  await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
+};
 // Let two real frames run so the new pose and camera are drawn, then freeze simulation so the
 // slow software renderer cannot let the Still walk into the lens mid-screenshot.
 await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
@@ -69,7 +80,7 @@ await page.waitForTimeout(250);
 // Two more rendered frames while frozen: guarantees the canvas holds the frozen pose, not a cleared buffer.
 await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
 console.log('still mid', JSON.stringify((await snap(page)).still));
-console.log('still-mid ms', await solidShot(page, `${prefix}-still-mid`));
+console.log('still-mid ms', await solidShot(page, `${prefix}-still-mid`, 1000000, refreeze));
 await page.evaluate(() => window.__LR.debug.freezeSim?.(false));
 
 // Close range: the creature is right in front of the lens.
@@ -93,18 +104,7 @@ await page.evaluate(() => {
 await page.waitForTimeout(250);
 await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
 console.log('still close', JSON.stringify((await snap(page)).still));
-const refreeze = async () => {
-  await page.evaluate(() => window.__LR.debug.freezeSim?.(false));
-  await page.waitForTimeout(100);
-  await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
-  await page.evaluate(() => {
-    window.__LR.debug.clearDread?.();
-    window.__LR.debug.freezeSim?.(true);
-  });
-  await page.waitForTimeout(250);
-  await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
-};
-console.log('still-close ms', await solidShot(page, `${prefix}-still-close`, 1100000, refreeze));
+console.log('still-close ms', await solidShot(page, `${prefix}-still-close`, 1000000, refreeze));
 await page.evaluate(() => window.__LR.debug.freezeSim?.(false));
 
 // Jumpscare frame.
