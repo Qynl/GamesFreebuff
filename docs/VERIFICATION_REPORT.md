@@ -84,10 +84,10 @@ Software-renderer variance: across two bench runs on this build the averages wer
 
 ## Live publication
 
-- `gh-pages` remote tip for this pass: see "Final live commit" below; the LAST RETURN commit sits on the latest HADAL tip (rebased, no force push) and preserves HADAL and the three earlier games.
-- Working branch: `freebuff/926e0463f7ed8990bc25a451` (source, docs, tests, evidence).
+- `gh-pages` remote tip for this pass: `11811b3` ("LAST RETURN: continuous SDF Still skin and organic jumpscare head"), sitting on `ee2f74a` -> `bb8b40d` (HADAL) -> ...; no force push. HADAL and the three earlier games are preserved.
+- Working branch: `freebuff/926e0463f7ed8990bc25a451` (source and test commit `ab5afb0`; this report update follows it).
 - Live URLs checked after the push: `https://qynl.github.io/GamesFreebuff/` (HTTP 200) and `https://qynl.github.io/GamesFreebuff/last-return/` (HTTP 200).
-- GitHub Pages switches a few seconds after a push (about 16 s in earlier rounds). Final live check: `/last-return/` references `assets/index-Ckz0U3vq.js` and `assets/index-BBRWMhX2.css`; both return HTTP 200, as do `card.jpg` and the hub images.
+- GitHub Pages switched about 16 s after the push (it served `index-20FNIyln.js` on the first two polls, `index-Ckz0U3vq.js` on the third). Final live check: `/last-return/` references `assets/index-Ckz0U3vq.js` and `assets/index-BBRWMhX2.css`; both return HTTP 200, as do `card.jpg` and the hub images.
 - The live browser run (`qa-hub-live.log`) passed 13 / 13 checks with 0 console entries: five cards, HADAL card preserved, LAST RETURN fifth, card click -> `/last-return/`, game boots from the live path, live title populated with seed `BLACKWATER-01` and case `VL-04`, hub images loaded, no horizontal overflow on desktop or mobile. `60-hub-desktop.png`, `61-live-title.png` and `62-hub-mobile.png` were re-captured from this live run.
 - Local staged-hub run (`qa-hub-local.log`, `.live` on :4174): 13 / 13 checks, 0 console entries.
 - Earlier live baselines: `f731a90` (pre-realism), `eaac2c9` (first realism pass).
