@@ -54,10 +54,10 @@ High is slower than the previous pass on this CPU renderer (53k points instead o
 
 ### Live publication (final pass)
 
-- `gh-pages` remote tip after this pass: `f8b9521` ("LAST RETURN: Still, LiDAR survey and scare director pass"). It sits on the newest HADAL rebuild `54079bd` (which had landed on top of the previous LAST RETURN tip `7bb6743`); `.live` was fast-forwarded onto `54079bd`, the new build was copied into `last-return/`, committed as `f8b9521`, and pushed without force. HADAL and the other four games are preserved.
-- Working branch `freebuff/926e0463f7ed8990bc25a451` source/evidence commit: `702cd3a` (this report update follows it).
-- Live checks after the push: hub `https://qynl.github.io/GamesFreebuff/` HTTP 200, game `https://qynl.github.io/GamesFreebuff/last-return/` HTTP 200, `/last-return/index.html` references `assets/index-BDdkUOfT.js` and `assets/index-BBRWMhX2.css`, both HTTP 200.
-- `qa-hub-live.log`: 13 / 13 checks, 0 console entries on the live site; `60-hub-desktop.png`, `61-live-title.png` and `62-hub-mobile.png` were recaptured from that live run. `qa-hub-local.log`: 13 / 13 on the staged `.live` tree.
+- `gh-pages` remote tip after this pass: `970b797` ("LAST RETURN: dull Still eyes and jumpscare lighting, scare bag and scan QA fixes"). It sits on `f8b9521` (the first build of this pass), which sits on the newest HADAL rebuild `54079bd` (which had landed on top of the previous LAST RETURN tip `7bb6743`); `.live` was fast-forwarded onto `54079bd`, the builds were copied into `last-return/`, committed as `f8b9521` and then `970b797`, and pushed without force. HADAL and the other four games are preserved.
+- Working branch `freebuff/926e0463f7ed8990bc25a451` commits: `702cd3a` (first pass), `ac1f565` (live record), `a23d6e3` (follow-up fixes, bench, evidence and docs; this report update follows it).
+- Live checks after the second push: hub `https://qynl.github.io/GamesFreebuff/` HTTP 200, game `https://qynl.github.io/GamesFreebuff/last-return/` HTTP 200, `/last-return/index.html` references `assets/index-D-h8CSZa.js` and `assets/index-BBRWMhX2.css`, both HTTP 200.
+- `qa-hub-live.log`: 13 / 13 checks, 0 console entries on the live site; `60-hub-desktop.png`, `61-live-title.png` and `62-hub-mobile.png` were recaptured from that live run. `qa-hub-local.log`: 13 / 13 on the staged `.live` tree at `970b797`.
 
 ### Honest gaps after this pass
 
