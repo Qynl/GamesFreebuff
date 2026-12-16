@@ -35,6 +35,7 @@ const e1 = await meter();
 check('explore score mode after start', e1.mode === 'explore', e1.mode);
 check('explore score schedules notes', e1.scheduled > t1.scheduled + 5, `${t1.scheduled} -> ${e1.scheduled}`);
 check('explore score is audible', e1.rms > 0.006, `rms ${e1.rms}, peak ${e1.peak}`);
+check('explore score bus level', e1.musicGain > 0.6, `musicGain ${e1.musicGain}`);
 
 // 3. Chase: the Still placed in chase state switches the score to the ostinato.
 await page.evaluate(() => {
@@ -48,6 +49,7 @@ const c1 = await meter();
 const stillState = await page.evaluate(() => window.__LR.snapshot().still?.state);
 check('chase score mode', c1.mode === 'chase', `${c1.mode} / still ${stillState}`);
 check('chase score schedules faster', c1.scheduled - e1.scheduled >= 10, `${e1.scheduled} -> ${c1.scheduled}`);
+check('chase switches score section', c1.sections > e1.sections, `sections ${e1.sections} -> ${c1.sections}`);
 check('chase score is audible', c1.rms > 0.008, `rms ${c1.rms}, peak ${c1.peak}`);
 
 // 4. Director silence: collapse the quiet timer, speed time, catch the silence phase and read the ducked meter.
@@ -63,12 +65,14 @@ const s1 = await meter();
 const d1 = await page.evaluate(() => window.__LR.debug.dread());
 check('director silence active', d1.phase === 'silence' && d1.audioSilence === true, `${d1.phase}`);
 check('score ducks in silence', s1.rms < Math.max(0.012, e1.rms * 0.45), `silence rms ${s1.rms} vs explore ${e1.rms}`);
+check('silence ducks music bus', s1.musicGain < 0.06, `musicGain ${s1.musicGain}`);
 
 // 5. Release: after the silence ends the score comes back.
 await page.waitForFunction(() => window.__LR.debug.dread().phase !== 'silence', null, { timeout: 30000, polling: 40 });
 await wait(1500);
 const r1 = await meter();
 check('score returns after silence', r1.rms > s1.rms * 1.4, `silence ${s1.rms} -> release ${r1.rms}`);
+check('release restores music bus', r1.musicGain > 0.5, `musicGain ${r1.musicGain}`);
 
 // 6. Extraction ending cue.
 await page.evaluate(() => {
@@ -81,6 +85,7 @@ const g1 = await meter();
 check('extraction ending cue mode', g1.mode === 'ended-good', g1.mode);
 check('extraction ending cue schedules notes', g1.scheduled > r1.scheduled + 5, `${r1.scheduled} -> ${g1.scheduled}`);
 check('extraction ending cue is audible', g1.rms > 0.006, `rms ${g1.rms}, peak ${g1.peak}`);
+check('ending cue uses a fresh section at full level', g1.sections > r1.sections && g1.musicGain > 0.6, `sections ${r1.sections} -> ${g1.sections}, musicGain ${g1.musicGain}`);
 
 // 7. Failure ending cue on a fresh run.
 await page.evaluate(() => window.__LR.start('BLACKWATER-01', 'field'));
@@ -100,6 +105,7 @@ await page.waitForFunction(() => window.__LR.snapshot().phase === 'title', null,
 await wait(1600);
 const t2 = await meter();
 check('return to title restores title score', t2.mode === 'title' && t2.scheduled > b1.scheduled + 2, `${t2.mode}, ${b1.scheduled} -> ${t2.scheduled}`);
+check('return to title restores score bus on a fresh section', t2.musicGain > 0.6 && t2.sections > b1.sections, `musicGain ${t2.musicGain}, sections ${b1.sections} -> ${t2.sections}`);
 
 check('no console errors', logs.length === 0, `${logs.length} logs`);
 reportLogs(logs);

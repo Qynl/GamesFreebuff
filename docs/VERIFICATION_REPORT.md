@@ -10,22 +10,23 @@ Date: 2026-12-16. Seed `BLACKWATER-01` unless stated. Live URL: `https://qynl.gi
 
 | Item | Before (live `dbd8e95`) | After (this pass) |
 | --- | --- | --- |
-| Main JS | `assets/index-DF8Hf-_z.js` 906,946 bytes; 247,887 bytes `gzip -9` | `assets/index-BKL4xqOi.js` 936,801 bytes; 255,708 bytes `gzip -9` (Vite: 936.80 kB / 259.63 kB gzip) |
-| QA-only JS | `assets/qa-C1yNuCeh.js` 12,003 bytes; 4,808 bytes `gzip -9` | `assets/qa-CFsdkSm_.js` 12,124 bytes; 4,860 bytes `gzip -9` (Vite: 12.12 kB / 4.86 kB gzip) |
+| Main JS | `assets/index-DF8Hf-_z.js` 906,946 bytes; 247,887 bytes `gzip -9` | `assets/index-CC2g6SF5.js` 937,716 bytes; 255,974 bytes `gzip -9` (Vite: 937.71 kB / 259.89 kB gzip) |
+| QA-only JS | `assets/qa-C1yNuCeh.js` 12,003 bytes; 4,808 bytes `gzip -9` | `assets/qa-BYJoswl0.js` 12,124 bytes; 4,859 bytes `gzip -9` (Vite: 12.12 kB / 4.89 kB gzip) |
 | CSS | `assets/index-BBRWMhX2.css` 46,379 bytes | same file, unchanged |
 
-- Main bundle: 29,855 bytes larger raw and 7,821 bytes larger `gzip -9`. The growth is the adaptive score, the ambience scatter, the new one-shot SFX, lamp halos and shafts, water ripples, low mist and the halation block.
+- Main bundle: 30,770 bytes larger raw and 8,087 bytes larger `gzip -9`. The growth is the adaptive score, the ambience scatter, the new one-shot SFX, lamp halos and shafts, water ripples, low mist and the halation block.
 - Main bundle strings: `__LR` 0, `debugViewRoom` 0. The QA chunk is requested only when the URL has `?qa=1`. New hooks (`debug.audio()`, `debug.audioInit()`, `debug.titleGhost()`) exist only in the QA chunk.
-- SHA-256 of `index-BKL4xqOi.js`: `ceb1d8d2254f26b205fdb2e2360075fed6e1eb8617d877b04283eb6f1229f97f`.
+- SHA-256 of `index-CC2g6SF5.js`: `4276d7ea602ea49431701bc13f46c538095d1cc40bfecb4ccc84535067fa328f`.
 
 ### What changed
 
-- **Adaptive original score (`audio.ts`):** a D minor motif family with modes `off`, `title`, `explore`, `chase`, `ended-good` and `ended-bad`. Title is 64 BPM (low pad, cello line, sparse felt piano and glass bell); explore is 60 BPM (Dm–Bbmaj7–Gm–Asus4 pad, cello, felt piano, glass bell; lockdown shifts to Dm–Bb–Ebmaj7–A with a distant toll); chase is 126 BPM (low ostinato, kick, tick, wail, riser); endings play a Picardy D major bloom (escape) or a low cluster with falling notes (failure). Tension (0..1) and chase (0..1) fade the layers. `musicPump()` runs on a 40 ms wall-clock timer and schedules 0.28 s ahead into a dedicated `music` bus (gain 0.68 × duck × silence factor) with its own convolution reverb send. The score ducks to 0.022 in director silence (about −33 dB) and to 0.42 under pause/read modals, and releases in step with the sim.
+- **Adaptive original score (`audio.ts`):** a D minor motif family with modes `off`, `title`, `explore`, `chase`, `ended-good` and `ended-bad`. Title is 64 BPM (low pad, cello line, sparse felt piano and glass bell); explore is 60 BPM (Dm–Bbmaj7–Gm–Asus4 pad, cello, felt piano, glass bell; lockdown shifts to Dm–Bb–Ebmaj7–A with a distant toll); chase is 126 BPM (low ostinato, kick, tick, wail, riser); endings play a Picardy D major bloom (escape) or a low cluster with falling notes (failure). Tension (0..1) and chase (0..1) fade the layers. `musicPump()` runs on a 40 ms wall-clock timer and schedules 0.28 s ahead. Each mode change opens a fresh section gain and fades the previous mode's scheduled voices out over 0.22 s, so old pads and chase wails do not bleed into the next mode. The score has its own convolver hall after the section gain; both dry and wet pass through the `music` bus (gain 0.68 × duck × silence factor), so silence and pause duck the reverb tail too. In director silence the score and its tail drop to 0.022 (about −33 dB); pause/read modals duck to 0.42; both release in step with the sim. Bell and piano velocities are clamped positive (the good-ending bloom first passed two negative bell velocities; this is fixed).
 - **Room scene and ambience (`audio.ts`, `game.ts`):** `setRoomScene(theme, feature)` mixes a soft drone per room theme and feature. A scatter timer fires distant one-shots chosen from the room's theme and feature: water lap, lab hum, glass ping, wood creak, choir swell, bell toll, pipe knock, electric buzz, intercom static, wind gust and a rare far whisper.
 - **New SFX:** `jumpscareHit` (sub slam, metal shriek and noise burst), `growl` (entity proximity), `stunBurst` (close-pulse stun), richer two-layer `whisper` (lower formant and breath tail), `footstep` variants (sprint, crouch, flooded), breaker relay clicks, lockdown klaxon tail, entity bone clicks.
 - **Light (`world.ts`):** each working lamp gets a soft halo sprite and an additive cone shaft mesh. Halos and shafts follow lamp flicker, blackout and lockdown colour, and the shafts add to bloom and the wet-floor reflection.
 - **Water (`world.ts`):** the wet-floor shader draws slow expanding drip ripple rings in puddles and a crisper reflection.
 - **Film (`postfx.ts`):** the final grade adds a halation block: 8 clamped neighbouring taps over 0.82, tinted `(1.0, 0.8, 0.64)` and scaled by tier (ultra 1.15, high 0.95, medium 0.65, low 0). Bloom radius 0.72, threshold 0.72, strength 0.62 / 0.56 / 0.47 / 0.34; exposure 1.22; vignette 0.44.
+- **Shader hardening (`world.ts`, `postfx.ts`):** the new ripple ring and the existing floor and screen pulse ring fronts use squared falloff `exp(-q*q)` instead of `pow(q, 2.0)`, which is undefined for negative bases on some drivers.
 - **Air and title (`effects.ts`, `game.ts`):** low mist billboards wrap around the camera and fade near the lens (counts 5 low, 8 medium, 11 high, 14 ultra). The title screen now and then shows a pale smoky apparition in the live corridor beside the title panel.
 
 ### Checks (final bundle, local)
@@ -42,9 +43,9 @@ Date: 2026-12-16. Seed `BLACKWATER-01` unless stated. Live URL: `https://qynl.gi
 | `qa-rooms.mjs` | 50 PASS, 0 FAIL, 0 logs (`qa-rooms.log`) |
 | `qa-hub.mjs` (local, `.live` on :4174) | 15 PASS, 0 FAIL, 0 logs (`qa-hub-local.log`) |
 | `qa-dread.mjs` | 11 PASS, 0 FAIL, 0 logs (`qa-dread.log`) |
-| `qa-audio.mjs` (new) | 21 PASS, 0 FAIL, 0 logs (`qa-audio.log`) |
+| `qa-audio.mjs` (new) | 27 PASS, 0 FAIL, 0 logs (`qa-audio.log`) |
 
-Audio meter readings from `qa-audio.mjs` (`AnalyserNode` after the master compressor, linear RMS; 0 logs): title rms 0.0311 / peak 0.0827; explore rms 0.0358 / peak 0.103; chase rms 0.0790 / peak 0.2551; modulate silence rms 0.0072 against explore 0.0358, back to 0.0332 on release; ended-good rms 0.0439 / peak 0.1164; ended-bad rms 0.0566 / peak 0.1782; title restores after return. Scheduled notes rise in every mode and by 16 notes during measured chase.
+Audio meter readings from the saved `qa-audio.mjs` run (`AnalyserNode` after the master compressor, linear RMS; 0 logs; readings vary a little between runs): title rms 0.0333 / peak 0.1019; explore rms 0.0386 / peak 0.0958, music bus 0.68; chase rms 0.0857 / peak 0.2914; silence rms 0.0050 against explore 0.0386, music bus 0.0341; release rms 0.0435, music bus 0.6761; ended-good rms 0.0375 / peak 0.1145, fresh section, bus 0.6799; ended-bad rms 0.0403 / peak 0.1067; title returns on a fresh section at bus 0.6799. Scheduled notes: title 14, explore 29, chase 45, ending cues +14 and +28, title +13. The new checks also confirm the score section count rises on every mode change (chase, ending, retry, title).
 
 ### Frame-time evidence (SwiftShader, relative only)
 
@@ -52,7 +53,7 @@ Audio meter readings from `qa-audio.mjs` (`AnalyserNode` after the master compre
 
 ### Evidence (viewed)
 
-`evidence/last-return/`: `av-title.png`, `av-title-ghost.png` (pale smoky figure right of the title panel), `av-start.png`, `av-hydro-pulse.png`, `av-chapel-pulse.png` (bright cyan pulse with halation and lamp shafts), `av-still.png`, `av-jumpscare.png`, `av-summary.png`, `qa-audio.log`, refreshed `qa-*.log`, refreshed suite screenshots (`40-title.png`, `50-locker.png`, `51-still.png`, `52-jumpscare.png`, `10-keypad.png`, `13-map.png`, `60-hub-desktop.png` and others) and `bench.json`. `scripts/shots-av.mjs` captures the AV set with `AV_SET=title|rooms|scare|summary`.
+`evidence/last-return/`: `av-title.png` (894 KiB), `av-title-ghost.png` (901 KiB; pale smoky figure right of the title panel, 1 ghost), `av-start.png` (763 KiB), `av-hydro-pulse.png` (1420 KiB), `av-chapel-pulse.png` (1494 KiB; bright cyan pulse with halation and lamp shafts), `av-still.png` (1286 KiB), `av-jumpscare.png` (1417 KiB), `av-summary.png` (87 KiB), `qa-audio.log`, refreshed `qa-*.log`, refreshed suite screenshots (`40-title.png`, `50-locker.png`, `51-still.png`, `52-jumpscare.png`, `10-keypad.png`, `13-map.png`, `60-hub-desktop.png`, `new-room-0..8-*.png` and others) and `bench.json`. The AV frames were re-captured on the final bundle with `scripts/shots-av.mjs` (`AV_SET=title|rooms|scare|summary`), each run reporting `LOGS count=0`.
 
 ### Live publication
 

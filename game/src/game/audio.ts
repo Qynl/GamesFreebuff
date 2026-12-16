@@ -208,6 +208,8 @@ export class AudioEngine {
   private musicBeat = 0;
   private musicNextTime = 0;
   private musicTimer: number | null = null;
+  private musicSection: GainNode | null = null;
+  private musicSections = 0;
   private musicTension = 0;
   private musicLockdown = false;
   private musicSilence = false;
@@ -280,11 +282,16 @@ export class AudioEngine {
     const wet = ctx.createGain();
     wet.gain.value = 0.5;
     this.reverbSend.connect(this.reverb).connect(wet).connect(this.master);
-    // The score sends its whole bus through the same hall, so scene silence and pause
-    // also duck the music tail instead of leaving a dry-or-wet mismatch.
+    // The score has its own hall: voices feed a replaceable section gain, and both the dry
+    // and wet signal pass through the music bus, so scene silence and pause duck the tail too.
+    const musicSend = ctx.createGain();
+    musicSend.gain.value = 0.6;
+    const musicConv = ctx.createConvolver();
+    musicConv.buffer = this.makeImpulse(3.2, 2.6);
     const musicWet = ctx.createGain();
-    musicWet.gain.value = 0.6;
-    this.buses.music.connect(musicWet).connect(this.reverb);
+    musicWet.gain.value = 0.5;
+    this.rotateMusicSection(0);
+    this.musicSection!.connect(musicSend).connect(musicConv).connect(musicWet).connect(this.buses.music);
 
     this.noiseWhite = this.makeNoise(2.5, 'white');
     this.noiseBrown = this.makeNoise(3.5, 'brown');
@@ -509,16 +516,45 @@ export class AudioEngine {
   // Adaptive score
   // ===========================================================================
 
+  /** Open a fresh section gain for the current score mode and fade the old one out. */
+  private rotateMusicSection(fade = 0.22): void {
+    if (!this.ctx) return;
+    const old = this.musicSection;
+    if (old) {
+      const now = this.ctx.currentTime;
+      old.gain.cancelScheduledValues(now);
+      old.gain.setValueAtTime(Math.max(0.0001, old.gain.value), now);
+      old.gain.exponentialRampToValueAtTime(0.0001, now + Math.max(0.005, fade));
+      window.setTimeout(() => {
+        try {
+          old.disconnect();
+        } catch {
+          // Already disconnected.
+        }
+      }, (fade + 0.35) * 1000);
+    }
+    const section = this.ctx.createGain();
+    section.gain.value = 1;
+    section.connect(this.buses.music);
+    this.musicSection = section;
+    this.musicSections++;
+  }
+
   setMusicMode(mode: MusicMode): void {
     if (this.musicMode === mode) return;
     this.musicMode = mode;
     this.musicBeat = 0;
-    if (this.ctx) this.musicNextTime = this.ctx.currentTime + 0.18;
+    if (this.ctx) {
+      // Fade out the previous mode's scheduled voices on their own section gain.
+      this.rotateMusicSection();
+      this.musicNextTime = this.ctx.currentTime + 0.18;
+    }
     if (mode === 'ended-good' || mode === 'ended-bad') {
       if (this.started && this.ctx) this.playEnding(mode === 'ended-good');
       else this.pendingEnding = mode;
       return;
     }
+    this.pendingEnding = null;
     if (mode === 'chase' && this.started && this.ctx) {
       const t = this.ctx.currentTime + 0.03;
       this.mKick(t, 0.2);
@@ -696,7 +732,7 @@ export class AudioEngine {
       this.mPad([38, 50, 57, 62, 66, 69].map(mtof), t0, 4.2, 0.05, 640, 3.0);
       this.mCello(mtof(38), t0, 4.4, 0.072);
       const notes = [62, 66, 69, 74, 78, 81];
-      notes.forEach((m, i) => this.mBell(m, t0 + 0.35 + i * 0.42, 0.11, 0.25 - i * 0.08, 4.6));
+      notes.forEach((m, i) => this.mBell(m, t0 + 0.35 + i * 0.42, 0.11, Math.max(0.05, 0.25 - i * 0.035), 4.6));
       this.mPiano(69, t0 + 0.35, 3.8, 0.55, -0.1);
       this.mPiano(74, t0 + 1.2, 3.8, 0.5, 0.1);
       this.mPiano(78, t0 + 2.1, 4.2, 0.55, 0);
@@ -722,14 +758,15 @@ export class AudioEngine {
     if (!this.started || !this.ctx) return;
     const ctx = this.ctx;
     const f = mtof(midi);
+    const v = Math.max(0.01, vel);
     const d = Math.max(0.7, dur);
     const g = ctx.createGain();
     g.gain.setValueAtTime(0.0001, t);
-    g.gain.linearRampToValueAtTime(0.15 * vel, t + 0.012);
+    g.gain.linearRampToValueAtTime(0.15 * v, t + 0.012);
     g.gain.exponentialRampToValueAtTime(0.0001, t + d);
     const lp = ctx.createBiquadFilter();
     lp.type = 'lowpass';
-    lp.frequency.setValueAtTime(1500 + 1400 * vel, t);
+    lp.frequency.setValueAtTime(1500 + 1400 * v, t);
     lp.frequency.exponentialRampToValueAtTime(520, t + d);
     const o1 = ctx.createOscillator();
     o1.type = 'triangle';
@@ -765,9 +802,10 @@ export class AudioEngine {
     if (!this.started || !this.ctx) return;
     const ctx = this.ctx;
     const f = mtof(midi);
+    const v = Math.max(0.01, vel);
     const g = ctx.createGain();
     g.gain.setValueAtTime(0.0001, t);
-    g.gain.linearRampToValueAtTime(0.11 * vel * 3, t + 0.005);
+    g.gain.linearRampToValueAtTime(0.11 * v * 3, t + 0.005);
     g.gain.exponentialRampToValueAtTime(0.0001, t + decay);
     const parts: Array<[number, number, OscillatorType]> = [
       [1, 1.0, 'sine'],
@@ -1103,7 +1141,7 @@ export class AudioEngine {
 
   // ---- Metering (used by the audio QA script; harmless in production) ------
 
-  meter(): { ready: boolean; state: string; mode: MusicMode; rms: number; peak: number; beat: number; scheduled: number; tension: number; duck: number } {
+  meter(): { ready: boolean; state: string; mode: MusicMode; rms: number; peak: number; beat: number; scheduled: number; tension: number; duck: number; musicGain: number; sections: number } {
     let rms = 0;
     let peak = 0;
     if (this.analyser) {
@@ -1128,6 +1166,8 @@ export class AudioEngine {
       scheduled: this.musicScheduled,
       tension: +this.musicTension.toFixed(2),
       duck: +this.musicDuck.toFixed(2),
+      musicGain: +(this.ctx && this.buses ? this.buses.music.gain.value : 0).toFixed(4),
+      sections: this.musicSections,
     };
   }
 
@@ -1672,7 +1712,7 @@ export class AudioEngine {
         out = p;
       }
     }
-    out.connect(this.buses[bus]);
+    out.connect(bus === 'music' && this.musicSection ? this.musicSection : this.buses[bus]);
     if (reverb > 0) {
       const send = ctx.createGain();
       send.gain.value = reverb;

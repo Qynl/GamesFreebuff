@@ -1,23 +1,29 @@
 PASS audio context runs · running
 PASS title score mode · title
 PASS title score schedules notes · scheduled 14, beat 3
-PASS title score is audible · rms 0.0311, peak 0.0827
+PASS title score is audible · rms 0.0333, peak 0.1019
 PASS explore score mode after start · explore
 PASS explore score schedules notes · 14 -> 29
-PASS explore score is audible · rms 0.0358, peak 0.103
+PASS explore score is audible · rms 0.0386, peak 0.0958
+PASS explore score bus level · musicGain 0.68
 PASS chase score mode · chase / still chase
 PASS chase score schedules faster · 29 -> 45
-PASS chase score is audible · rms 0.079, peak 0.2551
+PASS chase switches score section · sections 2 -> 3
+PASS chase score is audible · rms 0.0857, peak 0.2914
 PASS director silence active · silence
-PASS score ducks in silence · silence rms 0.0072 vs explore 0.0358
-PASS score returns after silence · silence 0.0072 -> release 0.0332
+PASS score ducks in silence · silence rms 0.005 vs explore 0.0386
+PASS silence ducks music bus · musicGain 0.0341
+PASS score returns after silence · silence 0.005 -> release 0.0435
+PASS release restores music bus · musicGain 0.6761
 PASS extraction ending cue mode · ended-good
-PASS extraction ending cue schedules notes · 185 -> 199
-PASS extraction ending cue is audible · rms 0.0439, peak 0.1164
+PASS extraction ending cue schedules notes · 149 -> 163
+PASS extraction ending cue is audible · rms 0.0375, peak 0.1145
+PASS ending cue uses a fresh section at full level · sections 4 -> 5, musicGain 0.6799
 PASS failure ending cue mode · ended-bad
-PASS failure ending cue schedules notes · 199 -> 227
-PASS failure ending cue is audible · rms 0.0566, peak 0.1782
-PASS return to title restores title score · title, 227 -> 240
+PASS failure ending cue schedules notes · 163 -> 191
+PASS failure ending cue is audible · rms 0.0403, peak 0.1067
+PASS return to title restores title score · title, 191 -> 204
+PASS return to title restores score bus on a fresh section · musicGain 0.6799, sections 7 -> 8
 PASS no console errors · 0 logs
 LOGS count=0
 FAILURES 0
