@@ -44,6 +44,8 @@ await page.evaluate(() => {
 await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
 await page.evaluate(() => window.__LR.debug.freezeSim?.(true));
 await page.waitForTimeout(250);
+// Two more rendered frames while frozen: guarantees the canvas holds the frozen pose, not a cleared buffer.
+await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
 console.log('still mid', JSON.stringify((await snap(page)).still));
 console.log('still-mid ms', await shot(page, `${prefix}-still-mid`));
 await page.evaluate(() => window.__LR.debug.freezeSim?.(false));
@@ -62,6 +64,7 @@ await page.evaluate(() => {
 await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
 await page.evaluate(() => window.__LR.debug.freezeSim?.(true));
 await page.waitForTimeout(250);
+await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
 console.log('still close', JSON.stringify((await snap(page)).still));
 console.log('still-close ms', await shot(page, `${prefix}-still-close`));
 await page.evaluate(() => window.__LR.debug.freezeSim?.(false));

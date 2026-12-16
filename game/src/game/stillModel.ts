@@ -28,6 +28,7 @@ export interface StillRig {
   setCloud(opacity: number, colorHex: number): void;
   setShimmer(v: number): void;
   setRim(v: number): void;
+  dispose(): void;
 }
 
 type Vec3 = [number, number, number];
@@ -43,15 +44,15 @@ function skinMaps(): { map: THREE.CanvasTexture; bump: THREE.CanvasTexture } {
   c.width = 512;
   c.height = 512;
   const ctx = c.getContext('2d')!;
-  ctx.fillStyle = 'rgb(44,52,52)';
+  ctx.fillStyle = 'rgb(60,68,66)';
   ctx.fillRect(0, 0, 512, 512);
   const palette: Array<[number, number, number]> = [
-    [112, 122, 116],
-    [30, 42, 46],
-    [70, 84, 80],
-    [60, 44, 38],
-    [20, 28, 32],
-    [128, 134, 124],
+    [148, 154, 146],
+    [38, 50, 54],
+    [86, 100, 96],
+    [74, 56, 48],
+    [26, 34, 38],
+    [162, 166, 154],
   ];
   for (let i = 0; i < 150; i++) {
     const x = rng() * 512;
@@ -121,7 +122,7 @@ function skinMaps(): { map: THREE.CanvasTexture; bump: THREE.CanvasTexture } {
     ctx.stroke();
   }
   // Overall multiply pass so the skin stays dark under the torch; the veins and mottling still read.
-  ctx.fillStyle = 'rgba(5,9,10,0.1)';
+  ctx.fillStyle = 'rgba(5,9,10,0.03)';
   ctx.fillRect(0, 0, 512, 512);
   const map = new THREE.CanvasTexture(c);
   map.colorSpace = THREE.SRGBColorSpace;
@@ -214,7 +215,7 @@ function merge(geos: THREE.BufferGeometry[]): THREE.BufferGeometry {
   return merged;
 }
 
-function cloudFromGeometry(geo: THREE.BufferGeometry, count: number, rng: RNG, offset = 0.011): THREE.BufferGeometry | null {
+function cloudFromGeometry(geo: THREE.BufferGeometry, count: number, rng: RNG, offset = 0.015): THREE.BufferGeometry | null {
   const pos = geo.getAttribute('position');
   const nor = geo.getAttribute('normal');
   if (!pos || !nor || pos.count === 0) return null;
@@ -258,15 +259,15 @@ export function createStillRig(seed: number, opts: StillRigOptions = {}): StillR
   const bodyMat = new THREE.MeshPhysicalMaterial({
     map: maps.map,
     bumpMap: maps.bump,
-    bumpScale: 0.05,
-    color: 0x8d9691,
-    roughness: 0.72,
+    bumpScale: 0.085,
+    color: 0x9ca59f,
+    roughness: 0.9,
     metalness: 0.0,
-    specularIntensity: 0.32,
-    clearcoat: 0.12,
-    clearcoatRoughness: 0.3,
-    sheen: 0.06,
-    sheenRoughness: 0.6,
+    specularIntensity: 0.12,
+    clearcoat: 0.03,
+    clearcoatRoughness: 0.5,
+    sheen: 0.0,
+    sheenRoughness: 0.85,
     sheenColor: new THREE.Color(0x5d858f),
     emissive: new THREE.Color(0x020607),
     emissiveIntensity: 0.35,
@@ -294,7 +295,7 @@ export function createStillRig(seed: number, opts: StillRigOptions = {}): StillR
          vec3 stillView = normalize(vViewPosition);
          float stillFres = pow(1.0 - clamp(abs(dot(normalize(normal), stillView)), 0.0, 1.0), 3.4);
          float stillScan = 0.84 + 0.16 * sin(stillView.y * 42.0 + uStillTime * 2.6);
-         totalEmissiveRadiance += uStillRimColor * stillFres * uStillRim * stillScan * (0.095 + uStillShimmer * 0.11);`,
+         totalEmissiveRadiance += uStillRimColor * stillFres * uStillRim * stillScan * (0.15 + uStillShimmer * 0.12);`,
       );
   };
   bodyMat.customProgramCacheKey = () => 'stillSkinV1';
@@ -306,14 +307,12 @@ export function createStillRig(seed: number, opts: StillRigOptions = {}): StillR
     emissive: new THREE.Color(0x78aeb9),
     emissiveIntensity: 0.55,
   });
-  const eyeWhiteMat = new THREE.MeshPhysicalMaterial({
-    color: 0x80867c,
-    roughness: 0.16,
+  const eyeWhiteMat = new THREE.MeshStandardMaterial({
+    color: 0x343a36,
+    roughness: 0.62,
     metalness: 0.0,
-    clearcoat: 1.0,
-    clearcoatRoughness: 0.06,
     emissive: new THREE.Color(0x05090a),
-    emissiveIntensity: 0.3,
+    emissiveIntensity: 0.25,
   });
   const voidMat = new THREE.MeshStandardMaterial({ color: 0x020303, roughness: 0.92, metalness: 0.0 });
   const teethMat = new THREE.MeshStandardMaterial({ color: 0x77725f, roughness: 0.46, metalness: 0.0 });
@@ -322,7 +321,7 @@ export function createStillRig(seed: number, opts: StillRigOptions = {}): StillR
     uTime: uniforms.uStillTime,
     uOpacity: { value: 0 },
     uColor: { value: new THREE.Color(0x86e8ff) },
-    uSize: { value: 0.018 },
+    uSize: { value: 0.02 },
     uScale: { value: 480 },
     uShimmer: uniforms.uStillShimmer,
   };
@@ -346,7 +345,7 @@ export function createStillRig(seed: number, opts: StillRigOptions = {}): StillR
         float tw = 0.55 + 0.45 * sin(uTime * (2.1 + aPhase * 3.2) + aPhase * 41.0);
         float size = uSize * (1.0 + uShimmer * 0.55 * tw) * (0.72 + 0.46 * tw);
         gl_PointSize = clamp(size * uScale / max(0.32, -mv.z), 1.0, 6.5);
-        vA = uOpacity * (0.18 + 0.42 * smoothstep(0.35, 1.0, tw));
+        vA = uOpacity * (0.28 + 0.5 * smoothstep(0.35, 1.0, tw));
       }
     `,
     fragmentShader: /* glsl */ `
@@ -389,13 +388,19 @@ export function createStillRig(seed: number, opts: StillRigOptions = {}): StillR
   root.add(torso);
   const tg: THREE.BufferGeometry[] = [];
   // Pelvis and hip bones.
-  tg.push(ell(0.175, 0.125, 0.115, 0, 1.5, 0));
+  tg.push(ell(0.158, 0.14, 0.112, 0, 1.52, 0));
   tg.push(ell(0.052, 0.058, 0.07, -0.145, 1.535, 0.012));
   tg.push(ell(0.05, 0.056, 0.068, 0.142, 1.53, 0.01));
-  tg.push(ell(0.11, 0.075, 0.09, 0, 1.44, -0.005));
+  tg.push(ell(0.12, 0.085, 0.095, 0, 1.44, -0.005));
+  // Iliac / hip connectors flowing into the thighs (no floating hip bones).
+  tg.push(ell(0.076, 0.125, 0.085, -0.088, 1.462, 0.002));
+  tg.push(ell(0.074, 0.12, 0.083, 0.086, 1.455, 0.002));
   // Sunken waist and belly.
-  tg.push(ell(0.118, 0.15, 0.09, 0.005, 1.68, 0.005));
+  tg.push(ell(0.122, 0.16, 0.092, 0.005, 1.67, 0.005));
   tg.push(ell(0.13, 0.15, 0.098, 0, 1.8, 0.03));
+  // Oblique muscles bridging ribcage and pelvis.
+  tg.push(ell(0.058, 0.13, 0.075, -0.072, 1.62, 0.004, [0, 0, 0.12]));
+  tg.push(ell(0.056, 0.125, 0.072, 0.07, 1.61, 0.004, [0, 0, -0.1]));
   // Ribcage: two overlapping masses, wider at the top.
   tg.push(ell(0.2, 0.24, 0.135, 0, 1.99, 0.0));
   tg.push(ell(0.225, 0.165, 0.145, 0.005, 2.12, 0.008));
@@ -408,8 +413,8 @@ export function createStillRig(seed: number, opts: StillRigOptions = {}): StillR
   tg.push(ell(0.14, 0.055, 0.075, -0.15, 2.295, -0.018, [0, 0, -0.16]));
   tg.push(ell(0.135, 0.05, 0.07, 0.14, 2.255, -0.02, [0, 0, 0.16]));
   // Shoulder joints (asymmetric: left higher and heavier).
-  tg.push(ell(0.098, 0.094, 0.094, -0.335, 2.302, 0.0));
-  tg.push(ell(0.086, 0.084, 0.086, 0.305, 2.235, 0.0));
+  tg.push(ell(0.064, 0.066, 0.064, -0.3, 2.29, 0.0));
+  tg.push(ell(0.058, 0.06, 0.058, 0.276, 2.225, 0.0));
   // Scapulae and back muscles.
   tg.push(ell(0.08, 0.12, 0.038, -0.13, 2.11, -0.108, [0.08, 0, 0.14]));
   tg.push(ell(0.078, 0.115, 0.036, 0.13, 2.09, -0.106, [0.08, 0, -0.14]));
@@ -434,7 +439,7 @@ export function createStillRig(seed: number, opts: StillRigOptions = {}): StillR
   // Neck tendons.
   tg.push(bone([-0.048, 2.3, 0.068], [-0.022, 2.52, 0.086], 0.013, 0.01, 8));
   tg.push(bone([0.05, 2.28, 0.066], [0.03, 2.5, 0.085], 0.013, 0.009, 8));
-  finish(torso, tg, bodyMat, 215);
+  finish(torso, tg, bodyMat, 260);
 
   // ---------------- Head ----------------
   const head = new THREE.Group();
@@ -448,9 +453,9 @@ export function createStillRig(seed: number, opts: StillRigOptions = {}): StillR
   // Face mass and midface.
   hg.push(ell(0.069, 0.118, 0.08, 0.002, 0.02, 0.034));
   hg.push(ell(0.055, 0.062, 0.056, 0.004, -0.008, 0.032));
-  // Temples.
-  hg.push(ell(0.022, 0.05, 0.05, -0.07, 0.092, 0.018, [0, 0, 0.18]));
-  hg.push(ell(0.02, 0.048, 0.048, 0.071, 0.086, 0.016, [0, 0, -0.16]));
+  // Temples (kept low so the skull stays narrow).
+  hg.push(ell(0.015, 0.044, 0.04, -0.062, 0.088, 0.01, [0, 0, 0.18]));
+  hg.push(ell(0.014, 0.042, 0.038, 0.063, 0.082, 0.008, [0, 0, -0.16]));
   // Asymmetric brow ridge.
   hg.push(bone([-0.071, 0.108, 0.077], [0.066, 0.098, 0.085], 0.021, 0.017, 12));
   hg.push(ell(0.022, 0.018, 0.022, 0.002, 0.11, 0.096));
@@ -464,46 +469,46 @@ export function createStillRig(seed: number, opts: StillRigOptions = {}): StillR
   hg.push(bone([-0.063, 0.068, 0.084], [-0.021, 0.069, 0.089], 0.009, 0.008, 8));
   hg.push(bone([0.02, 0.081, 0.086], [0.066, 0.076, 0.082], 0.011, 0.011, 8));
   hg.push(bone([0.022, 0.061, 0.085], [0.062, 0.06, 0.084], 0.008, 0.008, 8));
-  // Crooked nose bridge, tip and nostril wings.
-  hg.push(bone([-0.005, 0.096, 0.09], [0.005, 0.006, 0.103], 0.011, 0.012, 10));
-  hg.push(ell(0.012, 0.03, 0.02, -0.011, 0.042, 0.09, [0, 0, 0.1]));
-  hg.push(ell(0.012, 0.03, 0.02, 0.014, 0.04, 0.09, [0, 0, -0.1]));
-  hg.push(ell(0.011, 0.01, 0.012, 0.008, -0.006, 0.106));
-  hg.push(ell(0.007, 0.007, 0.009, -0.008, -0.009, 0.102));
-  hg.push(ell(0.007, 0.007, 0.009, 0.021, -0.011, 0.101));
+  // Crooked nose bridge, small tip and low nostril wings (no ball nose).
+  hg.push(bone([-0.005, 0.096, 0.088], [0.006, 0.004, 0.094], 0.009, 0.0085, 10));
+  hg.push(ell(0.0055, 0.02, 0.009, -0.008, 0.044, 0.084, [0, 0, 0.12]));
+  hg.push(ell(0.0055, 0.02, 0.009, 0.011, 0.042, 0.084, [0, 0, -0.12]));
+  hg.push(ell(0.0065, 0.006, 0.0065, 0.006, -0.004, 0.095));
+  hg.push(ell(0.0055, 0.005, 0.006, -0.008, -0.008, 0.094));
+  hg.push(ell(0.0055, 0.005, 0.006, 0.02, -0.01, 0.093));
   // Upper lip plane and philtrum.
   hg.push(ell(0.049, 0.021, 0.024, 0.002, -0.052, 0.083));
   hg.push(bone([0.002, -0.028, 0.102], [0.002, -0.046, 0.104], 0.007, 0.006, 7));
-  // Ears.
-  hg.push(ell(0.014, 0.04, 0.024, -0.091, 0.036, -0.006, [0, 0, -0.14]));
-  hg.push(ell(0.012, 0.034, 0.02, 0.09, 0.026, -0.006, [0, 0, 0.12]));
-  finish(head, hg, bodyMat, 140);
+  // Ears (flat, tight to the skull).
+  hg.push(ell(0.008, 0.036, 0.02, -0.083, 0.03, -0.01, [0, 0.3, -0.12]));
+  hg.push(ell(0.007, 0.032, 0.018, 0.082, 0.022, -0.01, [0, -0.3, 0.1]));
+  finish(head, hg, bodyMat, 125);
 
   // Dark sockets, wet eyeballs, irises and pupils.
   const sockets: THREE.BufferGeometry[] = [
     ell(0.034, 0.028, 0.008, -0.042, 0.081, 0.089, [0, 0, 0.05], 14),
     ell(0.031, 0.025, 0.008, 0.044, 0.072, 0.088, [0, 0, -0.05], 14),
-    // Mouth cavity and nostrils.
-    ell(0.037, 0.026, 0.017, 0.002, -0.066, 0.086, [0, 0, 0.02], 14),
-    ell(0.006, 0.006, 0.006, -0.009, -0.02, 0.124, [0, 0, 0], 8),
-    ell(0.006, 0.006, 0.006, 0.021, -0.021, 0.122, [0, 0, 0], 8),
-    ell(0.007, 0.009, 0.007, -0.038, 0.08, 0.106, [0, 0, 0], 8),
-    ell(0.006, 0.008, 0.006, 0.041, 0.071, 0.101, [0, 0, 0], 8),
+    // Mouth cavity (sits just proud of the lips so it reads as a dark maw from any angle) and nostrils.
+    ell(0.036, 0.03, 0.017, 0.002, -0.064, 0.095, [0, 0, 0.02], 14),
+    ell(0.0048, 0.0048, 0.005, -0.008, -0.02, 0.104, [0, 0, 0], 8),
+    ell(0.0048, 0.0048, 0.005, 0.02, -0.021, 0.103, [0, 0, 0], 8),
+    ell(0.006, 0.008, 0.006, -0.04, 0.08, 0.098, [0, 0, 0], 8),
+    ell(0.0055, 0.007, 0.0055, 0.043, 0.071, 0.094, [0, 0, 0], 8),
   ];
   finish(head, sockets, voidMat, 0, false);
   const whites: THREE.BufferGeometry[] = [
-    ell(0.017, 0.016, 0.014, -0.042, 0.081, 0.088, [0, 0, 0], 14),
-    ell(0.0148, 0.013, 0.013, 0.044, 0.072, 0.0865, [0, 0, 0], 14),
+    ell(0.0138, 0.0128, 0.0125, -0.042, 0.081, 0.087, [0, 0, 0], 14),
+    ell(0.0122, 0.0108, 0.0115, 0.044, 0.072, 0.0855, [0, 0, 0], 14),
   ];
   finish(head, whites, eyeWhiteMat, 0, false);
   const irises: THREE.BufferGeometry[] = [
-    ell(0.0092, 0.0098, 0.0044, -0.040, 0.081, 0.1005, [0, 0, 0.08], 12),
-    ell(0.0076, 0.0082, 0.004, 0.042, 0.0715, 0.098, [0, 0, -0.06], 12),
+    ell(0.0066, 0.0072, 0.0036, -0.040, 0.081, 0.0975, [0, 0, 0.08], 12),
+    ell(0.0056, 0.0061, 0.0034, 0.042, 0.0715, 0.095, [0, 0, -0.06], 12),
   ];
   finish(head, irises, eyeMat, 0, false);
   const pupils: THREE.BufferGeometry[] = [
-    ell(0.0036, 0.0044, 0.002, -0.0398, 0.0805, 0.1038, [0, 0, 0], 10),
-    ell(0.0032, 0.004, 0.002, 0.042, 0.0712, 0.1008, [0, 0, 0], 10),
+    ell(0.0027, 0.0033, 0.0017, -0.0399, 0.0806, 0.1008, [0, 0, 0], 10),
+    ell(0.0023, 0.003, 0.0016, 0.042, 0.0712, 0.098, [0, 0, 0], 10),
   ];
   finish(head, pupils, voidMat, 0, false);
   // Upper teeth, slightly irregular.
@@ -511,7 +516,7 @@ export function createStillRig(seed: number, opts: StillRigOptions = {}): StillR
   const toothX = [-0.03, -0.019, -0.008, 0.004, 0.016, 0.028];
   toothX.forEach((x) => {
     const len = 0.009 + rng() * 0.0055;
-    upperTeeth.push(ell(0.0052, len, 0.006, x, -0.062 - rng() * 0.003, 0.094 - Math.abs(x) * 0.18, [rng() * 0.25 - 0.12, 0, (rng() - 0.5) * 0.25], 8));
+    upperTeeth.push(ell(0.0052, len, 0.006, x, -0.06 - rng() * 0.003, 0.107 - Math.abs(x) * 0.18, [rng() * 0.25 - 0.12, 0, (rng() - 0.5) * 0.25], 8));
   });
   finish(head, upperTeeth, teethMat, 0, false);
 
@@ -534,7 +539,7 @@ export function createStillRig(seed: number, opts: StillRigOptions = {}): StillR
   const lowX = [-0.027, -0.016, -0.005, 0.007, 0.019, 0.029];
   lowX.forEach((x) => {
     const len = 0.008 + rng() * 0.005;
-    lowerTeeth.push(ell(0.0048, len, 0.0055, x, -0.035 - rng() * 0.002, 0.088 - Math.abs(x) * 0.2, [rng() * 0.2 - 0.1, 0, (rng() - 0.5) * 0.3], 8));
+    lowerTeeth.push(ell(0.0048, len, 0.0055, x, -0.036 - rng() * 0.002, 0.103 - Math.abs(x) * 0.2, [rng() * 0.2 - 0.1, 0, (rng() - 0.5) * 0.3], 8));
   });
   finish(jaw, lowerTeeth, teethMat, 0, false);
 
@@ -573,12 +578,13 @@ export function createStillRig(seed: number, opts: StillRigOptions = {}): StillR
     arm.position.set(side * (side < 0 ? 0.335 : 0.305), side < 0 ? 2.302 : 2.235, 0);
     torso.add(arm);
     const ag: THREE.BufferGeometry[] = [];
-    ag.push(ell(0.07, 0.11, 0.072, 0, -0.085, 0.004));
-    ag.push(ell(0.082, 0.14, 0.086, 0, -0.05, 0.002));
-    ag.push(bone([0, -0.045, 0], [0.004 * side, -(upperLen - 0.025), 0.004], 0.054, 0.041, 12));
+    // Deltoid cap blends into the torso shoulder instead of reading as a ball joint.
+    ag.push(ell(0.084, 0.15, 0.086, side * -0.018, -0.07, 0.002));
+    ag.push(ell(0.064, 0.115, 0.068, side * 0.008, -0.165, 0.006));
+    ag.push(bone([0, -0.045, 0], [0.004 * side, -(upperLen - 0.025), 0.004], 0.056, 0.042, 12));
     ag.push(ell(0.055, 0.19, 0.058, side * 0.006, -upperLen * 0.48, 0.014));
     ag.push(ell(0.046, 0.17, 0.05, -side * 0.004, -upperLen * 0.45, -0.016));
-    finish(arm, ag, bodyMat, 62);
+    finish(arm, ag, bodyMat, 78);
 
     const elbow = new THREE.Group();
     elbow.position.set(0, -upperLen, 0);
@@ -594,7 +600,7 @@ export function createStillRig(seed: number, opts: StillRigOptions = {}): StillR
     eg.push(bone([0, -0.03, -0.026], [0, -foreLen + 0.02, -0.018], 0.012, 0.009, 7));
     eg.push(ell(0.028, 0.03, 0.023, 0, -foreLen - 0.006, 0.006));
     buildHand(eg, -foreLen - 0.035, side, fingerScale);
-    finish(elbow, eg, bodyMat, 112);
+    finish(elbow, eg, bodyMat, 130);
     return { arm, elbow };
   };
   const armL = buildArm(-1, 0.62, 0.64, 1.0);
@@ -606,13 +612,13 @@ export function createStillRig(seed: number, opts: StillRigOptions = {}): StillR
     leg.position.set(hipX, hipY, 0);
     root.add(leg);
     const g: THREE.BufferGeometry[] = [];
-    g.push(ell(0.075, 0.088, 0.075, 0, -0.022, 0));
-    g.push(ell(0.062, 0.085, 0.065, side * 0.012, -0.09, 0.014));
-    g.push(bone([0, -0.05, 0], [side * 0.004, -0.77, 0.004], 0.071, 0.052, 14));
-    g.push(ell(0.066, 0.215, 0.064, side * 0.004, -0.37, 0.02));
-    g.push(ell(0.058, 0.195, 0.056, -side * 0.006, -0.4, -0.02));
+    g.push(ell(0.094, 0.16, 0.09, 0.004 * side, -0.012, 0));
+    g.push(ell(0.074, 0.125, 0.076, side * 0.012, -0.13, 0.014));
+    g.push(bone([0, -0.05, 0], [side * 0.004, -0.77, 0.004], 0.077, 0.054, 14));
+    g.push(ell(0.068, 0.215, 0.066, side * 0.004, -0.37, 0.02));
+    g.push(ell(0.06, 0.195, 0.058, -side * 0.006, -0.4, -0.02));
     g.push(ell(0.036, 0.055, 0.026, 0, -0.74, 0.042));
-    finish(leg, g, bodyMat, 78);
+    finish(leg, g, bodyMat, 95);
 
     const knee = new THREE.Group();
     knee.position.set(0, -0.78, 0);
@@ -635,7 +641,7 @@ export function createStillRig(seed: number, opts: StillRigOptions = {}): StillR
       kg.push(bone([x, -0.709, 0.185], [x + (rng() - 0.5) * 0.012, -0.713, 0.185 + len], 0.011, 0.0075, 7));
       kg.push(ell(0.0085, 0.008, 0.014, x, -0.713, 0.185 + len, [0, 0, 0], 8));
     });
-    finish(knee, kg, bodyMat, 74);
+    finish(knee, kg, bodyMat, 90);
     return { leg, knee };
   };
   const legL = buildLeg(-1, -0.118, 1.505);
@@ -678,6 +684,16 @@ export function createStillRig(seed: number, opts: StillRigOptions = {}): StillR
     },
     setRim(v: number) {
       uniforms.uStillRim.value = v;
+    },
+    dispose() {
+      const geos = new Set<THREE.BufferGeometry>();
+      root.traverse((obj) => {
+        const m = obj as THREE.Mesh;
+        if ((m.isMesh || (obj as THREE.Points).isPoints) && m.geometry) geos.add(m.geometry);
+      });
+      for (const g of geos) g.dispose();
+      for (const m of [bodyMat, eyeMat, eyeWhiteMat, voidMat, teethMat, cloudMat]) m.dispose();
+      root.removeFromParent();
     },
   };
   return rig;

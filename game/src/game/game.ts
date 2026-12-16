@@ -514,6 +514,7 @@ export class Game {
       this.player = null;
     }
     this.disposeScareRig();
+    this.still?.dispose();
     this.still = null;
     if (this.atmosphere) {
       this.atmosphere.dispose();
@@ -1085,7 +1086,7 @@ export class Game {
     g.uGlitch.value = this.glitch * (this.settings.reducedFlashes ? 0.22 : 1);
     g.uFlash.value = this.settings.reducedFlashes ? Math.min(0.3, this.screenFlash * 0.3) : Math.min(1, this.screenFlash);
     g.uBlackout.value = blackout;
-    g.uScare.value = this.scareActive ? this.scareEnergy * (this.scareReduced ? 0.25 : 1) : 0;
+    g.uScare.value = this.scareActive ? this.scareEnergy * (this.scareReduced || this.settings.reducedMotion ? 0.25 : 1) : 0;
     g.uReduced.value = this.settings.reducedMotion || this.settings.reducedFlashes ? 1 : 0;
   }
 
@@ -2125,7 +2126,10 @@ export class Game {
   }
 
   private disposeScareRig(): void {
-    if (this.scareRig && this.world) this.world.scene.remove(this.scareRig.root);
+    if (this.scareRig) {
+      this.world?.scene.remove(this.scareRig.root);
+      this.scareRig.dispose();
+    }
     this.scareRig = null;
     this.scareKey = null;
     this.scareRim = null;
@@ -2143,7 +2147,7 @@ export class Game {
     this.scareReduced = this.settings.reducedFlashes;
     this.scareEnergy = 1;
     this.scareRig.root.visible = true;
-    this.ui.jumpscare(true, this.settings.reducedFlashes);
+    this.ui.jumpscare(true, this.settings.reducedFlashes || this.settings.reducedMotion);
   }
 
   private stopJumpscare(): void {
@@ -2282,14 +2286,14 @@ export class Game {
 
     rig.setTime(t * 2.2 + this.simNow * 3.0);
     rig.setShimmer(0.85 + 0.35 * energy);
-    rig.setRim(1.05 + 0.4 * energy);
-    rig.setCloud(0.18 + 0.14 * energy, 0x9fefff);
-    rig.eyeMat.emissiveIntensity = 1.5 + 0.7 * energy + Math.sin(t * 23.0) * 0.16 * amp;
-    rig.bodyMat.emissiveIntensity = 0.42 + 0.25 * energy;
+    rig.setRim(0.9 + 0.3 * energy);
+    rig.setCloud(0.2 + 0.16 * energy, 0x9fefff);
+    rig.eyeMat.emissiveIntensity = 1.25 + 0.55 * energy + Math.sin(t * 23.0) * 0.14 * amp;
+    rig.bodyMat.emissiveIntensity = 0.38 + 0.2 * energy;
 
     // Lights ride with the rig in its local space.
-    if (this.scareKey) this.scareKey.intensity = 2.0 * energy;
-    if (this.scareRim) this.scareRim.intensity = 3.2 * energy;
+    if (this.scareKey) this.scareKey.intensity = 1.9 * energy;
+    if (this.scareRim) this.scareRim.intensity = 2.9 * energy;
 
     // Torch dims under the creature.
     this.flashlight.intensity *= 1 - 0.965 * energy;

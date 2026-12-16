@@ -187,6 +187,12 @@ export class StillEntity {
     void scene;
   }
 
+  /** Free GPU buffers when the whole site is torn down. */
+  dispose(): void {
+    this.rig.dispose();
+    void this.rng;
+  }
+
   get distanceToPlayer(): number {
     return this.distance;
   }
@@ -599,10 +605,10 @@ export class StillEntity {
     const tremble = scanned || stunned ? Math.sin(now * 41.0) * 0.011 : 0;
     const breath = Math.sin(now * 1.25) * 0.012;
 
-    s.legL.rotation.x = sw * 0.9 - lunge * 0.25;
-    s.legR.rotation.x = -sw * 0.9 + lunge * 0.1;
-    s.kneeL.rotation.x = -Math.max(0, -sw) * 0.65 - lunge * 0.35;
-    s.kneeR.rotation.x = -Math.max(0, sw) * 0.65 - lunge * 0.2;
+    s.legL.rotation.x = sw * 0.62 - lunge * 0.25;
+    s.legR.rotation.x = -sw * 0.62 + lunge * 0.1;
+    s.kneeL.rotation.x = -Math.max(0, -sw) * 0.44 - lunge * 0.35;
+    s.kneeR.rotation.x = -Math.max(0, sw) * 0.44 - lunge * 0.2;
     s.armL.rotation.x = -sw * 0.5 - lunge * 1.3 + tremble;
     s.armR.rotation.x = sw * 0.5 - lunge * 1.3 - tremble;
     s.armL.rotation.z = 0.07 + cw * 0.03 + tremble * 0.4;
