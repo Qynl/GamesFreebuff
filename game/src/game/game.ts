@@ -401,7 +401,7 @@ export class Game {
     light.shadow.camera.near = 0.15;
     light.shadow.camera.far = 27;
     light.shadow.bias = -0.0007;
-    light.shadow.normalBias = 0.035;
+    light.shadow.normalBias = 0.05;
     light.shadow.radius = 2.5;
     this.camera.add(light);
     this.camera.add(light.target);

@@ -154,8 +154,8 @@ function makeTorso(): Part {
     [0, 2.065, -0.075, 0.155, 0.19, 0.062, 0.045],
     [0.002, 2.29, -0.012, 0.17, 0.062, 0.078, 0.05],
     // shoulders: left higher and heavier (asymmetry)
-    [-0.292, 2.248, 0.0, 0.09, 0.102, 0.09, 0.045],
-    [0.272, 2.202, 0.0, 0.08, 0.09, 0.08, 0.04],
+    [-0.282, 2.238, 0.0, 0.07, 0.082, 0.076, 0.055],
+    [0.262, 2.192, 0.0, 0.062, 0.072, 0.068, 0.05],
     // iliac crests
     [-0.088, 1.472, 0.0, 0.07, 0.112, 0.084, 0.05],
     [0.088, 1.466, 0.0, 0.067, 0.106, 0.08, 0.05],
@@ -172,8 +172,8 @@ function makeTorso(): Part {
     [-0.04, 2.29, 0.05, -0.02, 2.47, 0.072, 0.014, 0.011, 0.03],
     [0.048, 2.28, 0.048, 0.028, 2.46, 0.07, 0.013, 0.01, 0.03],
     // trapezius flow into the shoulders
-    [-0.025, 2.295, 0.0, -0.23, 2.25, -0.012, 0.042, 0.045, 0.05],
-    [0.03, 2.285, 0.0, 0.225, 2.205, -0.012, 0.04, 0.04, 0.05],
+    [-0.025, 2.295, 0.0, -0.215, 2.232, -0.01, 0.042, 0.044, 0.06],
+    [0.03, 2.285, 0.0, 0.21, 2.188, -0.01, 0.04, 0.039, 0.06],
     // clavicles, sternum, spine
     [-0.02, 2.255, 0.068, -0.245, 2.246, 0.02, 0.02, 0.02, 0.035],
     [0.02, 2.225, 0.068, 0.235, 2.21, 0.02, 0.019, 0.019, 0.035],
@@ -194,6 +194,7 @@ function makeArm(a: typeof ARM_L | typeof ARM_R): Part {
   const elbowY = sy - upper;
   const wristY = elbowY - fore;
   const ells: number[][] = [
+    [sx - side * 0.014, sy - 0.035, -0.004, 0.05, 0.075, 0.058, 0.055],
     [sx + side * 0.004, sy - upper * 0.44, 0.014, 0.042, upper * 0.25, 0.046, 0.045],
     [sx - side * 0.002, sy - upper * 0.5, -0.018, 0.04, upper * 0.26, 0.042, 0.045],
     [sx + side * 0.002, elbowY - fore * 0.3, 0.018, 0.04, fore * 0.2, 0.045, 0.04],
@@ -202,7 +203,7 @@ function makeArm(a: typeof ARM_L | typeof ARM_R): Part {
     [sx, wristY - 0.095, 0.015, 0.04, 0.032, 0.019, 0.04],
   ];
   const caps: number[][] = [
-    [sx, sy, 0.0, sx, elbowY, 0.0, 0.057, 0.041, 0.045],
+    [sx, sy - 0.02, 0.0, sx, elbowY, 0.0, 0.05, 0.041, 0.05],
     [sx, elbowY, -0.004, sx + side * 0.004, elbowY - fore * 0.5, 0.018, 0.041, 0.032, 0.04],
     [sx + side * 0.004, elbowY - fore * 0.5, 0.018, sx, wristY, 0.01, 0.032, 0.022, 0.035],
     [sx, elbowY - 0.04, -0.048, sx, elbowY + 0.05, -0.046, 0.012, 0.01, 0.025],
@@ -319,8 +320,8 @@ function headSdfWorld(x: number, y: number, z: number): number {
 
 export function bodySdf(x: number, y: number, z: number): number {
   let d = evalPart(x, y, z, PART_TORSO);
-  d = smin(d, evalPart(x, y, z, PART_ARM_L), 0.045);
-  d = smin(d, evalPart(x, y, z, PART_ARM_R), 0.045);
+  d = smin(d, evalPart(x, y, z, PART_ARM_L), 0.08);
+  d = smin(d, evalPart(x, y, z, PART_ARM_R), 0.08);
   d = smin(d, evalPart(x, y, z, PART_LEG_L), 0.032);
   d = smin(d, evalPart(x, y, z, PART_LEG_R), 0.032);
   d = smin(d, headSdfWorld(x, y, z), 0.04);
@@ -844,12 +845,10 @@ export function createStillRig(seed: number, opts: StillRigOptions = {}): StillR
     bumpScale: 0.115,
     roughnessMap: maps.rough,
     roughness: 1.0,
-    color: 0xa9b0a9,
+    color: 0x7f8882,
     metalness: 0.0,
     specularIntensity: 0.12,
     clearcoat: 0.0,
-    clearcoatRoughness: 0.4,
-    sheen: 0.0,
     vertexColors: true,
     emissive: new THREE.Color(0x020607),
     emissiveIntensity: 0.35,

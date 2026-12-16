@@ -1,5 +1,5 @@
 {
-  "capturedAt": "2026-12-16T03:49:41.104Z",
+  "capturedAt": "2026-12-16T04:22:03.140Z",
   "note": "Headless Chromium on this VM uses SwiftShader (CPU) WebGL2. Frame times are not representative of hardware GPUs. adaptive=0 fixes render scale.",
   "results": [
     {
@@ -8,11 +8,11 @@
       "gpu": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
       "bench": {
         "seconds": 4,
-        "frames": 10,
-        "fpsAvg": 2.5,
-        "avgFrameMs": 401.4,
-        "p95FrameMs": 816.6,
-        "maxFrameMs": 816.6,
+        "frames": 8,
+        "fpsAvg": 2,
+        "avgFrameMs": 510.24,
+        "p95FrameMs": 966.5,
+        "maxFrameMs": 966.5,
         "quality": "low",
         "pixelRatio": 0.8,
         "renderScale": 1,
@@ -38,14 +38,14 @@
           "ghosts": 0
         },
         "perf": {
-          "fps": 1.6,
-          "p95FrameMs": 816.6,
+          "fps": 1,
+          "p95FrameMs": 800,
           "windows": [
-            16.7,
-            0.9,
-            1.2,
-            1.4,
-            1.6
+            4.9,
+            1.3,
+            1.3,
+            1.3,
+            1
           ]
         }
       },
@@ -57,11 +57,11 @@
       "gpu": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
       "bench": {
         "seconds": 4,
-        "frames": 5,
-        "fpsAvg": 1,
-        "avgFrameMs": 989.06,
-        "p95FrameMs": 2228.8,
-        "maxFrameMs": 2228.8,
+        "frames": 6,
+        "fpsAvg": 1.1,
+        "avgFrameMs": 879.02,
+        "p95FrameMs": 1749.9,
+        "maxFrameMs": 1749.9,
         "quality": "medium",
         "pixelRatio": 1,
         "renderScale": 1,
@@ -87,14 +87,14 @@
           "ghosts": 0
         },
         "perf": {
-          "fps": 0.9,
-          "p95FrameMs": 1083.4,
+          "fps": 0.7,
+          "p95FrameMs": 1000,
           "windows": [
-            0.9,
+            31.7,
+            1.2,
             1.1,
-            1.1,
-            1.4,
-            0.9
+            1,
+            0.7
           ]
         }
       },
@@ -106,11 +106,11 @@
       "gpu": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
       "bench": {
         "seconds": 4,
-        "frames": 4,
-        "fpsAvg": 0.9,
-        "avgFrameMs": 1074.1,
-        "p95FrameMs": 4066.4,
-        "maxFrameMs": 4066.4,
+        "frames": 6,
+        "fpsAvg": 1.4,
+        "avgFrameMs": 718.05,
+        "p95FrameMs": 1691.7,
+        "maxFrameMs": 1691.7,
         "quality": "high",
         "pixelRatio": 1,
         "renderScale": 1,
@@ -136,10 +136,10 @@
           "ghosts": 0
         },
         "perf": {
-          "fps": 11.4,
-          "p95FrameMs": 200.1,
+          "fps": 28.3,
+          "p95FrameMs": 456.8,
           "windows": [
-            11.4
+            28.3
           ]
         }
       },

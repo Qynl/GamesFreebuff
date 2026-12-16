@@ -5,13 +5,21 @@ import { openGame, shot, snap, reportLogs, OUT } from './harness.mjs';
 
 // The software renderer can hand back a cleared canvas if a screenshot lands mid-frame.
 // Retry when the PNG is suspiciously small (a normal high-quality frame is over 1 MB).
-async function solidShot(page, name) {
-  for (let i = 0; i < 3; i++) {
+// Cleared canvases can keep the HUD and a right-edge sliver, so a broken dark frame still reached
+// about 950 kB; solid frames measured here are 1.3-1.8 MB, so the default bar is 1.1 MB.
+// A frozen simulation stops repainting after the screenshot has consumed the WebGL buffer, so retries
+// for frozen frames pass onRetry to run a few live frames and freeze again before the next attempt.
+async function solidShot(page, name, minBytes = 1100000, onRetry = null) {
+  for (let i = 0; i < 4; i++) {
     const ms = await shot(page, name);
     const size = fs.statSync(`${OUT}/${name}.png`).size;
-    if (size > 500000) return `${ms} ms, ${Math.round(size / 1024)} KiB (try ${i + 1})`;
-    console.log(`retry ${name}: only ${size} bytes`);
-    await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
+    if (size > minBytes) return `${ms} ms, ${Math.round(size / 1024)} KiB (try ${i + 1})`;
+    console.log(`retry ${name}: only ${size} bytes (need > ${minBytes})`);
+    if (onRetry) await onRetry();
+    else {
+      await page.waitForTimeout(200);
+      await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
+    }
   }
   return 'used last attempt';
 }
@@ -66,11 +74,12 @@ await page.evaluate(() => window.__LR.debug.freezeSim?.(false));
 
 // Close range: the creature is right in front of the lens.
 await page.evaluate(() => {
-  window.__LR.debug.placeStillAhead(2.6, 'stalk', 3);
+  // Chase state drives the full stride so the frozen frame shows the fused body bending, not a rest pose.
+  window.__LR.debug.placeStillAhead(2.9, 'chase', 3);
   const st = window.__LR.snapshot().still;
   window.__LR.lookAt(st.x, 1.9, st.z);
 });
-await page.waitForTimeout(450);
+await page.waitForTimeout(700);
 await page.evaluate(() => {
   const st = window.__LR.snapshot().still;
   window.__LR.lookAt(st.x, 1.92, st.z);
@@ -84,7 +93,18 @@ await page.evaluate(() => {
 await page.waitForTimeout(250);
 await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
 console.log('still close', JSON.stringify((await snap(page)).still));
-console.log('still-close ms', await solidShot(page, `${prefix}-still-close`));
+const refreeze = async () => {
+  await page.evaluate(() => window.__LR.debug.freezeSim?.(false));
+  await page.waitForTimeout(100);
+  await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
+  await page.evaluate(() => {
+    window.__LR.debug.clearDread?.();
+    window.__LR.debug.freezeSim?.(true);
+  });
+  await page.waitForTimeout(250);
+  await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
+};
+console.log('still-close ms', await solidShot(page, `${prefix}-still-close`, 1100000, refreeze));
 await page.evaluate(() => window.__LR.debug.freezeSim?.(false));
 
 // Jumpscare frame.
@@ -120,7 +140,7 @@ if (prefix === 'before') {
   });
   await page.waitForTimeout(500);
   console.log('jumpscare state', JSON.stringify(await page.evaluate(() => window.__LR.snapshot().jumpscare)));
-  console.log('jumpscare ms', await solidShot(page, `${prefix}-jumpscare`));
+  console.log('jumpscare ms', await solidShot(page, `${prefix}-jumpscare`, 1000000));
   await page.evaluate(() => window.__LR.debug.holdScare(null));
   await page.waitForTimeout(250);
 }
