@@ -1,6 +1,7 @@
 # QYNL Games — GamesFreebuff
 
 Live hub: <https://qynl.github.io/GamesFreebuff/>
+LAST RETURN: <https://qynl.github.io/GamesFreebuff/last-return/>
 
 This repository holds the QYNL Games browser arcade. The published site lives on the `gh-pages` branch and serves five games:
 

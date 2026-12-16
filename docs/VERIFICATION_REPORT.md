@@ -23,7 +23,7 @@ All scripts launch headless Chromium with software WebGL2 (SwiftShader) against 
 | `scripts/qa-still.mjs` | Locker enter/exit, Still reveal, gaze freeze, pulse stun, chase + attack damage, jumpscare activation, zero-composure failure summary | 13 / 13 checks pass |
 | `scripts/qa-ui.mjs` | Boot overlay, field manual, settings (quality, reduced flashes, HUD scale), archive, seed rebuild, deep mode, pause → settings → pause → resume, return to title, persistence | 21 / 21 checks pass |
 | `scripts/qa-mobile.mjs` | 390 × 844 coarse-pointer context: title, start, touch controls in viewport, touch pulse, touch map, panel width, overflow | 10 / 10 checks pass |
-| `scripts/qa-hub.mjs` | Hub has 5 cards, FIVE WORLDS / 05 / 5 PLAYABLE copy, HADAL card preserved, LAST RETURN is the fifth card, all images loaded, LAST RETURN card navigates to `/last-return/`, game boots there, desktop and mobile no horizontal overflow | 13 / 13 checks pass |
+| `scripts/qa-hub.mjs` | Hub has 5 cards, FIVE WORLDS / 05 / 5 PLAYABLE copy, HADAL card preserved, LAST RETURN is the fifth card, all images loaded, LAST RETURN card navigates to `/last-return/`, game boots there, desktop and mobile no horizontal overflow | 13 / 13 checks pass against the staged tree and 13 / 13 again against the published `https://qynl.github.io/GamesFreebuff/` |
 | `scripts/shots*.mjs` | Visual capture sets | Completed, 0 console issues |
 
 Findings fixed during verification:
@@ -51,6 +51,14 @@ From `evidence/last-return/bench.json`. Renderer: `ANGLE (Google, Vulkan 1.3.0 (
 
 The triangle counts include the torch shadow pass; high also includes the wet-floor reflector and SSAO normal pass.
 
+## Live publication
+
+- `gh-pages` remote tip: `0e51aac` (parent `3f02232`, the HADAL hub update; no force push).
+- Working branch commit: `261ad76` on `freebuff/926e0463f7ed8990bc25a451` (source, docs, tests, evidence).
+- Live URLs checked: `https://qynl.github.io/GamesFreebuff/` and `https://qynl.github.io/GamesFreebuff/last-return/`.
+- `https://qynl.github.io/GamesFreebuff/last-return/assets/index-CIdGz_vj.js` (824,294 bytes) and `index-DqMFd66T.css` (46,108 bytes) returned HTTP 200, as did `card.jpg`.
+- The live browser run clicked the LAST RETURN card, reached `/last-return/`, booted the game and populated the title with seed `BLACKWATER-01`. `60-hub-desktop.png`, `61-live-title.png` and `62-hub-mobile.png` were captured from this live run.
+
 ## Visual evidence
 
 | File | Content |
@@ -73,5 +81,5 @@ The triangle counts include the torch shadow pass; high also includes the wet-fl
 - Physical phones or tablets, iOS Safari, Android Chrome, Firefox, and pointer-lock capture in a headed browser. Mobile was checked through Chromium mobile emulation with touch events, not on a device.
 - Audio by ear. Audio graph and calls run without console errors, but the synthesized mix was not listened to.
 - A complete human playthrough for pacing/run length. Scripted runs used hooks to teleport between objectives, so a real 8–15 minute run was not timed.
-- Live GitHub Pages propagation. The local `gh-pages` tree was served at HTTP before publishing; live URLs were not re-tested from a second network.
+- GitHub Pages caching in other regions or CDNs. After the push, the production hub and `/last-return/` were loaded from `https://qynl.github.io/GamesFreebuff/` in headless Chromium (13 / 13 checks, 0 console issues; all 5 card images and both built assets returned HTTP 200). A stale cache from another network was not tested.
 - `generate_image` timed out repeatedly; every visual asset, including the jumpscare portrait, is generated procedurally in code.
