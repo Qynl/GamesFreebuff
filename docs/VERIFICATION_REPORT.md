@@ -81,7 +81,7 @@ Comparison with the pre-pass baseline (same machine, SwiftShader): low average 3
 ## Live publication
 
 - `gh-pages` remote tip for this pass: `ee2f74a` ("LAST RETURN: matte Still finish and jumpscare timing fix"); it sits directly on the latest HADAL tip `bb8b40d` (history: `ee2f74a` -> `bb8b40d` -> `0dda025` -> `1b23a94` -> `f8d3942` -> ...; no force push, rebased twice as HADAL landed new commits during this pass). HADAL's newest build and the three earlier games are preserved.
-- Working branch: `freebuff/926e0463f7ed8990bc25a451` at `b1fb952` (source, docs, tests, evidence). Earlier realism commit: `c7158f7`.
+- Working branch: `freebuff/926e0463f7ed8990bc25a451` (source and test commit `b1fb952`; earlier realism commit `c7158f7`; this report update follows them).
 - Live URLs checked after the push: `https://qynl.github.io/GamesFreebuff/` (HTTP 200) and `https://qynl.github.io/GamesFreebuff/last-return/` (HTTP 200).
 - GitHub Pages switches a few seconds after a push (about 16 s in both rounds of this pass). Final live check: `/last-return/` references `assets/index-20FNIyln.js` and `assets/index-BBRWMhX2.css`; both return HTTP 200, as do `card.jpg` and the hub images. The hub HTML returned HTTP 200 and the live QA run confirmed the HADAL card and its `card.jpg` still load.
 - The live browser run (`qa-hub-live.log`) passed 13 / 13 checks with 0 console entries: five cards, HADAL card preserved, LAST RETURN fifth, card click -> `/last-return/`, game boots from the live path, live title populated with seed `BLACKWATER-01` and case `VL-04`, hub images loaded, no horizontal overflow on desktop or mobile. `60-hub-desktop.png`, `61-live-title.png` and `62-hub-mobile.png` were re-captured from this live run.
