@@ -46,7 +46,13 @@ await page.keyboard.press('q');
 await waitSim(0.25);
 s = await state();
 check('pulse in hydro room maps it', s.surveyedRooms.includes(hydro.id), `surveyed ${s.surveyedRooms.join(',')}`);
-check('hydro room has scanner returns', s.world.points > 15000 && s.pulseActive === true, `pulse ${s.pulseActive}`);
+const hudHydro = (await page.textContent('#hud-room')) || '';
+check(
+  'hydro HUD shows measured state',
+  hudHydro.toUpperCase().includes(hydro.name.toUpperCase()) && /· MEASURED/.test(hudHydro) && !/UNMEASURED/.test(hudHydro),
+  hudHydro,
+);
+check('hydro pulse is active with returns', s.pulseActive === true && s.world.points > 15000, `pulse ${s.pulseActive}, ${s.world.points} points`);
 await waitSim(1.25);
 await page.evaluate((r) => window.__LR.teleport(r.wx, r.wz, 0), chapel);
 await waitSim(0.25);
@@ -64,7 +70,12 @@ s = await state();
 const mapText = (await page.textContent('#modal-root')) || '';
 check('map opens', s.modal === 'map');
 check('map lists measured room count', mapText.includes(`${s.surveyed} / ${rooms.length} measured`), `${s.surveyed} / ${rooms.length}`);
-check('map marks unmapped rooms', mapText.length > 0 && (await page.evaluate(() => window.__LR.snapshot().surveyed < window.__LR.layout.rooms)));
+const labels = await page.evaluate(() => window.__LR.debug.mapLabels());
+const unmappedIds = rooms.filter((r) => !s.surveyedRooms.includes(r.id)).map((r) => r.id);
+const unmappedOk = unmappedIds.every((id) => labels.find((l) => l.id === id)?.label === 'UNMEASURED');
+const mappedOk = s.surveyedRooms.every((id) => labels.find((l) => l.id === id)?.label === rooms.find((r) => r.id === id).name.toUpperCase());
+check('map labels unmapped rooms UNMEASURED', unmappedIds.length > 0 && unmappedOk, `${unmappedIds.length} unmapped`);
+check('map labels measured rooms by name', mappedOk, `${s.surveyedRooms.length} measured`);
 await page.evaluate(() => window.__LR.closeModal());
 await page.waitForTimeout(350);
 const all = await page.evaluate(() => window.__LR.debug.surveyAll());
@@ -112,7 +123,7 @@ for (let i = 0; i < 9; i++) {
 const unique = new Set(kinds).size;
 let repeats = 0;
 for (let i = 1; i < kinds.length; i++) if (kinds[i] === kinds[i - 1]) repeats++;
-check('scare bag cycles distinct kinds', unique >= 7, `${unique} distinct: ${kinds.join(' > ')}`);
+check('scare bag cycles distinct kinds', unique === 9, `${unique} distinct: ${kinds.join(' > ')}`);
 check('scare bag avoids immediate repeats', repeats === 0, `repeats ${repeats}`);
 
 // New SFX hooks return without errors (muted context is safe in headless).

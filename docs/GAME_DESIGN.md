@@ -103,7 +103,7 @@ Each echo shows a short vignette, then adds its title to the survey archive.
 
 - Opening 30 s: no threat, only wind, drips, distant metal, flickering tube, and small scanner tells. One early chair/object shift when the player looks away.
 - Scripted beats: breaker blackout, first beacon silhouette, second beacon corridor apparition with whisper, third beacon red lockdown and announcement.
-- Ambient scares use a shuffle-bag so nine kinds appear once each before any repeat: lights-blackout, lamp kill, ahead shape, gaze shape, rush, whisper sweep, a scripted Still apparition, HUD ghost text and footsteps behind.
+- Ambient scares pop from a shuffle-bag of nine kinds: lights-blackout, lamp kill, ahead shape, gaze shape, rush, whisper sweep, a scripted Still apparition, HUD ghost text and footsteps behind. The bag avoids an immediate repeat, and a kind that cannot fire goes back for a later cycle.
 - First visit to a room can fire one theme event: intercom and a watching shape (intake), three knocks (lab), lamp flicker and a crouched shape (hydro), a music box and lamp kill (dorm), a whisper, stinger and glitch (chapel), steam and a rush (utility).
 - The scripted apparition stands in clear view and stays frozen while stared at; it vanishes when a pulse lands, attention breaks or a few seconds pass. Mapping a room can also reveal a shape or the apparition.
 - Sound is the primary scare: synthesised wind, room drone, adaptive heartbeat, directional entity footsteps, scanner chirp, pulse echo, distant bangs, stinger cluster, knocks, music box, steam, rustle, intercom crackle and footsteps behind.

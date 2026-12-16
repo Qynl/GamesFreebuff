@@ -1946,27 +1946,28 @@ export class Game {
       const j = Math.floor(this.runRng() * (i + 1)) % (i + 1);
       [bag[i], bag[j]] = [bag[j], bag[i]];
     }
-    if (bag[0] === this.lastScareKind) {
-      const swap = 1 + (Math.floor(this.runRng() * (bag.length - 1)) % (bag.length - 1));
-      [bag[0], bag[swap]] = [bag[swap], bag[0]];
+    // The bag is consumed with pop(), so the first kind drawn is the last element.
+    if (bag[bag.length - 1] === this.lastScareKind) {
+      const swap = Math.floor(this.runRng() * (bag.length - 1)) % (bag.length - 1);
+      [bag[bag.length - 1], bag[swap]] = [bag[swap], bag[bag.length - 1]];
     }
     this.scareBag = bag;
   }
 
   private nextAmbientScare(): void {
     if (this.scareBag.length === 0) this.refillScareBag();
-    let guard = 0;
-    while (this.scareBag.length > 0 && guard++ < 12) {
+    let tries = this.scareBag.length;
+    while (tries-- > 0 && this.scareBag.length > 0) {
       const kind = this.scareBag.pop()!;
-      if (kind === this.lastScareKind && this.scareBag.length > 0) {
-        this.scareBag.unshift(kind);
-        continue;
-      }
       if (this.runScareKind(kind)) {
         this.lastScareKind = kind;
         return;
       }
+      // A kind that could not fire goes back into the bag for a later cycle.
+      const at = Math.floor(this.runRng() * (this.scareBag.length + 1)) % (this.scareBag.length + 1);
+      this.scareBag.splice(at, 0, kind);
     }
+    this.lastScareKind = 'lightKill';
     this.runScareKind('lightKill');
   }
 
@@ -2091,6 +2092,11 @@ export class Game {
         }
       }
     }
+  }
+
+  /** Map label for a room: its name once measured, UNMEASURED before. */
+  private mapRoomLabel(r: Room): string {
+    return this.surveyedRooms.has(r.id) ? r.name.toUpperCase() : 'UNMEASURED';
   }
 
   private markRoomSurveyed(room: Room, silent = false): void {
@@ -2341,8 +2347,8 @@ export class Game {
     rig.root.frustumCulled = false;
     rig.setCloud(0, 0x9fefff);
     world.scene.add(rig.root);
-    const key = new THREE.PointLight(0xffe2c4, 0, 9, 1.7);
-    key.position.set(0.22, 3.02, 0.8);
+    const key = new THREE.PointLight(0xffe0bf, 0, 9, 1.7);
+    key.position.set(0.55, 3.32, 1.2);
     rig.root.add(key);
     const rim = new THREE.PointLight(0x69d9ff, 0, 8, 1.7);
     rim.position.set(-0.95, 3.35, -0.3);
@@ -2505,9 +2511,9 @@ export class Game {
         .applyQuaternion(invTorso);
     void qRootInv;
     const wristR = toTorso(
-      0.95 - lunge * 0.47 + Math.sin(t * 11.0) * 0.02 * amp,
-      -0.7 + lunge * 0.76 + Math.sin(t * 9.0) * 0.03 * amp,
-      -1.4 + lunge * 0.74 + Math.sin(t * 7.0 + 0.5) * 0.025 * amp,
+      1.14 - lunge * 0.44 + Math.sin(t * 11.0) * 0.02 * amp,
+      -0.62 + lunge * 0.7 + Math.sin(t * 9.0) * 0.03 * amp,
+      -1.28 + lunge * 0.74 + Math.sin(t * 7.0 + 0.5) * 0.025 * amp,
       new THREE.Vector3(),
     );
     const wristL = toTorso(
@@ -2522,13 +2528,13 @@ export class Game {
     rig.setTime(t * 2.2 + this.simNow * 3.0);
     rig.setShimmer(0.85 + 0.35 * energy);
     rig.setRim(0.9 + 0.3 * energy);
-    rig.setCloud(0.2 + 0.16 * energy, 0x9fefff);
-    rig.eyeMat.emissiveIntensity = 0.14 + 0.08 * energy + Math.sin(t * 23.0) * 0.03 * amp;
-    rig.bodyMat.emissiveIntensity = 0.05 + 0.08 * energy;
+    rig.setCloud(0.12 + 0.1 * energy, 0x9fefff);
+    rig.eyeMat.emissiveIntensity = 0.05 + 0.04 * energy + Math.sin(t * 23.0) * 0.015 * amp;
+    rig.bodyMat.emissiveIntensity = 0.03 + 0.05 * energy;
 
-    // Lights ride with the rig in its local space.
-    if (this.scareKey) this.scareKey.intensity = 3.8 * energy;
-    if (this.scareRim) this.scareRim.intensity = 2.6 * energy;
+    // Lights ride with the rig in its local space. The key sits higher and further out so the face is modelled, not blown out.
+    if (this.scareKey) this.scareKey.intensity = 2.0 * energy;
+    if (this.scareRim) this.scareRim.intensity = 1.5 * energy;
 
     // Torch dims under the creature.
     this.flashlight.intensity *= 1 - 0.965 * energy;
@@ -3045,8 +3051,7 @@ export class Game {
       const mapped = this.surveyedRooms.has(r.id);
       ctx.font = '600 10px "IBM Plex Mono", monospace';
       ctx.fillStyle = mapped ? 'rgba(236,230,214,0.72)' : 'rgba(140,243,255,0.3)';
-      const label = mapped ? r.name.toUpperCase() : 'UNMEASURED';
-      ctx.fillText(label, (r.wx / TILE) * s, (r.wz / TILE) * s, r.w * s - 8);
+      ctx.fillText(this.mapRoomLabel(r), (r.wx / TILE) * s, (r.wz / TILE) * s, r.w * s - 8);
     }
 
     const diamond = (x: number, z: number, color: string, label: string, hollow = false) => {
@@ -3904,6 +3909,7 @@ export class Game {
           g.nextAmbientScare();
           return g.lastScareKind;
         },
+        mapLabels: () => (g.layout?.rooms ?? []).map((r) => ({ id: r.id, label: g.mapRoomLabel(r) })),
         clearGhosts: () => {
           g.atmosphere?.clearGhosts();
         },

@@ -4,13 +4,13 @@ Date: 2026-12-16. Seed for scripted checks: `BLACKWATER-01` unless stated. Evide
 
 ## Final Still / scanner / scare pass (latest; supersedes build-specific numbers below)
 
-Final bundle: `assets/index-BDdkUOfT.js` (875.78 kB, 239.97 kB gzip) and `assets/index-BBRWMhX2.css` (46.38 kB, 10.39 kB gzip). All checks in this section ran against this bundle.
+Final bundle: `assets/index-D-h8CSZa.js` (876.03 kB, 240.02 kB gzip) and `assets/index-BBRWMhX2.css` (46.37 kB, 10.50 kB gzip). All checks and captures in this section ran against this bundle. An earlier build of this pass, `index-BDdkUOfT.js`, was published as `f8b9521`; the follow-up fixes below rebuilt the bundle and were published again.
 
 ### What changed
 
-- **Still model:** the head SDF was rebuilt for a low skull-like cranium, heavy overhanging brow, deep eye sockets, a nasal cavity, sunken cheeks, a wide torn mouth cavity and a hanging lower jaw; the body is gaunter with a scoliotic spine, five uneven rib pairs, clavicles, hip bones, joint creases and separate radius/ulna ridges. Eyes are dark wet spheres with low emissive values (0.10–0.20 in the world, 0.14–0.22 in the jumpscare), not lamps. The surface cloud is 2,000 points of 0.02 size at a lower per-point alpha, and the world Still's cloud, rim and cloud-level values were rebalanced so it reads in both dark and lit rooms. The rig exports `STILL_METRICS`, used by the jumpscare IK so the claw reach matches the longer arms. The jumpscare key light is warm (3.8) and the rim 2.6, so the face reads without a blue wash.
+- **Still model:** the head SDF was rebuilt for a low skull-like cranium, heavy overhanging brow, deep eye sockets, a nasal cavity, sunken cheeks, a wide torn mouth cavity and a hanging lower jaw; the body is gaunter with a scoliotic spine, five uneven rib pairs, clavicles, hip bones, joint creases and separate radius/ulna ridges. **Follow-up fix:** the eyes were recessed (z 0.058 / 0.055, radii 0.0164 / 0.0138) and made dull so strong frontal light cannot turn them into white rings. The sclera is dark matte (`0x0d1110`, roughness 0.86, emissive 0.05) and the cloudy iris is low-gloss (`0x2a3530`, roughness 0.6, emissive 0.07–0.26); the earlier lighter sclera and glossy iris produced bright ping-pong-ball eyes in the jumpscare frame. Teeth are dull ivory (`0x7a7259`, roughness 0.62), gums dark red-brown (`0x3a1e1e`, roughness 0.78) and the tongue is matte (`0x341b1c`, roughness 0.8). The surface cloud is 2,000 points of 0.02 size at a lower per-point alpha, and the world Still's cloud, rim and cloud-level values were rebalanced so it reads in both dark and lit rooms. The rig exports `STILL_METRICS`, used by the jumpscare IK so the claw reach matches the longer arms. The jumpscare key light is warm `0xffe0bf` at 2.0, moved higher and further out (`0.55, 3.32, 1.2`), the rim is 1.5, cloud 0.12 + 0.1 e, body emissive 0.03 + 0.05 e and eye emissive 0.05 + 0.04 e; the first jumpscare build used a 3.8 front key that blew out the eyes and maw. The right claw target now starts wider so it clears the cheek during the lunge.
 - **LiDAR:** point budgets raised to low 24k / medium 40k / high 62k / ultra 88k; pulse radius 42 m and duration 1.08 s; scanned points persist and decay slowly; a forward scan fan builds a measured surface in front of the lens between pulses. A density gain (`uGain`) lowers per-point brightness as the point count rises, so high tiers do not white out. Rooms are tracked as measured/unmeasured: a pulse inside a room (or staying in it for 4.2 s) marks it mapped, fast-primes its points and fires a scanner comms line with the return count. The HUD shows `· MEASURED` / `· UNMEASURED`; the map names mapped rooms and shows `UNMEASURED` for the rest; the modal reports `x / 9 measured`.
-- **Scares:** the random-only ambient scare is replaced by a shuffle-bag of nine distinct kinds (blackout, lamp kill, ahead ghost, gaze ghost, rush, whisper sweep, scripted Still apparition, HUD ghost, footsteps behind) that fires each once per bag with no immediate repeat. Each room theme has a one-shot event on first visit (intercom + gaze ghost, three knocks + stand ghost, lamp flicker + rustle + crouched ghost, music box + lamp kill + gaze ghost, whisper + stinger + gaze ghost + glitch, steam + knock + rush ghost). A scripted apparition (`StillEntity.forceGlimpse`) appears in view, stays while stared at and dissolves when a pulse lands or attention breaks. New synthesized cues: knock, music box, steam, rustle, intercom crackle, footsteps behind, scan lock, glimpse out. `World.blackout()` darks lamps for a short window.
+- **Scares:** the random-only ambient scare is replaced by a shuffle-bag of nine distinct kinds (blackout, lamp kill, ahead ghost, gaze ghost, rush, whisper sweep, scripted Still apparition, HUD ghost, footsteps behind). A full cycle draws all nine kinds once when each can fire; a kind that cannot fire goes back into the bag for a later cycle, a refilled bag keeps the last-fired kind off its first draw, and the fallback sets `lastScareKind`. Each room theme has a one-shot event on first visit (intercom + gaze ghost, three knocks + stand ghost, lamp flicker + rustle + crouched ghost, music box + lamp kill + gaze ghost, whisper + stinger + gaze ghost + glitch, steam + knock + rush ghost). A scripted apparition (`StillEntity.forceGlimpse`) appears in view, stays while stared at and dissolves when a pulse lands or attention breaks. New synthesized cues: knock, music box, steam, rustle, intercom crackle, footsteps behind, scan lock, glimpse out. `World.blackout()` darks lamps for a short window.
 
 ### Final checks (all 0 console errors/warnings)
 
@@ -23,32 +23,32 @@ Final bundle: `assets/index-BDdkUOfT.js` (875.78 kB, 239.97 kB gzip) and `assets
 | `qa-still.mjs` | 12 / 12 pass (`qa-still.log`) |
 | `qa-ui.mjs` | 25 / 25 pass (`qa-ui.log`; low 22,393 → high 53,092 points on a quality switch) |
 | `qa-mobile.mjs` | 11 / 11 pass (`qa-mobile.log`) |
-| `qa-scan.mjs` | 22 / 22 pass (`qa-scan.log`): start room measured, pulses map the hydro and chapel rooms, map lists 3 / 9, `surveyAll` 9 / 9, blackout, all six theme events, apparition holds while observed and dissolves under a pulse, all nine scare kinds drawn with no immediate repeat, new sound triggers respond |
+| `qa-scan.mjs` | 24 / 24 pass (`qa-scan.log`): start room measured and HUD `· MEASURED`; after a pulse in Hydroponics the HUD reads `HYDROPONICS · MEASURED` and the pulse is active; pulses map the hydro and chapel rooms; map lists 3 / 9 measured; `debug.mapLabels()` returns `UNMEASURED` for the 6 unmapped rooms and room names for the 3 mapped rooms; `surveyAll` maps 9 / 9; blackout; all six theme events; apparition holds while observed and dissolves under a pulse; a full bag draws 9 distinct kinds with 0 immediate repeats; new sound triggers respond |
 | `bench.mjs` | Completed, 0 console issues (`bench.json`) |
 | `qa-hub.mjs` (local `.live` on :4174 and live `qynl.github.io/GamesFreebuff`) | 13 / 13 each (`qa-hub-local.log`, `qa-hub-live.log`), 0 console entries; five cards, HADAL preserved, LAST RETURN fifth, card → `/last-return/`, game boots live, live title populated, hub images loaded, no overflow on desktop or mobile |
 
-`qa-scan.mjs` is new in this pass and exercises the scanner survey, room mapping, apparition and scare-bag contracts; it uses debug hooks (`surveyAll`, `forceGlimpse`, `themeEvent`, `nextScare`, `clearGhosts`) and real `q` key presses.
+`qa-scan.mjs` is new in this pass and exercises the scanner survey, room mapping, apparition and scare-bag contracts; it uses debug hooks (`surveyAll`, `forceGlimpse`, `themeEvent`, `nextScare`, `mapLabels`, `clearGhosts`) and real `q` key presses. `mapRoomLabel()` is shared by the map drawing loop and `mapLabels()`, so the test checks the label decision, not the canvas pixels. The 72% first-visit theme-event roll and the 11–23 s ambient timer are not driven end to end by an automated test; the suite calls the event and scare functions directly.
 
 ### Bench (SwiftShader, `?adaptive=0`)
 
 | Tier | Viewport | Frames in 4 s | Avg frame | p95 frame | Draw calls | Triangles | World points |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| low | 960 x 540 | 13 | 378.19 ms | 966.6 ms | 91 | 71,135 | 22,467 |
-| medium | 1280 x 720 | 6 | 732.33 ms | 1499.9 ms | 91 | 71,135 | 35,309 |
-| high | 1280 x 720 | 3 | 1571.3 ms | 3216.5 ms | 280 | 223,318 | 53,245 |
+| low | 960 x 540 | 11 | 393.15 ms | 816.7 ms | 91 | 71,135 | 22,467 |
+| medium | 1280 x 720 | 7 | 632.4 ms | 1450 ms | 91 | 71,135 | 35,309 |
+| high | 1280 x 720 | 4 | 1230.7 ms | 1633.3 ms | 280 | 223,318 | 53,245 |
 
 High is slower than the previous pass on this CPU renderer (53k points instead of 30k); this is not a real-GPU measurement.
 
 ### Evidence recaptured and viewed on the final bundle
 
 - `after-corridor.png` (high 1280 x 720): intake/corridor, measured floor and wall points, wet reflection, `INTAKE · LIFT · MEASURED`.
-- `after-still-mid.png` (high, 4.9 m): a thin skeletal cyan figure with a skull-like head standing in the intake room (passed on `try 2` after a cleared-canvas retry with refreeze).
-- `after-still-close.png` (high, 2.9 m, chase, chase glitch cleared): gaunt pale body with ribcage, long arms, skull face and open bright maw, cyan cloud.
-- `after-jumpscare.png` (high, held progress 0.42): skull face with a huge maw and long teeth, dark sockets, asymmetric eyes, both clawed hands, glitch rows, chromatic fringing and the red frame caption.
-- `after-pulse-hydro.png` and `after-pulse-chapel.png` (high): pulse wavefront plus measured walls in two different themed rooms, HUD `· MEASURED`. These were recaptured after the `uGain` fix; the first high-tier captures were white-outs.
-- `after-map.png` (high): Reliquary, Hydroponics and Intake · Lift named; six rooms `UNMEASURED`; `3 / 9 measured`.
-- `after-glimpse.png` (high): the Still standing in the Staff Quarters doorway as a cyan point-cloud apparition; HUD `STAFF QUARTERS · UNMEASURED`.
-- `after-theme-dorm.png` (high): Staff Quarters with two pale point-cloud apparitions and the `A LULLABY FROM THE EMPTY BUNKS` toast.
+- `after-still-mid.png` (high, 4.9 m): a thin skeletal cyan figure with a skull-like head and pale open maw standing in the dim intake room (passed on `try 1` at 1.62 MB, 07:40).
+- `after-still-close.png` (high, 2.9 m, chase, chase glitch cleared): gaunt pale ribbed body with long arms and fingers, skull-like face with dark sockets and an open toothed maw, and a fine cyan point shroud; no white-out.
+- `after-jumpscare.png` (high, held progress 0.42): pale skull-like face, dark sunken sockets with dim wet eyes, an open maw with dull ivory teeth and dark red gums, both claws clear of the face, glitch rows, chromatic fringing and the red frame caption. The upper gum still catches the warm key as a reddish-orange bar.
+- `after-pulse-hydro.png` and `after-pulse-chapel.png` (high, final bundle): pulse wavefront plus measured walls in two different themed rooms, HUD `HYDROPONICS · MEASURED` and `RELIQUARY · MEASURED`. They were recaptured after the `uGain` fix (the first high-tier captures were white-outs) and again on the final bundle.
+- `after-map.png` (high, final bundle): Reliquary, Hydroponics and Intake · Lift named; six rooms `UNMEASURED`; `3 / 9 measured`.
+- `after-glimpse.png` (high, final bundle): the Still standing in the Staff Quarters doorway as a cyan point-cloud apparition; HUD `STAFF QUARTERS · UNMEASURED`.
+- `after-theme-dorm.png` (high, final bundle): Staff Quarters with two pale point-cloud apparitions and the `A LULLABY FROM THE EMPTY BUNKS` toast.
 - `50-locker.png`, `51-still.png`, `52-jumpscare.png` were regenerated by `qa-still` on the final bundle.
 - `shots-realism.mjs` now passes a refreeze callback for the mid-range shot too; a cleared canvas at 937 kB was replaced by a 1.39 MB frame on try 2.
 
@@ -61,7 +61,8 @@ High is slower than the previous pass on this CPU renderer (53k points instead o
 
 ### Honest gaps after this pass
 
-- The Still is still a stylised procedural sculpt, not photoreal: the skull-like head is smooth on the crown, the teeth are simple pegs, hands/fingers are thin tubes, the body surface is soft clay at 0.015 m voxels, and the torso cloud covers some rib detail at close range. The jumpscare eye catchlight can still read as a small bright dot at some progress values.
+- The Still is still a stylised procedural sculpt, not photoreal: the skull-like head is smooth on the crown, the teeth are simple pegs, hands/fingers are thin tubes, the body surface is soft clay at 0.015 m voxels, and the torso cloud covers some rib detail at close range. The jumpscare reads as a pale ghoul with a toothed maw, not a photoreal corpse, and the upper gum catches the warm key as a reddish bar. At mid distance the Still is mostly a cyan point silhouette with a pale face.
+- `qa-scan.mjs` drives the theme events and scare kinds through functions and hooks; the first-visit 72% roll and the 11–23 s ambient timer were not exercised end to end by a script, and the pacing was not judged in a full human playthrough.
 - The scare director is deterministic in variety (shuffle bag, theme events), but the scripted apparition and theme events were verified through hooks, not by a full human playthrough. Whether the pacing feels right over 8–15 minutes was not measured.
 - Audio was not listened to; the new cues run without console errors only.
 - High quality on SwiftShader is about 0.6 fps; real-GPU performance, phones and a 60 fps jumpscare were not verified.

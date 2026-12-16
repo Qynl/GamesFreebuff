@@ -731,8 +731,8 @@ export class StillEntity {
     s.rig.setShimmer(clamp(cloudLevel * 0.6 + (scanned ? 0.35 : 0) + (chase ? 0.22 : 0) + lunge * 0.4, 0, 1.5));
     s.rig.setRim(1.0 + cloudLevel * 0.35 + lunge * 0.45 + (stunned ? 0.2 : 0));
 
-    // Wet eyes catch the torch; they do not glow like lamps.
-    s.eyeMat.emissiveIntensity = stunned ? 0.32 + Math.sin(now * 17) * 0.08 : chase ? 0.2 : 0.1;
+    // Dead wet eyes catch the torch; they do not glow like lamps.
+    s.eyeMat.emissiveIntensity = stunned ? 0.26 + Math.sin(now * 17) * 0.06 : chase ? 0.14 : 0.07;
     s.bodyMat.emissiveIntensity = 0.3 + (lunge > 0 ? 0.12 : 0);
   }
 

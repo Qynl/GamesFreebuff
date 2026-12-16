@@ -3,12 +3,14 @@ PASS world point budget raised at low · 22467 points
 PASS start room is measured · surveyed 7
 PASS HUD room shows measured state · INTAKE · LIFT · MEASURED
 PASS pulse in hydro room maps it · surveyed 0,7
-PASS hydro room has scanner returns · pulse true
+PASS hydro HUD shows measured state · HYDROPONICS · MEASURED
+PASS hydro pulse is active with returns · pulse true, 22467 points
 PASS pulse in chapel room maps it · surveyed 0,3,7
 PASS two rooms mapped by pulses · 3 / 9
 PASS map opens
 PASS map lists measured room count · 3 / 9
-PASS map marks unmapped rooms
+PASS map labels unmapped rooms UNMEASURED · 6 unmapped
+PASS map labels measured rooms by name · 3 measured
 PASS surveyAll maps every room · 9 / 9
 PASS blackout scare fires · blackout true
 PASS all six theme events run

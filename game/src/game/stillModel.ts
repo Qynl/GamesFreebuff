@@ -1001,25 +1001,25 @@ export function createStillRig(seed: number, opts: StillRigOptions = {}): StillR
   };
   bodyMat.customProgramCacheKey = () => 'stillSkinV3';
 
-  // Wet, cloudy eyes that only catch light — they do not glow like headlights.
+  // Dead, dim eyes: dark rough sclera and a low-gloss cloudy iris so strong light cannot blow them into white rings.
   const eyeMat = new THREE.MeshStandardMaterial({
-    color: 0x66756b,
-    roughness: 0.28,
+    color: 0x2a3530,
+    roughness: 0.6,
     metalness: 0.0,
-    emissive: new THREE.Color(0x26383c),
-    emissiveIntensity: 0.16,
+    emissive: new THREE.Color(0x0c1414),
+    emissiveIntensity: 0.1,
   });
   const eyeWhiteMat = new THREE.MeshStandardMaterial({
-    color: 0x232823,
-    roughness: 0.42,
+    color: 0x0d1110,
+    roughness: 0.86,
     metalness: 0.0,
-    emissive: new THREE.Color(0x050908),
-    emissiveIntensity: 0.15,
+    emissive: new THREE.Color(0x010202),
+    emissiveIntensity: 0.05,
   });
-  const voidMat = new THREE.MeshStandardMaterial({ color: 0x030303, roughness: 0.95, metalness: 0.0 });
-  const teethMat = new THREE.MeshStandardMaterial({ color: 0x8a8268, roughness: 0.33, metalness: 0.0 });
-  const gumMat = new THREE.MeshStandardMaterial({ color: 0x422224, roughness: 0.36, metalness: 0.0 });
-  const tongueMat = new THREE.MeshStandardMaterial({ color: 0x3a1e20, roughness: 0.32, metalness: 0.0 });
+  const voidMat = new THREE.MeshStandardMaterial({ color: 0x030303, roughness: 0.98, metalness: 0.0 });
+  const teethMat = new THREE.MeshStandardMaterial({ color: 0x7a7259, roughness: 0.62, metalness: 0.0 });
+  const gumMat = new THREE.MeshStandardMaterial({ color: 0x3a1e1e, roughness: 0.78, metalness: 0.0 });
+  const tongueMat = new THREE.MeshStandardMaterial({ color: 0x341b1c, roughness: 0.8, metalness: 0.0 });
 
   const cloudUniforms = {
     uTime: uniforms.uStillTime,
@@ -1159,8 +1159,8 @@ export function createStillRig(seed: number, opts: StillRigOptions = {}): StillR
   makeFingers(ARM_R, handR);
 
   // ---- Head accessories: recessed wet eyes, teeth, gums, mouth interior ----
-  const eyeL = hLocal([-0.046, 0.068, 0.066]);
-  const eyeR = hLocal([0.048, 0.058, 0.062]);
+  const eyeL = hLocal([-0.046, 0.068, 0.058]);
+  const eyeR = hLocal([0.048, 0.058, 0.055]);
   const eyeGeoParts: { sclera: THREE.BufferGeometry[]; iris: THREE.BufferGeometry[]; pupil: THREE.BufferGeometry[] } = {
     sclera: [],
     iris: [],
@@ -1171,8 +1171,8 @@ export function createStillRig(seed: number, opts: StillRigOptions = {}): StillR
     eyeGeoParts.iris.push(ell(irisR, irisR * 1.04, irisR * 0.42, c[0] + look[0], c[1] + look[1], c[2] + r * 0.8, [0, 0, 0], 12));
     eyeGeoParts.pupil.push(ell(irisR * 0.4, irisR * 0.46, irisR * 0.2, c[0] + look[0], c[1] + look[1], c[2] + r * 0.8 + irisR * 0.3, [0, 0, 0], 10));
   };
-  addEye(eyeL, 0.018, 0.008, [0.002, -0.0005]);
-  addEye(eyeR, 0.0152, 0.0066, [-0.001, -0.0016]);
+  addEye(eyeL, 0.0164, 0.0102, [0.001, -0.0005]);
+  addEye(eyeR, 0.0138, 0.0086, [-0.001, -0.0016]);
   const attachToBone = (parent: THREE.Bone, boneRest: V3, geos: THREE.BufferGeometry[], mat: THREE.Material, cast = false): THREE.Mesh => {
     const g = merge(geos);
     shiftGeo(g, boneRest);
