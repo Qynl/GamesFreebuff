@@ -325,8 +325,8 @@ void main() {
     vec2 fWarp = vec2(fbm3(xz * 0.05 + vec2(1.7, 5.2)), fbm3(xz * 0.05 + vec2(8.3, 2.4))) - 0.5;
     vec2 fXZ = xz * 0.17 + fWarp * 2.6;
     float fN = fbm3(fXZ + vec2(3.0, 8.0));
-    float ventPatch = smoothstep(0.52, 0.72, fbm3(xz * 0.05 + vec2(9.0, 4.0)));
-    float plate = (1.0 - 0.85 * rockMask) * ventPatch;
+    float ventPatch = smoothstep(0.48, 0.68, fbm3(xz * 0.05 + vec2(9.0, 4.0)));
+    float plate = (1.0 - 0.75 * rockMask) * ventPatch;
     float fE = 0.12;
     vec2 fGrad = vec2(ventField(xz + vec2(fE, 0.0)), ventField(xz + vec2(0.0, fE))) - fN;
     float fSpeed = max(length(fGrad) / fE, 0.012);
@@ -334,7 +334,7 @@ void main() {
     float px = camD * 0.0013;
     float wC = max(0.048, px * 1.15);
     float wH = max(0.16, px * 3.4);
-    float seamOn = smoothstep(0.36, 0.58, fbm3(xz * 0.085 + vec2(4.0, 7.0)));
+    float seamOn = smoothstep(0.30, 0.52, fbm3(xz * 0.085 + vec2(4.0, 7.0)));
     float core = (1.0 - smoothstep(wC * 0.25, wC, dM)) * seamOn;
     float halo = (1.0 - smoothstep(wC * 0.5, wH, dM)) * seamOn;
     float fN2 = fbm3(fXZ * 2.3 + vec2(11.0, 4.0) + fWarp * 2.0);
