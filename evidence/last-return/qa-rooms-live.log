@@ -5,60 +5,81 @@ PASS prop plans are unique · 9/9
 PASS event lines are unique · 9/9
 PASS event captions are all authored
 PASS shapes differ across rooms · 5 shapes: waist,alcove,alcove,clipped,hall,l-wing,hall,l-wing,waist
-PASS structural features differ across rooms · 7 features: catwalk,flooded,deadend,pillars,stairwell,collapsed,suspended,catwalk,collapsed
-PASS ceiling heights differ across rooms · 9 heights: 4.71,3.11,3.29,4.45,4.22,3.51,3.48,4.59,3.74
+PASS structural features differ across rooms · 7 features: stairwell,flooded,deadend,pillars,deadend,collapsed,suspended,catwalk,collapsed
+PASS ceiling heights differ across rooms · 9 heights: 4.71,3.19,3.14,4.66,3.17,3.51,3.52,4.59,3.48
 PASS fog colour + density differ across rooms · 9 fog setups
 PASS colour grades differ across rooms · 9 grades
 PASS every room has carved footprint or is a plain hall · waist:3 alcove:4 alcove:4 clipped:2 hall:0 l-wing:3 hall:0 l-wing:4 waist:3
 
 ROOM IDENTITY TABLE
-  #0 Hydroponics      hydro    waist    catwalk    h=4.71 fog=0.040 #04110e grade=0.84/1.07/1.03 kits=230 | SOMETHING CROSSES THE CATWALK
-  #1 Staff Quarters   dorm     alcove   flooded    h=3.11 fog=0.051 #090806 grade=0.96/1.02/0.95 kits=213 | THE WATER MOVES AGAINST THE DRAIN
-  #2 Power & Bus      utility  alcove   deadend    h=3.29 fog=0.032 #0b0805 grade=1.06/0.96/0.88 kits=0213 | THE SEALED DOOR BULGES, THEN STILLS
-  #3 Reliquary        chapel   clipped  pillars    h=4.45 fog=0.040 #0e0705 grade=1.1/0.98/0.89 kits=301 | SOMETHING STEPS BETWEEN THE COLUMNS
-  #4 Bunk Room        dorm     hall     stairwell  h=4.22 fog=0.056 #0a0707 grade=0.95/0.92/0.96 kits=32 | THREE KNOCKS FROM BELOW THE STAIRS
-  #5 Ward C           lab      l-wing   collapsed  h=3.51 fog=0.039 #060b0e grade=0.96/0.96/1 kits=13 | DUST FALLS FROM THE BROKEN WALL
-  #6 Sealed Archive   chapel   hall     suspended  h=3.48 fog=0.043 #0c0705 grade=1.07/0.97/0.9 kits=230 | THE CEILING PANELS SETTLE ABOVE YOU
-  #7 Intake · Lift    intake   l-wing   catwalk    h=4.59 fog=0.032 #050a0d grade=0.94/1.01/1.09 kits=2150 | SOMETHING CROSSES THE CATWALK
-  #8 Cistern          hydro    waist    collapsed  h=3.74 fog=0.051 #05100b grade=0.96/1.01/0.89 kits=132 | DUST FALLS FROM THE BROKEN WALL
+  #0 Hydroponics      hydro    waist    stairwell  h=4.71 fog=0.059 #030f0f grade=0.8/1.01/1.08 kits=31 | THREE KNOCKS FROM BELOW THE STAIRS
+  #1 Staff Quarters   dorm     alcove   flooded    h=3.19 fog=0.051 #090806 grade=0.95/1.01/0.97 kits=302 | THE WATER MOVES AGAINST THE DRAIN
+  #2 Power & Bus      utility  alcove   deadend    h=3.14 fog=0.033 #0b0805 grade=1.05/0.98/0.85 kits=42013 | THE SEALED DOOR BULGES, THEN STILLS
+  #3 Reliquary        chapel   clipped  pillars    h=4.66 fog=0.037 #0e0705 grade=1.12/0.99/0.86 kits=231 | SOMETHING STEPS BETWEEN THE COLUMNS
+  #4 Bunk Room        dorm     hall     deadend    h=3.17 fog=0.028 #0c0805 grade=1.09/0.96/0.86 kits=0321 | THE SEALED DOOR BULGES, THEN STILLS
+  #5 Ward C           lab      l-wing   collapsed  h=3.51 fog=0.039 #060b0e grade=0.95/0.95/0.99 kits=2134 | DUST FALLS FROM THE BROKEN WALL
+  #6 Sealed Archive   chapel   hall     suspended  h=3.52 fog=0.044 #0c0705 grade=1.06/0.96/0.91 kits=20 | THE CEILING PANELS SETTLE ABOVE YOU
+  #7 Intake · Lift    intake   l-wing   catwalk    h=4.59 fog=0.033 #050a0d grade=0.94/1/1.08 kits=32510 | SOMETHING CROSSES THE CATWALK
+  #8 Cistern          hydro    waist    collapsed  h=3.48 fog=0.048 #05100b grade=0.97/1.04/0.87 kits=0213 | DUST FALLS FROM THE BROKEN WALL
+PASS every room records a built feature from the real builders · stairwell, flooded, deadend, pillars, deadend, collapsed, suspended, catwalk, collapsed
+PASS fallbacks are recorded, never silent · 0 fallback(s)
+PASS built geometry signatures are unique and match the built shell · 9/9 unique built signatures
+PASS base shells without the feature are unique too · 9/9 unique shells
+PASS built structural features differ across rooms · 7 built features: stairwell,flooded,deadend,pillars,deadend,collapsed,suspended,catwalk,collapsed
+PASS every room placed at least one planned kit, with no repeats · #0:2 #1:3 #2:2 #3:2 #4:4 #5:2 #6:2 #7:5 #8:4
+PASS placed kit sets differ across rooms · 9/9 distinct placed kit sets: hydro:1,3 dorm:0,2,3 utility:2,4 chapel:2,3 dorm:0,1,2,3 lab:1,2 chapel:0,2 intake:0,1,2,3,5 hydro:0,1,2,3
+
+BUILT ROOM TABLE (actually built, default seed BLACKWATER-01)
+  #0 Hydroponics      7x6 waist    built=stairwell  declared=stairwell  fallback=- kits=31 (2/2) h=4.71 sig=7x6:waist:4.71:2,0;3,0;3,5:stairwell
+  #1 Staff Quarters   8x4 alcove   built=flooded    declared=flooded    fallback=- kits=302 (3/3) h=3.19 sig=8x4:alcove:3.19:3,0;3,1;4,0;4,1:flooded
+  #2 Power & Bus      4x5 alcove   built=deadend    declared=deadend    fallback=- kits=42 (2/5) h=3.14 sig=4x5:alcove:3.14:1,0;1,1;2,0;2,1:deadend
+  #3 Reliquary        4x6 clipped  built=pillars    declared=pillars    fallback=- kits=23 (2/3) h=4.66 sig=4x6:clipped:4.66:0,0;3,5:pillars
+  #4 Bunk Room        5x7 hall     built=deadend    declared=deadend    fallback=- kits=0321 (4/4) h=3.17 sig=5x7:hall:3.17::deadend
+  #5 Ward C           5x4 l-wing   built=collapsed  declared=collapsed  fallback=- kits=21 (2/4) h=3.51 sig=5x4:l-wing:3.51:0,0;1,0;1,1:collapsed
+  #6 Sealed Archive   4x6 hall     built=suspended  declared=suspended  fallback=- kits=20 (2/2) h=3.52 sig=4x6:hall:3.52::suspended
+  #7 Intake · Lift    5x6 l-wing   built=catwalk    declared=catwalk    fallback=- kits=32510 (5/5) h=4.59 sig=5x6:l-wing:4.59:0,0;0,1;1,0;1,1:catwalk
+  #8 Cistern          7x6 waist    built=collapsed  declared=collapsed  fallback=- kits=0213 (4/4) h=3.48 sig=7x6:waist:3.48:2,0;2,5;3,5:collapsed
 PASS pulse toast names the room the player stands in · 9 pulses checked
 PASS pulsing inside unmapped rooms maps every room · 9/9 mapped
 PASS at least one room is mapped directly by its own pulse · 6/9 first mapped by own pulse; others by pulse reach through doorways
 
 ROOM MEASUREMENT TABLE
-PASS room #0 Hydroponics: mapped, dense, persistent, HUD + map label · total 4128, persistent 4128, HUD "HYDROPONICS · MEASURED", label "HYDROPONICS", mapped true
-PASS room #1 Staff Quarters: mapped, dense, persistent, HUD + map label · total 3802, persistent 3802, HUD "STAFF QUARTERS · MEASURED", label "STAFF QUARTERS", mapped true
-PASS room #2 Power & Bus: mapped, dense, persistent, HUD + map label · total 2314, persistent 2314, HUD "POWER & BUS · MEASURED", label "POWER & BUS", mapped true
-PASS room #3 Reliquary: mapped, dense, persistent, HUD + map label · total 2706, persistent 2706, HUD "RELIQUARY · MEASURED", label "RELIQUARY", mapped true
-PASS room #4 Bunk Room: mapped, dense, persistent, HUD + map label · total 3478, persistent 3478, HUD "BUNK ROOM · MEASURED", label "BUNK ROOM", mapped true
-PASS room #5 Ward C: mapped, dense, persistent, HUD + map label · total 2344, persistent 2344, HUD "WARD C · MEASURED", label "WARD C", mapped true
-PASS room #6 Sealed Archive: mapped, dense, persistent, HUD + map label · total 3161, persistent 3161, HUD "SEALED ARCHIVE · MEASURED", label "SEALED ARCHIVE", mapped true
-PASS room #7 Intake · Lift: mapped, dense, persistent, HUD + map label · total 3205, persistent 3205, HUD "INTAKE · LIFT · MEASURED", label "INTAKE · LIFT", mapped true
-PASS room #8 Cistern: mapped, dense, persistent, HUD + map label · total 3753, persistent 3753, HUD "CISTERN · MEASURED", label "CISTERN", mapped true
-  #0 Hydroponics      measured points= 4128 persistent= 4128 label="HYDROPONICS"
-  #1 Staff Quarters   measured points= 3802 persistent= 3802 label="STAFF QUARTERS"
-  #2 Power & Bus      measured points= 2314 persistent= 2314 label="POWER & BUS"
-  #3 Reliquary        measured points= 2706 persistent= 2706 label="RELIQUARY"
-  #4 Bunk Room        measured points= 3478 persistent= 3478 label="BUNK ROOM"
-  #5 Ward C           measured points= 2344 persistent= 2344 label="WARD C"
-  #6 Sealed Archive   measured points= 3161 persistent= 3161 label="SEALED ARCHIVE"
-  #7 Intake · Lift    measured points= 3205 persistent= 3205 label="INTAKE · LIFT"
-  #8 Cistern          measured points= 3753 persistent= 3753 label="CISTERN"
+PASS room #0 Hydroponics: mapped, dense, persistent, HUD + map label · total 4055, persistent 4055, HUD "HYDROPONICS · MEASURED", label "HYDROPONICS", mapped true
+PASS room #1 Staff Quarters: mapped, dense, persistent, HUD + map label · total 3853, persistent 3853, HUD "STAFF QUARTERS · MEASURED", label "STAFF QUARTERS", mapped true
+PASS room #2 Power & Bus: mapped, dense, persistent, HUD + map label · total 2341, persistent 2341, HUD "POWER & BUS · MEASURED", label "POWER & BUS", mapped true
+PASS room #3 Reliquary: mapped, dense, persistent, HUD + map label · total 2801, persistent 2801, HUD "RELIQUARY · MEASURED", label "RELIQUARY", mapped true
+PASS room #4 Bunk Room: mapped, dense, persistent, HUD + map label · total 3255, persistent 3255, HUD "BUNK ROOM · MEASURED", label "BUNK ROOM", mapped true
+PASS room #5 Ward C: mapped, dense, persistent, HUD + map label · total 2445, persistent 2445, HUD "WARD C · MEASURED", label "WARD C", mapped true
+PASS room #6 Sealed Archive: mapped, dense, persistent, HUD + map label · total 3141, persistent 3141, HUD "SEALED ARCHIVE · MEASURED", label "SEALED ARCHIVE", mapped true
+PASS room #7 Intake · Lift: mapped, dense, persistent, HUD + map label · total 3286, persistent 3286, HUD "INTAKE · LIFT · MEASURED", label "INTAKE · LIFT", mapped true
+PASS room #8 Cistern: mapped, dense, persistent, HUD + map label · total 3723, persistent 3723, HUD "CISTERN · MEASURED", label "CISTERN", mapped true
+  #0 Hydroponics      measured points= 4055 persistent= 4055 label="HYDROPONICS"
+  #1 Staff Quarters   measured points= 3853 persistent= 3853 label="STAFF QUARTERS"
+  #2 Power & Bus      measured points= 2341 persistent= 2341 label="POWER & BUS"
+  #3 Reliquary        measured points= 2801 persistent= 2801 label="RELIQUARY"
+  #4 Bunk Room        measured points= 3255 persistent= 3255 label="BUNK ROOM"
+  #5 Ward C           measured points= 2445 persistent= 2445 label="WARD C"
+  #6 Sealed Archive   measured points= 3141 persistent= 3141 label="SEALED ARCHIVE"
+  #7 Intake · Lift    measured points= 3286 persistent= 3286 label="INTAKE · LIFT"
+  #8 Cistern          measured points= 3723 persistent= 3723 label="CISTERN"
 PASS all nine rooms surveyed · 9/9
 PASS map shows 9 / 9 measured
-PASS surveyed clouds survive leaving and further pulses · 0:4128/4128 1:3802/3802 2:2314/2314 3:2706/2706 4:3478/3478 5:2344/2344 6:3161/3161 7:3205/3205 8:3753/3753
-PASS quality change rebuilds a larger cloud · 29425 -> 41231 points
-PASS surveyed rooms stay MEASURED and persistent after a quality rebuild · 0:5791/5791 1:5298/5298 2:3273/3273 3:3761/3761 4:4884/4884 5:3267/3267 6:4411/4411 7:4502/4502 8:5265/5265
+PASS surveyed clouds survive leaving and further pulses · 0:4055/4055 1:3853/3853 2:2341/2341 3:2801/2801 4:3255/3255 5:2445/2445 6:3141/3141 7:3286/3286 8:3723/3723
+PASS quality change rebuilds a larger cloud · 29429 -> 41237 points
+PASS surveyed rooms stay MEASURED and persistent after a quality rebuild · 0:5670/5670 1:5383/5383 2:3297/3297 3:3917/3917 4:4582/4582 5:3420/3420 6:4387/4387 7:4590/4590 8:5225/5225
 PASS surveyed set unchanged after quality rebuild · 9/9
-PASS run opens with a long quiet stretch · phase quiet, next scare in 40.4 s, simNow 1.4
+PASS run opens with a long quiet stretch · phase quiet, next scare in 39.4 s, simNow 1.6
 PASS no scares have fired in the opening quiet · cycles 0
 PASS build phase starts the swell · build 9.37 s
 PASS the Still peeks at the edge of the beam during the build · glimpse seen: true
-PASS build cuts to a hard silence before the hit · silence 1.16 s remaining, lastKind ""
+PASS build cuts to a hard silence on both clocks before the hit · silence 1.16 s remaining, visual=true, audio=true, lastKind ""
+PASS a modal during silence releases the audio duck and restores it in step · modal open: silence audioSilence=false; closed: silence audioSilence=true
 PASS exactly one hit lands after the silence · kind "lightKill"
-PASS hit is followed by a long release window · release ends 71.4 s after build start
-PASS next scare is scheduled far away · next scare in 60.9 s
-PASS release stays quiet: no second hit inside the window · phase release, cycles 1, kind "lightKill"
+PASS hit is followed by a long release window · release ends 71.5 s after build start
+PASS release has no scheduled scare and a long window left · next scare in quiet 0.0 s, audioSilence=false, release 60.8 s remaining
+PASS release stays quiet: no second hit, audio unducked inside the window · phase release, cycles 1, kind "lightKill", audioSilence=false
+PASS seed NIGHT-SHIFT-99: built rooms are all distinct, fallbacks recorded · built sigs 9/9, shells 9/9, built features 7/7, placed kit sets 9/9, fallbacks 0
+PASS seed AUDIT-777: built rooms are all distinct, fallbacks recorded · built sigs 9/9, shells 9/9, built features 7/7, placed kit sets 9/9, fallbacks 0
 PASS no console errors · 0 logs
 LOGS count=0
 FAILURES 0

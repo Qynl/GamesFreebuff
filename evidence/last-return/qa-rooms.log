@@ -68,7 +68,7 @@ PASS surveyed clouds survive leaving and further pulses · 0:4055/4055 1:3853/38
 PASS quality change rebuilds a larger cloud · 29429 -> 41237 points
 PASS surveyed rooms stay MEASURED and persistent after a quality rebuild · 0:5670/5670 1:5383/5383 2:3297/3297 3:3917/3917 4:4582/4582 5:3420/3420 6:4387/4387 7:4590/4590 8:5225/5225
 PASS surveyed set unchanged after quality rebuild · 9/9
-PASS run opens with a long quiet stretch · phase quiet, next scare in 44.9 s, simNow 1.5
+PASS run opens with a long quiet stretch · phase quiet, next scare in 39.4 s, simNow 1.5
 PASS no scares have fired in the opening quiet · cycles 0
 PASS build phase starts the swell · build 9.37 s
 PASS the Still peeks at the edge of the beam during the build · glimpse seen: true

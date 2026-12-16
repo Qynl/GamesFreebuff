@@ -93,11 +93,11 @@ Each echo shows a short vignette, then adds its title to the survey archive.
 - **Composure:** 0–100. Drains near the Still, regenerates after 8 s away from it. Beacons restore 40. At low composure the image warps, the heartbeat rises and the HUD loses signal.
 - **Escalation:** breaker wakes it; first beacon starts stalking; second beacon adds relocations and a scripted apparition; third beacon starts lockdown with faster movement, red lamps and louder audio.
 
-## Scanner survey (final pass)
+## Scanner survey
 
-- The LiDAR pulse reaches 42 m and the measured points remain as a ghostly map of the room. A forward scan fan also resolves surfaces in front of the lens between pulses.
-- Each room starts **UNMEASURED**. A pulse inside a room, or staying in it for a few seconds while the sweep runs, marks it **MEASURED**: its points brighten, the HUD adds `· MEASURED`, the map names it instead of showing `UNMEASURED`, and the scanner reports the return count.
-- Point density rises with quality (24k / 40k / 62k / 88k). A density gain keeps high tiers readable instead of washing the room out.
+- The LiDAR pulse reaches 42 m and the measured points stay as a persistent point cloud for the rest of the run, including after quality changes. A forward scan fan also resolves surfaces in front of the lens between pulses.
+- Each room starts **UNMEASURED**. A pulse surveys the room the player stands in and every room reachable within five walkable tiles (about 16 m) through doors and corridors; staying in a room for about 3.4 s also maps it. A mapped room's points stay bright, the HUD adds `· MEASURED`, the map names it, and the scanner reports the return count. Only the room under the player produces the toast and scanner chirp; other reached rooms are reported in one `+N ADJACENT ROOMS MAPPED` line.
+- Point budget rises with quality (low 34,000 / medium 48,000 / high 68,000 / ultra 92,000). A density gain keeps high tiers readable instead of washing the room out.
 
 ## Scare direction
 
@@ -133,7 +133,7 @@ Failure state: composure reaches zero. Summary shows seed, time, echoes, notes, 
 ## Final pass: room identity, scanner coverage and dread (latest)
 
 - **Scanner coverage:** a pulse now surveys the room the player is in and every room reachable within 5 walkable tiles (about 16 m) through doors and corridors. Entering a room and pulsing always measures it; the HUD shows `NAME · MEASURED`, the map and labels name it, and its dense point cloud stays lit for the rest of the run and across quality changes.
-- **Room identity:** every room gets its own carved footprint, structural feature, ceiling height, fog colour and density, colour grade, prop set, event text, layout seed and geometry signature. Features: pillars, suspended ceiling, flooded floor, catwalk, stairwell, collapsed wall, dead end. No two rooms in a site share a seed, signature, prop plan or event line; a site always has at least four shapes and six features (enforced in the generator).
+- **Room identity:** every room gets its own carved footprint, structural feature, ceiling height, fog colour and density, colour grade, prop set, event text, layout seed and geometry signature. Features: pillars, suspended ceiling, flooded floor, catwalk, stairwell, collapsed wall, dead end. No two rooms in a site share a base shell or a full signature, seed, prop plan or event line; a site always has at least four shapes and six features (enforced in the generator). After props are placed, a feature that cannot be built or leaves no floor space for kits is replaced with a feasible one. Each room records what was built: the built feature, any fallback, the placed kit IDs and the built signature.
 - **Survey feedback:** a pulse names the room the player stands in (toast, scanner line, chirp). Other rooms reached through nearby doorways are mapped silently and reported in one extra scanner line.
-- **Horror rhythm:** long quiet stretches, then a build (6.5–9.5 s) where the Still peeks at the edge of the beam, a hard silence (about 1.2 s) with ducked audio, one scare from the 9-kind shuffle bag, then a 38–62 s release. The opening quiet is 32–48 s. Theme events fire only on first visit during a quiet beat. No whisper loop, no random scan-reveal ghost.
+- **Horror rhythm:** long quiet stretches, then a build (6.5–9.5 s) where the Still peeks at the edge of the beam, a hard silence (about 1.2 s) with ducked audio, one scare from the 9-kind shuffle bag, then a 38–62 s release. The opening quiet is 32–48 s. Theme events fire only on first visit during a quiet beat. No whisper loop, no random scan-reveal ghost. The silence is one state shared by the game clock and the audio: a chase or modal releases the audio duck and restores it in step when play resumes.
 - **Light and atmosphere:** tighter warm breathing torch (cone 0.46 rad, reach 5.6 m), beam-aware dust, per-room practical lamp (dim, flickering), room-tinted grade, stronger vignette and grain.
