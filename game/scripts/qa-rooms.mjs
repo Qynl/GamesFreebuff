@@ -60,6 +60,7 @@ for (const r of ids) {
 // 2. Every room must map by pulsing inside it: persistent cloud, HUD, map label.
 // ---------------------------------------------------------------------------
 const firstMappedBy = new Map();
+const toastMisses = [];
 let guard = 0;
 while (guard++ < 12) {
   const st = await state();
@@ -73,11 +74,22 @@ while (guard++ < 12) {
   await page.waitForTimeout(150);
   await page.keyboard.press('q');
   await page.waitForFunction((rid) => window.__LR.snapshot().surveyedRooms.includes(rid), next.id, { timeout: 30000, polling: 100 });
+  // The visible toast must name the room the player is standing in, never a neighbour reached by the pulse.
+  await page.waitForFunction(
+    (name) => (document.querySelector('#toast')?.textContent || '').toUpperCase().includes(name),
+    next.name.toUpperCase(),
+    { timeout: 8000, polling: 100 },
+  ).catch(() => {});
+  const toast = ((await page.textContent('#toast')) || '').trim();
+  if (!toast.toUpperCase().includes(next.name.toUpperCase()) || !toast.toUpperCase().includes('MEASURED')) {
+    toastMisses.push(`${next.name} showed "${toast}"`);
+  }
   const after = await state();
   for (const rid of after.surveyedRooms) {
     if (!firstMappedBy.has(rid)) firstMappedBy.set(rid, next.id);
   }
 }
+check('pulse toast names the room the player stands in', toastMisses.length === 0, toastMisses.length ? toastMisses.join(' | ') : `${firstMappedBy.size} pulses checked`);
 check('pulsing inside unmapped rooms maps every room', firstMappedBy.size === 9, `${firstMappedBy.size}/9 mapped`);
 const selfMapped = rooms.filter((r) => firstMappedBy.get(r.id) === r.id).length;
 check('at least one room is mapped directly by its own pulse', selfMapped >= 1 && ids.length === 9, `${selfMapped}/9 first mapped by own pulse; others by pulse reach through doorways`);
@@ -170,8 +182,19 @@ await page.evaluate(() => window.__LR.debug.dreadNow());
 await page.waitForFunction(() => window.__LR.debug.dread().phase === 'build', null, { timeout: 15000, polling: 50 });
 const dBuild = await page.evaluate(() => window.__LR.debug.dread());
 check('build phase starts the swell', dBuild.phase === 'build' && dBuild.cycles === 1, `build ${((dBuild.buildUntil - dBuild.buildStart)).toFixed(2)} s`);
-await page.waitForFunction(() => window.__LR.debug.dread().phase === 'silence', null, { timeout: 200000, polling: 150 });
-const dSil = await page.evaluate(() => window.__LR.debug.dread());
+// Watch the build: the Still must show at the edge of the beam before the silence.
+let sawGlimpse = false;
+let dNow = await page.evaluate(() => window.__LR.debug.dread());
+const buildDeadline = Date.now() + 210000;
+while (Date.now() < buildDeadline) {
+  const d = await page.evaluate(() => ({ ...window.__LR.debug.dread(), glimpse: window.__LR.snapshot().still.glimpse }));
+  if (d.glimpse) sawGlimpse = true;
+  dNow = d;
+  if (d.phase !== 'build') break;
+  await page.waitForTimeout(220);
+}
+check('the Still peeks at the edge of the beam during the build', sawGlimpse, `glimpse seen: ${sawGlimpse}`);
+const dSil = dNow.phase === 'silence' ? dNow : await page.waitForFunction(() => window.__LR.debug.dread().phase === 'silence', null, { timeout: 60000, polling: 150 }).then(() => page.evaluate(() => window.__LR.debug.dread()));
 check('build cuts to a hard silence before the hit', dSil.phase === 'silence' && dSil.silence === true && dSil.cycles === 1, `silence ${(dSil.phaseUntil - (await state()).simNow).toFixed(2)} s remaining, lastKind "${dSil.lastKind}"`);
 await page.waitForFunction(() => window.__LR.debug.dread().phase === 'release', null, { timeout: 60000, polling: 100 });
 const dRel = await page.evaluate(() => window.__LR.debug.dread());
@@ -179,6 +202,10 @@ const nineKinds = ['blackout', 'lightKill', 'ghostAhead', 'ghostGaze', 'rush', '
 check('exactly one hit lands after the silence', nineKinds.includes(dRel.lastKind), `kind "${dRel.lastKind}"`);
 check('hit is followed by a long release window', dRel.phase === 'release' && dRel.phaseUntil - dRel.buildStart > 30, `release ends ${((dRel.phaseUntil - dRel.buildStart)).toFixed(1)} s after build start`);
 check('next scare is scheduled far away', dRel.nextScareIn > 25, `next scare in ${dRel.nextScareIn.toFixed(1)} s`);
+// Release must stay quiet: no second hit while the window runs.
+await waitSim(2.0, 120000);
+const dPost = await page.evaluate(() => window.__LR.debug.dread());
+check('release stays quiet: no second hit inside the window', dPost.phase === 'release' && dPost.cycles === dRel.cycles && dPost.lastKind === dRel.lastKind, `phase ${dPost.phase}, cycles ${dPost.cycles}, kind "${dPost.lastKind}"`);
 check('no console errors', logs.length === 0, `${logs.length} logs`);
 reportLogs(logs);
 console.log('FAILURES', failures);

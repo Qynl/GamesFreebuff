@@ -52,11 +52,18 @@ for (const id of only) {
       },
       [id, attempt],
     );
+    await page.evaluate(() => document.querySelector('#toast')?.classList.remove('show'));
     await page.waitForTimeout(900);
     await page.keyboard.press('q');
     await page.waitForFunction(() => window.__LR.snapshot().pulseActive === true, null, { timeout: 30000, polling: 100 });
     await waitSim(0.22, 60000);
-    const buf = await page.screenshot({ type: 'png', timeout: 60000 });
+    let buf;
+    try {
+      buf = await page.screenshot({ type: 'png', timeout: 90000 });
+    } catch (err) {
+      console.log(`  retry room ${id} attempt ${attempt} · screenshot failed: ${String(err).split('\n')[0]}`);
+      continue;
+    }
     const lum = await brightness(buf);
     if (lum < 5) {
       console.log(`  retry room ${id} attempt ${attempt} · luminance ${lum}`);

@@ -251,6 +251,7 @@ export class Game {
   private dreadCuePlayed = false;
   private dreadGlimpseDone = false;
   private dreadLastKind = '';
+  private dreadBusyFrozen = false;
   private roomGradeCur: [number, number, number] = [1, 1, 1];
   private torchBeamPower = 0;
   private markerPingUntil = 0;
@@ -934,6 +935,7 @@ export class Game {
     this.dreadCuePlayed = false;
     this.dreadGlimpseDone = false;
     this.dreadLastKind = '';
+    this.dreadBusyFrozen = false;
     this.roomGradeCur = [1, 1, 1];
     this.torchBeamPower = 0;
     this.scareBag = [];
@@ -1872,8 +1874,8 @@ export class Game {
     if (!this.settings.reducedMotion) this.player.addTrauma(0.1);
     this.screenFlash = Math.max(this.screenFlash, 0.26);
     this.pingDiscoveries();
-    // The pulse measures the room the player stands in AND any room directly reachable through
-    // open doorways and corridors; pulsing inside a room never leaves it unmeasured.
+    // The pulse measures the room the player stands in first, then every room reachable within five
+    // walkable tiles (about 16 m) through doors and corridors. Pulsing inside a room never leaves it unmeasured.
     this.surveyReachableRooms(this.player, 5);
     if (this.still) {
       this.still.repel(origin, this.world, this.world.lidar, this.simNow, this.player);
@@ -2011,12 +2013,18 @@ export class Game {
     if (busy) {
       // Do not run the cycle while the Still is chasing or a modal is open: freeze its clock.
       if (this.dreadPhase === 'build' || this.dreadPhase === 'silence') {
+        this.dreadBusyFrozen = true;
         this.dreadBuildStart += dt;
         this.dreadBuildUntil += dt;
         this.dreadPhaseUntil += dt;
       }
       audio.setDread(0);
       return;
+    }
+    if (this.dreadBusyFrozen) {
+      // The audio duck runs on the real audio clock; re-arm it for the silence that is left in sim time.
+      this.dreadBusyFrozen = false;
+      if (this.dreadPhase === 'silence') audio.silence(Math.max(0.2, this.dreadPhaseUntil - t - 0.04));
     }
     if (this.dreadPhase === 'quiet') {
       audio.setDread(0);
@@ -2087,7 +2095,8 @@ export class Game {
     this.dreadLastKind = kind;
     this.dreadPhase = 'release';
     this.dreadPhaseUntil = t + DREAD_RELEASE_MIN + this.runRng() * (DREAD_RELEASE_MAX - DREAD_RELEASE_MIN) - (this.composure < 40 ? 10 : 0);
-    this.nextScareAt = this.dreadPhaseUntil + 24 + this.runRng() * 18;
+    // The next quiet stretch starts when the release ends; the release exit then picks the quiet length.
+    this.nextScareAt = this.dreadPhaseUntil;
   }
 
   /** During the build the Still shows itself at the rim of the torch beam, only half-lit. */
@@ -2235,8 +2244,24 @@ export class Game {
       }
       if (best <= maxTiles) reached.push(r);
     }
-    reached.sort((a, b) => a.id - b.id);
-    for (const r of reached) this.markRoomSurveyed(r);
+    // The room under the player gets the toast, comms line and scanner chirp; other reached rooms are
+    // stored silently and summarised in one line, so a pulse never reports a neighbour as the room you are in.
+    const current = w.roomAt(from.x, from.z);
+    reached.sort((a, b) => (a.id === current?.id ? -1 : b.id === current?.id ? 1 : 0) || a.id - b.id);
+    let extra = 0;
+    let extraPoints = 0;
+    for (const r of reached) {
+      if (current && r.id === current.id) {
+        this.markRoomSurveyed(r);
+      } else if (!this.surveyedRooms.has(r.id)) {
+        this.markRoomSurveyed(r, true);
+        extra++;
+        extraPoints += w.roomPointStats(r.id).persistent;
+      }
+    }
+    if (extra > 0) {
+      this.say(`SCANNER // +${extra} ADJACENT ROOM${extra === 1 ? '' : 'S'} MAPPED · ${extraPoints.toLocaleString('en-US')} RETURNS`, false, 3.0);
+    }
     return reached;
   }
 

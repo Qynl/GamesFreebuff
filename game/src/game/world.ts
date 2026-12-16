@@ -705,10 +705,6 @@ export class World {
     return this.lidar.rectStats(rect.minX, rect.maxX, rect.minZ, rect.maxZ);
   }
 
-  isRoomSurveyed(roomId: number): boolean {
-    return this.surveyedRooms.has(roomId);
-  }
-
   /** Live measured point counts for a room's cloud box. */
   roomPointStats(roomId: number): { total: number; seen: number; persistent: number; surveyed: boolean; rect: { minX: number; maxX: number; minZ: number; maxZ: number } | null } {
     const room = this.layout.rooms.find((r) => r.id === roomId);

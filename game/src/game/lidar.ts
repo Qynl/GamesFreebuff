@@ -172,18 +172,6 @@ export class LidarSystem {
     return this.count;
   }
 
-  /** Number of cloud points whose XZ falls inside a world-space rectangle (room survey count). */
-  countInRect(minX: number, maxX: number, minZ: number, maxZ: number): number {
-    const arr = this.positions;
-    let n = 0;
-    for (let i = 0, j = 0; i < this.count; i++, j += 3) {
-      const x = arr[j];
-      const z = arr[j + 2];
-      if (x >= minX && x <= maxX && z >= minZ && z <= maxZ) n++;
-    }
-    return n;
-  }
-
   /** Per-room cloud stats: total points, currently lit points and permanently stored points. */
   rectStats(minX: number, maxX: number, minZ: number, maxZ: number): { total: number; seen: number; persistent: number } {
     const arr = this.positions;

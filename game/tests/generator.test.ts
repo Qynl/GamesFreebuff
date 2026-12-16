@@ -201,7 +201,7 @@ describe('procedural facility generator', () => {
     expect(avg(counts.echoes)).toBeGreaterThanOrEqual(5.5);
   });
 
-  it('gives every room a unique shape, feature, height, atmosphere, event text, seed and prop plan', () => {
+  it('gives every room a unique seed, signature, prop plan and event line, with varied shapes, features, heights and atmospheres', () => {
     const agg = { shapes: [] as number[], features: [] as number[], ceilings: [] as number[], fogColors: [] as number[], carvedRooms: 0, rooms: 0 };
     for (let i = 0; i < 150; i++) {
       const l = generateLayout(`IDENTITY-${i}`);
