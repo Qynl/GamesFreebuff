@@ -6,21 +6,20 @@
     <meta name="theme-color" content="#05080a" />
     <meta
       name="description"
-      content="LAST RETURN — a procedural LiDAR horror game. Scan the dark, align three beacons and survive the thing that moves when it is not measured. A QYNL Games original."
+      content="LAST RETURN — a procedural survival horror game. Sweep the dark with a field pulse, align three beacons and survive the thing that moves when it is not watched. A QYNL Games original."
     />
-    <title>LAST RETURN — LiDAR Horror · QYNL Games</title>
+    <title>LAST RETURN — Survival Horror · QYNL Games</title>
     <link
       rel="icon"
       href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%2305080a'/%3E%3Ccircle cx='16' cy='16' r='9' fill='none' stroke='%238cf3ff' stroke-width='2'/%3E%3Ccircle cx='16' cy='16' r='3' fill='%23ffa34d'/%3E%3Cpath d='M16 2v6M16 24v6M2 16h6M24 16h6' stroke='%238cf3ff' stroke-width='2'/%3E%3C/svg%3E"
     />
-    <script type="module" crossorigin src="./assets/index-CC2g6SF5.js"></script>
-    <link rel="stylesheet" crossorigin href="./assets/index-BBRWMhX2.css">
+    <script type="module" crossorigin src="./assets/index-CKdhRU6c.js"></script>
+    <link rel="stylesheet" crossorigin href="./assets/index-CXpWwk9m.css">
   </head>
   <body>
     <div id="app" data-state="boot">
       <canvas id="scene" tabindex="0" aria-label="LAST RETURN 3D world"></canvas>
       <div id="fx" aria-hidden="true">
-        <div class="fx-scan"></div>
         <div class="fx-vignette"></div>
         <div id="fx-fear"></div>
         <div id="fx-hit"></div>
@@ -31,12 +30,12 @@
         <div class="boot-grid" aria-hidden="true"></div>
         <header class="boot-top">
           <span class="brand"><b>QYNL</b><i>/</i>MERIDIAN SURVEY</span>
-          <span class="boot-build" id="boot-build">CASE — · LIDAR RETURN SYSTEM</span>
+          <span class="boot-build" id="boot-build">CASE — · FIELD SURVEY SYSTEM</span>
         </header>
         <div class="boot-center">
           <span class="kicker">A QYNL GAMES ORIGINAL</span>
           <div class="boot-title">LAST RETURN</div>
-          <div class="boot-sub">LIDAR HORROR · PROCEDURAL SITE</div>
+          <div class="boot-sub">SURVIVAL HORROR · PROCEDURAL SITE</div>
           <div class="boot-track"><i id="boot-bar"></i></div>
           <div class="boot-row"><span id="boot-status">CALIBRATING RETURN</span><span id="boot-pct">0%</span></div>
         </div>
@@ -58,15 +57,15 @@
 
         <div class="title-main">
           <div class="title-copy">
-            <div class="title-kicker"><span>CASE <b id="title-case">04</b></span><em>LIDAR HORROR</em><span>PROCEDURAL SITE</span></div>
+            <div class="title-kicker"><span>CASE <b id="title-case">04</b></span><em>SURVIVAL HORROR</em><span>PROCEDURAL SITE</span></div>
             <h1 class="logo" aria-label="Last Return">
               <span class="logo-top">LAST</span>
               <span class="logo-bottom">RETURN</span>
             </h1>
             <p class="tagline">The dark is not empty. It is unmeasured.</p>
             <p class="blurb">
-              One surveyor. One scanner. A facility that generates differently every time. Measure what moves in the
-              dark. Align the beacons. Come back with proof — or do not come back.
+              One surveyor. One field pulse. A facility that generates differently every time. Sweep the dark, read
+              what moves in it, and align the beacons. Come back with proof — or do not come back.
             </p>
 
             <div class="seed-console cut">
@@ -109,14 +108,14 @@
 
           <aside class="title-side" aria-label="Live survey feed">
             <div class="feed cut">
-              <div class="feed-head"><span class="live-tag"><i></i>RETURN FEED</span><span>ATTACHED</span></div>
+              <div class="feed-head"><span class="live-tag"><i></i>LIVE FEED</span><span>ATTACHED</span></div>
               <div class="feed-main"><b id="title-feed-primary">NO SUBJECT</b><span id="title-feed-secondary">AWAITING PULSE</span></div>
               <div class="feed-bars" aria-hidden="true">
                 <i style="--h: 22%"></i><i style="--h: 44%"></i><i style="--h: 31%"></i><i style="--h: 72%"></i><i style="--h: 52%"></i><i style="--h: 88%"></i><i style="--h: 61%"></i><i style="--h: 36%"></i><i style="--h: 18%"></i><i style="--h: 47%"></i><i style="--h: 70%"></i><i style="--h: 29%"></i>
               </div>
               <dl class="feed-data">
                 <div><dt>MODE</dt><dd>PROCEDURAL BSP</dd></div>
-                <div><dt>SCANNER</dt><dd>3D POINT RETURN</dd></div>
+                <div><dt>PULSE</dt><dd>FIELD EMITTER</dd></div>
                 <div><dt>THREAT</dt><dd>UNMEASURED</dd></div>
               </dl>
             </div>
@@ -125,7 +124,7 @@
 
         <footer class="title-footer">
           <div class="controls-line">
-            <span><kbd>WASD</kbd> MOVE</span><span><kbd>MOUSE</kbd> LOOK</span><span><kbd>Q</kbd> LIDAR PULSE</span><span><kbd>F</kbd> TORCH</span><span><kbd>E</kbd> USE</span><span><kbd>M</kbd> MAP</span><span><kbd>ESC</kbd> PAUSE</span>
+            <span><kbd>WASD</kbd> MOVE</span><span><kbd>MOUSE</kbd> LOOK</span><span><kbd>Q</kbd> FIELD PULSE</span><span><kbd>F</kbd> TORCH</span><span><kbd>E</kbd> USE</span><span><kbd>M</kbd> MAP</span><span><kbd>ESC</kbd> PAUSE</span>
           </div>
           <div class="footer-meta"><span>QYNL GAMES · 2026</span><span>ORIGINAL GAME · PROCEDURAL ART &amp; AUDIO</span></div>
         </footer>
@@ -156,7 +155,7 @@
         <div class="hud-tr">
           <div class="cell-row">
             <div class="cell-copy">
-              <span class="micro-label">SCANNER CELL</span>
+              <span class="micro-label">PULSE CELL</span>
               <b id="hud-battery">100<span>%</span></b>
             </div>
             <div class="cell-visual">
