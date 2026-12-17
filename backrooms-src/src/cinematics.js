@@ -199,7 +199,6 @@ export class Cinematics {
     this._lobbyLights = [];
     this._lobbyTrofferMats = [];
     this._lobbySet = null;
-    this._flaps = [];
     this._officeDust = null;
     this._officeDustBases = [];
     this._papers = [];
@@ -214,8 +213,6 @@ export class Cinematics {
     this._landDust = null;
     this._landDustParts = [];
     this._landed = false;
-    this._lastFov = undefined;
-    this._tl = 0;
     this._el = {
       root: document.getElementById('cine'),
       cam: document.getElementById('cine-cam'),
@@ -275,7 +272,6 @@ export class Cinematics {
     this.t = 0;
     this._tl = 0;
     this._landed = false;
-    this._lastFov = undefined;
     this._events.clear();
     this._spawn = { x: s.x, z: s.z, yaw: s.yaw ?? 0 };
     this._resetIntroScene();
@@ -304,7 +300,6 @@ export class Cinematics {
     if (this._lobbyGlow) this._lobbyGlow.intensity = 0;
     for (const L of this._lobbyLights) L.light.intensity = 0;
     for (const m of this._lobbyTrofferMats) m.mat.color.setRGB(0.05, 0.04, 0.025);
-    for (const f of this._flaps) { f.group.visible = false; f.child.scale.y = 0.01; }
     if (this._officeDust) this._officeDust.visible = true;
     for (const p of this._streamPapers) p.mesh.visible = false;
     if (this._chair) {
@@ -1103,24 +1098,6 @@ export class Cinematics {
     pts.material.opacity = 0.26 + 0.26 * smoothstep(14.0, 18.0, t);
   }
 
-  _animateFlaps(t, tearK, time) {
-    const grow = smoothstep(0.0, 0.94, tearK);
-    const peel = smoothstep(0.12, 0.82, tearK);
-    const pull = smoothstep(22.0, 24.2, t);
-    const rim = 0.06 + 0.82 * grow;
-    for (const f of this._flaps) {
-      const vis = peel > 0.01 && tearK < 0.995;
-      f.group.visible = vis;
-      if (!vis) continue;
-      const ex = Math.cos(f.th) * rim * 0.92;
-      const ey = Math.sin(f.th) * rim * 1.1;
-      f.group.position.set(HOLE.x + ex * 0.97, HOLE.y + ey * 0.97, HOLE.z + 0.025);
-      f.child.scale.set(f.w * 0.9, 0.01 + f.len * peel, 1);
-      f.child.rotation.x = 0.35 + peel * f.curl + Math.sin(time * 6.3 + f.phase) * 0.16 * peel + pull * 0.5;
-      f.child.rotation.z = Math.sin(time * 5.1 + f.phase * 1.7) * 0.12 * peel;
-    }
-  }
-
   _animateLobby(t, time, tearK) {
     const openK = smoothstep(0.03, 0.75, tearK);
     for (let i = 0; i < this._lobbyLights.length; i++) {
@@ -1161,15 +1138,15 @@ export class Cinematics {
     hit('step5', 7.25, () => a.playStep('walk', false));
     hit('creak1', 0.35, () => a.playCreak(-0.3, 0.35));
     hit('static1', 4.48, () => a.cue('static', { gain: 0.28 }));
-    hit('knock1', 8.2, () => a.cue('knock', { gain: 0.95, reverb: 0.3 }));
+    for (let i = 0; i < KNOCKS.length; i++) {
+      const [at, amp] = KNOCKS[i];
+      hit(`knock${i}`, at, () => a.cue('knock', { gain: 0.5 + amp * 0.85, rate: 0.92 + ((i * 7) % 5) * 0.035, reverb: 0.3 }));
+    }
     hit('static2', 8.42, () => a.cue('static', { gain: 0.3 }));
-    hit('knock2', 10.6, () => a.cue('knock', { gain: 1.0, reverb: 0.3 }));
     hit('static3', 10.76, () => a.cue('static', { gain: 0.32 }));
     hit('rumble1', 11.9, () => a.cue('rumble', { gain: 0.65, reverb: 0.1 }));
-    hit('knock3', 12.44, () => a.cue('knock', { gain: 1.05, reverb: 0.3 }));
     hit('static4', 12.6, () => a.cue('static', { gain: 0.38 }));
     hit('rip1', 13.1, () => a.cue('tear', { gain: 0.7, rate: 1.08, reverb: 0.25 }));
-    hit('knock4', 14.08, () => a.cue('knock', { gain: 1.1, reverb: 0.3 }));
     hit('rip2', 14.85, () => a.cue('tear', { gain: 0.95, reverb: 0.25 }));
     hit('rumble2', 15.6, () => a.cue('rumble', { gain: 0.8, reverb: 0.1 }));
     hit('rip3', 16.65, () => a.cue('tear', { gain: 0.85, rate: 0.94, reverb: 0.25 }));
@@ -1397,7 +1374,6 @@ export class Cinematics {
       this._wallMat.uniforms.uBulge.value = bulge;
       this._wallMat.uniforms.uTime.value = time;
     }
-    this._animateFlaps(t, tearK, time);
     this._animateOfficePapers(t);
     this._animateOfficeDust(t);
     this._animateLobby(t, time, tearK);
@@ -1495,14 +1471,12 @@ export class Cinematics {
     this._phase = 'fall';
     this._tl = 0;
     this.ownScene = false;
-    this._events.add('switch');
     if (this._wallMat) {
       this._wallMat.uniforms.uTear.value = 1;
       this._wallMat.uniforms.uBulge.value = 0;
     }
     if (this._lobbyGlow) this._lobbyGlow.intensity = 0;
     for (const L of this._lobbyLights) L.light.intensity = 0;
-    for (const f of this._flaps) f.group.visible = false;
     if (this._officeDust) this._officeDust.visible = false;
     for (const p of this._papers) { p.mesh.visible = false; p.mesh.position.y = -50; }
     for (const p of this._streamPapers) p.mesh.visible = false;

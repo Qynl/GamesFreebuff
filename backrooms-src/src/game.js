@@ -463,10 +463,19 @@ export class Game {
   requestLock() {
     if (!this.canPointerLock || this.ptrLocked || this.lockPending) { this.updateLockHint(); return; }
     this.lockPending = true;
+    // A silently ignored lock request must never block later retries forever.
+    clearTimeout(this._lockTimer);
+    this._lockTimer = setTimeout(() => {
+      if (!this.ptrLocked) {
+        this.lockPending = false;
+        this.updateLockHint();
+      }
+    }, 1200);
     try {
       const p = this.canvas.requestPointerLock();
       if (p && typeof p.catch === 'function') {
         p.catch(() => {
+          clearTimeout(this._lockTimer);
           this.lockPending = false;
           this.lockFailed = true;
           this.ptrLocked = false;
@@ -474,6 +483,7 @@ export class Game {
         });
       }
     } catch {
+      clearTimeout(this._lockTimer);
       this.lockPending = false;
       this.lockFailed = true;
       this.updateLockHint();
@@ -481,6 +491,7 @@ export class Game {
   }
 
   exitLock() {
+    clearTimeout(this._lockTimer);
     this.lockPending = false;
     if (document.pointerLockElement === this.canvas) {
       try { document.exitPointerLock(); } catch { /* ignore */ }
@@ -567,6 +578,7 @@ export class Game {
     document.addEventListener('pointerlockchange', () => {
       const locked = document.pointerLockElement === this.canvas;
       this.ptrLocked = locked;
+      clearTimeout(this._lockTimer);
       this.lockPending = false;
       if (locked) {
         this.lockFailed = false;
@@ -578,6 +590,7 @@ export class Game {
       this.updateLockHint();
     });
     document.addEventListener('pointerlockerror', () => {
+      clearTimeout(this._lockTimer);
       this.lockPending = false;
       this.lockFailed = true;
       this.ptrLocked = false;
@@ -1418,7 +1431,7 @@ export class Game {
     if (!(dt > 0)) dt = 0.016;
     // Cutscenes follow wall-clock time so the score stays in sync on slow
     // frames; gameplay stays tightly clamped for stable physics.
-    const dtCap = this.state === 'cutscene' ? 0.2 : 0.05;
+    const dtCap = this.state === 'cutscene' ? 1.0 : 0.05;
     if (dt > dtCap) dt = dtCap;
     this.tick(dt);
   }

@@ -38,20 +38,22 @@ function stack(phase, harmonics, tilt = 1.05) {
 
 function makeBuffer(ctx, seconds, fn, { peak = 0.92, loopable = false, seam = 0.04 } = {}) {
   const sr = ctx.sampleRate;
-  const len = Math.floor(seconds * sr);
+  const total = Math.floor(seconds * sr);
+  // A loopable buffer is shortened by the crossfade length. Its head blends
+  // the opening samples with the tail that used to sit at the very end, so the
+  // wrap goes from output[last] = fn[L-1] straight into output[0] = fn[L].
+  const xf = loopable ? Math.min(Math.floor(sr * seam), Math.floor(total / 3)) : 0;
+  const len = total - xf;
   const buf = ctx.createBuffer(1, len, sr);
   const data = buf.getChannelData(0);
-  for (let i = 0; i < len; i++) data[i] = fn(i / sr, i, sr, len);
-  if (loopable) {
-    // Equal-power crossfade from the tail into the opening samples so the
-    // loop point has no step or click.
-    const xf = Math.min(Math.floor(sr * seam), Math.floor(len / 3));
+  for (let i = 0; i < len; i++) data[i] = fn(i / sr, i, sr, total);
+  if (loopable && xf > 0) {
     for (let i = 0; i < xf; i++) {
-      const j = len - xf + i;
-      const k = i / xf;
-      data[j] = data[j] * Math.cos(k * Math.PI * 0.5) + data[i] * Math.sin(k * Math.PI * 0.5);
+      const tail = fn((len + i) / sr, len + i, sr, total);
+      const k = (i / xf) * Math.PI * 0.5;
+      data[i] = data[i] * Math.sin(k) + tail * Math.cos(k);
     }
-  } else {
+  } else if (!loopable) {
     // Tiny fades to stop clicks.
     const fade = Math.min(Math.floor(sr * 0.006), Math.floor(len / 4));
     for (let i = 0; i < fade; i++) {
@@ -532,20 +534,16 @@ export class AudioEngine {
     const ctx = this.ctx;
     const sr = ctx.sampleRate;
 
-    // Dull knocks from inside the wall: three spaced hits.
+    // A single dull knock from inside the wall. Fired once per KNOCKS entry so
+    // each thump lands exactly on its visual pulse.
     {
       const rng = mulberry32(4101);
-      this.buffers.knock = makeBuffer(ctx, 1.35, (t) => {
-        let x = 0;
-        for (const [at, amp, pitch] of [[0.02, 1.0, 62], [0.3, 0.8, 57], [0.6, 0.92, 67]]) {
-          const d = t - at;
-          if (d < 0 || d > 0.6) continue;
-          const thump = Math.sin(TAU * pitch * d * (1 - d * 0.35)) * Math.exp(-d * 16);
-          const body = Math.sin(TAU * pitch * 1.9 * d) * Math.exp(-d * 30) * 0.4;
-          const knockNoise = (rng() * 2 - 1) * Math.exp(-d * 80) * 0.35;
-          x += (thump + body + knockNoise) * amp * smoothstep(0, 0.004, d);
-        }
-        return x;
+      this.buffers.knock = makeBuffer(ctx, 0.55, (t) => {
+        const d = t;
+        const thump = Math.sin(TAU * 62 * d * (1 - d * 0.35)) * Math.exp(-d * 16);
+        const body = Math.sin(TAU * 118 * d) * Math.exp(-d * 30) * 0.4;
+        const knockNoise = (rng() * 2 - 1) * Math.exp(-d * 80) * 0.35;
+        return (thump + body + knockNoise) * smoothstep(0, 0.004, d);
       }, { peak: 0.82 });
     }
 
@@ -728,11 +726,18 @@ export class AudioEngine {
       if (wantIntro) {
         it.wanted = true;
         it.stopAt = 0;
-        if (this._prevMusicMode !== 'intro' || it.el.ended) {
+        const fresh = this._prevMusicMode !== 'intro';
+        if (fresh) {
           try { it.el.currentTime = 0; } catch { /* ignore */ }
+          this._tryPlayTrack('intro');
+          it.gain.gain.setTargetAtTime(0.95, now, 0.45);
+        } else if (!it.el.ended) {
+          this._tryPlayTrack('intro');
+          it.gain.gain.setTargetAtTime(0.95, now, 0.45);
+        } else {
+          // The cue already finished during a very slow cutscene: never restart it.
+          it.gain.gain.setTargetAtTime(0, now, 0.8);
         }
-        this._tryPlayTrack('intro');
-        it.gain.gain.setTargetAtTime(0.95, now, 0.45);
       } else {
         it.wanted = false;
         it.gain.gain.setTargetAtTime(0, now, 0.8);
