@@ -464,8 +464,9 @@ Date: 2026-12-17. Seed `BLACKWATER-01` unless stated. Final bundle: `assets/inde
 | `qa-mobile` | full | 11 / 0 | 390×844 touch title, controls, map fits (0 px overflow) |
 | `qa-look` | full | 10 / 0 | pointer lock engages on start; 900 px and 700 px spikes rejected with yaw/pitch unchanged; 60 px move accepted, queued and turns the view; queue drains to 0.00 px; 30×20 px burst capped at 360.0 px and drains to 0.00 px; lock loss clears a 120 px queue |
 | `qa-hub` (local staged `.live`) | full | 16 / 0 | six cards, BACKROOMS preserved, LAST RETURN fifth, heading/stats updated, all images loaded, 0 px overflow desktop and mobile, card opens `/last-return/`, title boots, no `__LR` and no QA chunk request without `qa=1` |
+| `qa-hub` (live GitHub Pages) | full | 16 / 0 | same 16 checks on `https://qynl.github.io/GamesFreebuff/`; card opens `https://qynl.github.io/GamesFreebuff/last-return/`, live title site populated (`Vale Field Station`, 9 rooms), 0 console logs |
 
-Total: 223 passing browser checks, 0 failures, 0 console errors across these runs.
+Total: 239 passing browser checks (223 local/pre-publish plus 16 on the live hub), 0 failures, 0 console errors across these runs.
 
 Builds used: `qa-core` and `qa-still` ran on `index-C1J8Vy3P.js`; `qa-ui` and `qa-mobile` on `index-B_BZnvyz.js`; `qa-look` and `qa-hub` on the final `index-CKdhRU6c.js`. The changes between `B_BZnvyz`, `C1J8Vy3P` and the final build were the CSS scanline removal and copy edits (before `B_BZnvyz`) and, after `B_BZnvyz`, only the dead-ternary cleanup in `world.applyShadowTier`, gating the always-on FXAA pass by its tier flag, the QA-only `setStillCloud` → `setStillRim` rename, and comments. `13-map.png` and the hub screenshots were recaptured on the final build. Visual evidence frames `40-title`, `10-15`, `50-52` come from the full-render runs above; the high-quality frames come from `final-shots.mjs` and `qa-room-shots.mjs` on `B_BZnvyz`.
 
@@ -480,7 +481,7 @@ Builds used: `qa-core` and `qa-still` ran on `index-C1J8Vy3P.js`; `qa-ui` and `q
 | `40-title.png`, `41-manual.png`, `42-settings.png`, `43-archive.png` | Medium, 1280×720 (`qa-ui`): title, field manual, settings, archive |
 | `10-keypad.png`, `11-echo.png`, `12-note.png`, `13-map.png`, `14-pause.png`, `15-summary.png`, `23-failure.png` | Low, 960×540 (`qa-core`, `qa-still`): keypad, echo, note, map, pause, summary, failure |
 | `50-locker.png`, `51-still.png`, `52-jumpscare.png` | Low (`qa-still`): locker overlay, Still in a corridor, held in-engine jumpscare frame |
-| `60-hub-desktop.png`, `60-hub-last-return.png`, `61-live-title.png`, `62-hub-mobile.png`, `62-hub-mobile-last-return.png` | Local staged `.live` hub at 1440×900 and 390×844: six-card hub, scrolled LAST RETURN card, live-path title |
+| `60-hub-desktop.png`, `60-hub-last-return.png`, `61-live-title.png`, `62-hub-mobile.png`, `62-hub-mobile-last-return.png` | Hub at 1440×900 and 390×844: six-card hub, scrolled LAST RETURN card (captured from the local staged `.live` tree), live-path title captured from the published `gh-pages` URL |
 | `63-mobile-title.png`, `64-mobile-game.png`, `65-mobile-map.png` | Mobile 390×844 (refreshed on the scanline-free build after the copy edit) |
 | `bench.json`, `qa-*.log` | Frame bench and transcripts for the runs above |
 
@@ -503,4 +504,5 @@ Console issues: 0. The previous pass on the same 2-vCPU SwiftShader VM measured 
 - **Mouse feel:** covered by 6 unit tests and the 10-check in-browser pointer-lock test (`qa-look`); it was not tried with a physical mouse in a headed browser. `requestPointerLock({ unadjustedMovement: true })` fallback behavior on Safari/Firefox is unverified.
 - **QA fast mode:** `qa-scan`, `qa-rooms`, `qa-dread` and `qa-audio` ran at a 0.3 pixel-ratio cap with the shadow pass off (`?qa=1&fast=1`), so they prove logic, survey state and audio scheduling, not pixel output. Full-render scripts (`qa-core`, `qa-ui`, `qa-still`, `qa-mobile`, `qa-look`, `qa-hub`) covered visuals, layout and the quality switch.
 - **Audio** was verified structurally (modes, RMS, ducking), not by ear. No physical phone, tablet, Safari or Firefox run was possible.
-- **Pending at time of writing:** live GitHub Pages verification of the published bundle (see the live verification note below once added).
+- **Live publication check:** pushed to `gh-pages` as commit `e0644a0` on top of remote `f18cc33`, with source/docs/tests on the working branch at `221ae6e` (follow-up docs/evidence commit `HEAD` after this line is work-branch only and is not published). `curl` on the live hub and `/last-return/` showed the new HTML and `assets/index-CKdhRU6c.js` immediately, with 0 `lidar` matches in either page. `qa-hub` against `https://qynl.github.io/GamesFreebuff/` passed 16/16 checks with 0 console logs (`qa-hub-live.log`). Pages caching in other regions/CDNs was not tested, and the live game was exercised through the title and hub navigation, not by playing a full run on the live host.
+- **Live hub screenshots:** `60-hub-desktop.png`, `61-live-title.png` and `62-hub-mobile.png` were overwritten by the live `qa-hub` run (the live title frame is `61-live-title.png`); `60-hub-last-return.png` and `62-hub-mobile-last-return.png` come from the local staged `.live` render of the same commit `e0644a0`.
