@@ -51,8 +51,69 @@ export class ItemManager {
       capBand: new THREE.MeshStandardMaterial({ color: 0x3c4a37, roughness: 0.55, metalness: 0.0 }),
     };
 
+    this._crateMat = null;
+    this._crateInnerMat = null;
+    this._crateLidMat = null;
     this._buildNotes();
     this._buildBottles();
+    this._buildCrates();
+  }
+
+  // Supply crates on Level 1: wooden boxes that appear and vanish around the
+  // player. The lid pivots open when searched; the layout owns active state.
+  _buildCrates() {
+    const crates = this.layout.crates;
+    if (!crates || !crates.length) return;
+    const crateTex = this.textures.level1 && this.textures.level1.crate;
+    this._crateMat = new THREE.MeshStandardMaterial({ map: crateTex || null, color: crateTex ? 0xffffff : 0x8d7045, roughness: 0.86, metalness: 0.0, envMapIntensity: 0.25 });
+    this._crateLidMat = new THREE.MeshStandardMaterial({ map: crateTex || null, color: crateTex ? 0xf2e6cf : 0x7d6038, roughness: 0.86, metalness: 0.0, envMapIntensity: 0.25 });
+    this._crateInnerMat = new THREE.MeshStandardMaterial({ color: 0x2b2213, roughness: 0.95, metalness: 0.0 });
+    this._crateStrawMat = new THREE.MeshStandardMaterial({ color: 0xa08a55, roughness: 0.95, metalness: 0.0 });
+    const bodyGeo = new THREE.BoxGeometry(0.62, 0.5, 0.62);
+    const lidGeo = new THREE.BoxGeometry(0.66, 0.07, 0.66);
+    const innerGeo = new THREE.BoxGeometry(0.54, 0.07, 0.54);
+    const strawGeo = new THREE.BoxGeometry(0.48, 0.05, 0.48);
+    for (const c of crates) {
+      const g = new THREE.Group();
+      g.name = `crate:${c.id}`;
+      const body = new THREE.Mesh(bodyGeo, this._crateMat);
+      body.position.y = 0.25;
+      g.add(body);
+      const inner = new THREE.Group();
+      const inn = new THREE.Mesh(innerGeo, this._crateInnerMat);
+      inn.position.y = 0.455;
+      const straw = new THREE.Mesh(strawGeo, this._crateStrawMat);
+      straw.position.set(0.01, 0.49, -0.01);
+      straw.rotation.y = 0.12;
+      inner.add(inn, straw);
+      inner.visible = false;
+      g.add(inner);
+      const pivot = new THREE.Group();
+      pivot.position.set(0, 0.5, -0.31);
+      const lid = new THREE.Mesh(lidGeo, this._crateLidMat);
+      lid.position.set(0, 0.04, 0.31);
+      pivot.add(lid);
+      g.add(pivot);
+      g.position.set(c.x, 0, c.z);
+      g.rotation.y = c.yaw || 0;
+      g.visible = !!c.active;
+      this.scene.add(g);
+      this.items.push({
+        type: 'crate', id: c.id, crate: c, x: c.x, y: 0.35, z: c.z,
+        mesh: g, lidPivot: pivot, inner,
+      });
+    }
+  }
+
+  syncCrates() {
+    for (const item of this.items) {
+      if (item.type !== 'crate') continue;
+      const c = item.crate;
+      item.mesh.visible = !!c.active;
+      item.inner.visible = !!c.opened;
+      item.lidPivot.rotation.x = c.opened ? -1.95 : 0;
+    }
+    if (this.target && this.target.type === 'crate' && (!this.target.crate.active || this.target.crate.opened)) this.target = null;
   }
 
   _buildNotes() {
@@ -152,6 +213,7 @@ export class ItemManager {
     for (const item of this.items) {
       if (item.type === 'bottle' && this.bottlesTaken.has(item.id)) continue;
       if (item.type === 'note' && !item.mesh.visible) continue;
+      if (item.type === 'crate' && (!item.crate.active || item.crate.opened || !item.mesh.visible)) continue;
       const dx = item.x - player.x;
       const dz = item.z - player.z;
       const dist = Math.hypot(dx, dz);
@@ -163,7 +225,7 @@ export class ItemManager {
         facing = (dx * forward.x + dz * forward.z) * inv;
         if (facing < 0.12) continue;
       }
-      const score = dist - facing * 0.45 + (item.type === 'bottle' ? 0.12 : 0);
+      const score = dist - facing * 0.45 + (item.type === 'bottle' ? 0.12 : 0) + (item.type === 'crate' ? 0.1 : 0);
       if (score < bestScore) {
         bestScore = score;
         best = item;
@@ -178,6 +240,9 @@ export class ItemManager {
     if (target.type === 'note') {
       const read = this.readNotes.has(target.id);
       return { key: 'E', text: `${read ? 'RE-READ' : 'READ'} — ${target.note.title}`, action: 'read' };
+    }
+    if (target.type === 'crate') {
+      return { key: 'E', text: target.crate.kind === 'junk' ? 'OPEN CRATE' : 'OPEN SUPPLY CRATE', action: 'crate' };
     }
     return { key: 'E', text: 'TAKE ALMOND WATER', action: 'bottle' };
   }
@@ -197,6 +262,13 @@ export class ItemManager {
       run.bottles += 1;
       target.mesh.visible = false;
       return { type: 'bottle', id: target.id };
+    }
+    if (target.type === 'crate') {
+      const c = target.crate;
+      if (!c.active || c.opened) return null;
+      c.opened = true;
+      this.syncCrates();
+      return { type: 'crate', crate: c, loot: c.loot };
     }
     return null;
   }

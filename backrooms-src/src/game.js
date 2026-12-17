@@ -5,6 +5,7 @@ import { PostFX } from './core/postfx.js';
 import { World } from './world/world.js';
 import { ItemManager } from './world/items.js';
 import { Hound } from './entities/hound.js';
+import { ShadeManager } from './entities/shades.js';
 import { Cinematics } from './cinematics.js';
 import { createLevel, LEVELS, getLevelEntry } from './levels/registry.js';
 import { CELL, DIR_VEC } from './levels/level0.js';
@@ -39,6 +40,29 @@ const ZONE_TOASTS = {
   dark: 'DEAD-LIGHT ROOM — NO LAMPS. USE YOUR CAMCORDER LIGHT [F].',
 };
 
+// Level 1 — Habitable Zone: zone labels and the toasts shown on first entry.
+const ZONE_LABELS_1 = {
+  hall: 'THE HALLS',
+  corridor: 'THE CORRIDORS',
+  office: 'OFFICE',
+  rubber: 'RUBBER ROOM',
+  brick: 'BRICK ROOM',
+  infirmary: 'INFIRMARY',
+  art: 'PAINTING ROOM',
+  base: 'M.E.G. BASE ALPHA · SAFE',
+  exit2: 'SERVICE PASSAGE · LEVEL 2',
+};
+
+const ZONE_TOASTS_1 = {
+  corridor: 'THE CORRIDORS — QUIETER, DIMMER, SAFER. GREEN SIGNS SHOW THE WAY.',
+  exit2: 'SERVICE PASSAGE — THE PIPES AND DIALS THICKEN. LEVEL 2 IS AHEAD.',
+  office: 'OFFICE — COLD LIGHT, AN OLD COMPUTER, AND A NOTE ON THE DESK.',
+  infirmary: 'INFIRMARY — CLEAN SHEETS AND A QUIET BED. REST A MOMENT.',
+  rubber: 'RUBBER ROOM — ONE CHAIR. NOTHING ELSE.',
+  brick: 'BRICK ROOM — OLD BRICKS, A FUSE BOX, AND A DRAIN.',
+  art: 'PAINTING ROOM — SOMEBODY HUNG THESE FOR A REASON.',
+};
+
 const SIGHT_RANGE_KEY = 'qynl_backrooms_fields_v1';
 
 function formatTime(sec) {
@@ -65,6 +89,9 @@ function freshRun(seed) {
     warned50: false,
     warned25: false,
     sightingSeen: false,
+    level: 'level0',
+    cratesOpened: 0,
+    flickers: 0,
   };
 }
 
@@ -112,9 +139,11 @@ export class Game {
     this.world = null;
     this.items = null;
     this.hound = null;
+    this.shades = null;
     this.layout = null;
     this.spot = null;
     this.cine = null;
+    this.levelId = 'level0';
 
     this.state = 'boot';
     this.busy = false;
@@ -167,6 +196,14 @@ export class Game {
     this.lastPromptSig = '';
     this.gazeTaught = false;
 
+    // Level 1 systems: Flickering blackout cycle, supply crates, enter flicker.
+    this.flicker = { phase: 'idle', timer: 0, cooldown: 24, dark: 0, count: 0, maxShades: 3, cue1: false, drip: 0 };
+    this.flickerDark = 0;
+    this.crateTimer = 3;
+    this._enterFx = 0;
+    this._flickWarn = '';
+    this._spikeWarn = '';
+
     // Input / pointer lock.
     this.ptrLocked = false;
     this.dragging = false;
@@ -202,6 +239,8 @@ export class Game {
       'hud-breach', 'breach-fill', 'breach-label', 'hud-ears', 'toasts', 'sanity-val',
       'sanity-fill', 'stamina-val', 'stamina-fill', 'chip-water', 'chip-notes', 'chip-zone',
       'chip-light', 'hud-keys', 'lockhint', 'lockhint-text', 'hud-vitals', 'pause-credit',
+      'hud-level', 'log-title', 'log-foot', 'pause-title', 'pause-quote',
+      'ending-kicker', 'ending-title', 'ending-name', 'ending-status', 'ending-text', 'ending-credit',
     ];
     const el = {};
     for (const id of ids) el[id] = $(id);
@@ -278,7 +317,7 @@ export class Game {
     this._syncSettingsUi();
 
     // 4. Build the title-scene world for that seed.
-    await this.buildSession(initialSeed, (frac, label) => this.setBoot(0.72 + frac * 0.28, label));
+    await this.buildSession(initialSeed, 'level0', (frac, label) => this.setBoot(0.72 + frac * 0.28, label));
     this.postfx = new PostFX(this.renderer, this.scene, this.camera, { quality: this.settings.quality });
     this.cine = new Cinematics(this);
     this.applyResolution();
@@ -332,11 +371,12 @@ export class Game {
     this.applyResolution();
   }
 
-  async buildSession(seed, onProgress = () => {}) {
-    const entry = getLevelEntry('level0');
-    if (!entry || !entry.available) throw new Error('Level registry has no playable Level 0 entry.');
-    const layout = createLevel('level0', seed);
-    if (!layout) throw new Error('Could not create Level 0 layout.');
+  async buildSession(seed, levelId = 'level0', onProgress = () => {}) {
+    const entry = getLevelEntry(levelId) || getLevelEntry('level0');
+    if (!entry || !entry.available) throw new Error(`Level registry has no playable ${levelId} entry.`);
+    const layout = createLevel(levelId, seed);
+    if (!layout) throw new Error(`Could not create ${levelId} layout.`);
+    const l1 = levelId === 'level1';
 
     this.disposeSession();
     const scene = new THREE.Scene();
@@ -346,10 +386,14 @@ export class Game {
       quality,
     });
     const items = new ItemManager(scene, layout, this.textures);
-    const hound = new Hound({
+    const hound = l1 ? null : new Hound({
       scene, world, layout, textures: this.textures,
       onEvent: (type, data) => this.onHoundEvent(type, data),
     });
+    const shades = l1 ? new ShadeManager({
+      scene, world, layout,
+      onEvent: (type, data) => this.onShadeEvent(type, data),
+    }) : null;
     scene.add(this.camera);
     this.spot.intensity = 0;
 
@@ -357,14 +401,18 @@ export class Game {
     this.world = world;
     this.items = items;
     this.hound = hound;
+    this.shades = shades;
     this.layout = layout;
+    this.levelId = levelId;
 
     const sx = layout.spawn.x;
     const sz = layout.spawn.z;
-    onProgress(0, 'Streaming chunks around the Lobby…');
-    await world.preload(sx, sz, (p) => onProgress(p, 'Streaming chunks around the Lobby…'));
-    this.simZone = 'spawn';
+    const msg = l1 ? 'Streaming chunks around the Halls…' : 'Streaming chunks around the Lobby…';
+    onProgress(0, msg);
+    await world.preload(sx, sz, (p) => onProgress(p, msg));
+    this.simZone = layout.initialZone || 'spawn';
     this.lastHoundState = 'dormant';
+    this._syncLevelUi();
     if (this.postfx) {
       this.postfx.setScene(scene, this.camera);
       this.postfx.setQuality(quality);
@@ -375,6 +423,7 @@ export class Game {
     if (this.hound) {
       try { this.hound.deactivate(); } catch { /* ignore */ }
     }
+    if (this.shades) this.shades.reset();
     if (this.scene) {
       this.scene.remove(this.camera);
       this.scene.traverse((obj) => {
@@ -385,7 +434,38 @@ export class Game {
     this.world = null;
     this.items = null;
     this.hound = null;
+    this.shades = null;
     this.layout = null;
+  }
+
+  // Level-aware static texts: HUD title chip, field log heading, pause card.
+  _syncLevelUi() {
+    const el = this._el;
+    const layout = this.layout;
+    if (!el || !layout) return;
+    const l1 = layout.id === 'level1';
+    const num = layout.number ?? (l1 ? 1 : 0);
+    if (el['hud-level']) el['hud-level'].textContent = `LEVEL ${num} — ${String(layout.name || '').toUpperCase()}`;
+    if (el['log-title']) el['log-title'].textContent = `NOTES FROM LEVEL ${num}`;
+    if (el['log-foot']) {
+      el['log-foot'].textContent = l1
+        ? 'Level 1 holds nine notes: the Halls, the Corridors, the small rooms and Base Alpha. They stay in your log after you wake. Reading them takes time you may not have.'
+        : 'The Lobby holds eight notes, spread across the route and its side rooms. They stay in your log after you wake at a mark. Reading them takes time you may not have.';
+    }
+    if (el['pause-title']) el['pause-title'].textContent = l1 ? 'THE LIGHTS FALTER' : 'THE HUM CONTINUES';
+    if (el['pause-quote']) {
+      el['pause-quote'].textContent = l1
+        ? '\u201cThe strip lights die at random here. When they do, the dullers come out. Find a green exit door. Do not run.\u201d'
+        : '\u201cIf you are not careful, the Lobby will not let you go. There is nothing behind the walls. Do not listen to the hum.\u201d';
+    }
+  }
+
+  // Notes recovered for the level currently loaded (notes carry over per level).
+  _notesFound(layout = this.layout) {
+    if (!layout || !this.run) return 0;
+    let n = 0;
+    for (const note of layout.notes || []) if (this.run.notesRead.has(note.id)) n++;
+    return n;
   }
 
   // ---------------------------------------------------------------------------
@@ -716,7 +796,8 @@ export class Game {
     if (saved && saved.checkpoint) {
       el['btn-continue'].classList.remove('hidden');
       const notes = Array.isArray(saved.notesRead) ? saved.notesRead.length : 0;
-      el['continue-meta'].textContent = `SEED ${formatSeed(saved.seed)} · ${notes} NOTES · ${formatTime(saved.time || 0)}`;
+      const lvlTag = (saved.checkpoint.level || saved.level) === 'level1' ? 'LEVEL 1' : 'LEVEL 0';
+      el['continue-meta'].textContent = `${lvlTag} · SEED ${formatSeed(saved.seed)} · ${notes} NOTES · ${formatTime(saved.time || 0)}`;
     } else {
       el['btn-continue'].classList.add('hidden');
     }
@@ -752,10 +833,10 @@ export class Game {
     this._syncSettingsUi();
   }
 
-  async reshape(seed, label) {
+  async reshape(seed, label, levelId = 'level0') {
     this.showBoot(label || 'Reshaping the Lobby…');
     this.state = 'boot';
-    await this.buildSession(seed, (frac, step) => this.setBoot(0.05 + frac * 0.95, step));
+    await this.buildSession(seed, levelId, (frac, step) => this.setBoot(0.05 + frac * 0.95, step));
   }
 
   async onStartClick() {
@@ -786,9 +867,11 @@ export class Game {
     this.audio.uiClick();
     this.busy = true;
     try {
-      if (!this.layout || this.layout.seed !== saved.seed) {
+      const savedLevel = (saved.checkpoint && saved.checkpoint.level) || saved.level || 'level0';
+      const savedId = savedLevel === 'level1' ? 'level1' : 'level0';
+      if (!this.layout || this.layout.seed !== saved.seed || this.layout.id !== savedId) {
         this._el['seed-input'].value = formatSeed(saved.seed);
-        await this.reshape(saved.seed, 'Resuming your descent…');
+        await this.reshape(saved.seed, 'Resuming your descent…', savedId);
       }
       this.hideBoot();
       this.applySaveRun(saved);
@@ -811,6 +894,13 @@ export class Game {
     this.buzzLevel = 0;
     this.breach = { hold: 0, near: false };
     this.houndTriggered = false; this.houndCooldown = 0; this.lastHoundState = 'dormant';
+    this.flicker = { phase: 'idle', timer: 0, cooldown: 22 + Math.random() * 8, dark: 0, count: 0, maxShades: 3, cue1: false, drip: 0 };
+    this.flickerDark = 0;
+    this.crateTimer = 2.5;
+    this._enterFx = 0;
+    this._flickWarn = '';
+    this._spikeWarn = '';
+    if (this.shades) this.shades.reset();
     this.simZone = 'normal'; this.postDanger = 0; this.eyelockGlow = 0;
     this.zoneDamp = { red: 0, blackout: 0, manila: 0 };
     this.dying = null; this.endingOut = null; this.saveTick = 0;
@@ -824,8 +914,11 @@ export class Game {
 
   startNewRun(seed, opts = {}) {
     this.run = freshRun(seed);
+    this.run.level = this.layout ? this.layout.id || 'level0' : 'level0';
     this.resetSystems();
     this.items.resetState();
+    this.items.syncCrates();
+    this._syncLevelUi();
     this._el['note'].classList.add('hidden');
     this._el['toasts'].textContent = '';
     this.clearSave();
@@ -863,7 +956,9 @@ export class Game {
     this.last = performance.now();
     this.requestLock();
     this.updateLockHint();
-    this.toast('LEVEL 0 — THE LOBBY. FIND THE FLICKERING WALL.', { duration: 5200 });
+    this.toast(this.levelId === 'level1'
+      ? 'LEVEL 1 — THE HABITABLE ZONE. FIND A GREEN EXIT SIGN.'
+      : 'LEVEL 0 — THE LOBBY. FIND THE FLICKERING WALL.', { duration: 5200 });
     this.updateHud(0.016, true);
   }
 
@@ -893,6 +988,7 @@ export class Game {
   }
 
   applySaveRun(saved) {
+    const l1 = this.levelId === 'level1';
     const run = freshRun(saved.seed);
     run.notesRead = new Set(Array.isArray(saved.notesRead) ? saved.notesRead : []);
     run.bottlesTaken = new Set(Array.isArray(saved.bottlesTaken) ? saved.bottlesTaken : []);
@@ -901,16 +997,25 @@ export class Game {
     run.deaths = Number(saved.deaths) || 0;
     run.time = Number(saved.time) || 0;
     run.checkpoint = { ...saved.checkpoint };
-    run.visitedZones = new Set(['spawn', 'arch', 'manila']);
+    run.level = l1 ? 'level1' : 'level0';
+    run.cratesOpened = Number(saved.cratesOpened) || 0;
+    run.flickers = Number(saved.flickers) || 0;
+    run.visitedZones = l1 ? new Set(['base', 'corridor']) : new Set(['spawn', 'arch', 'manila']);
     this.run = run;
     this.resetSystems();
     this.items.syncFromRun(run);
+    this.items.syncCrates();
     this._el['toasts'].textContent = '';
 
     const cp = run.checkpoint;
     this._placePlayerAt(cp.x, cp.z, cp.yaw ?? 0);
-    this.houndTriggered = true;
-    this.houndCooldown = 6.5;
+    if (l1) {
+      this.flicker.timer = 13 + Math.random() * 6;
+      this.crateTimer = 1.5;
+    } else {
+      this.houndTriggered = true;
+      this.houndCooldown = 6.5;
+    }
 
     if (this.cine) this.cine.clear();
     this._el.title.classList.add('hidden');
@@ -919,10 +1024,18 @@ export class Game {
     this._el['hud-seed'].textContent = `SEED ${formatSeed(run.seed)}`;
     this.state = 'playing';
     this.fadeValue = 1;
+    this.fadeColor = [0, 0, 0];
+    this.flashColor = l1 ? [0.9, 0.96, 0.92] : [1, 0.96, 0.86];
     this.last = performance.now();
     this.requestLock();
     this.updateLockHint();
-    this.toast('YOU WAKE IN THE MANILA ROOM. IT IS STILL OUT THERE.', { duration: 5200 });
+    this._syncLevelUi();
+    if (l1) {
+      const atBase = (cp.label || '').includes('Base Alpha');
+      this.toast(atBase ? 'YOU WAKE AT M.E.G. BASE ALPHA. THE LAMPS ARE STILL ON.' : 'YOU WAKE IN THE HALLS. LEVEL 1 — THE HABITABLE ZONE.', { duration: 5200 });
+    } else {
+      this.toast('YOU WAKE IN THE MANILA ROOM. IT IS STILL OUT THERE.', { duration: 5200 });
+    }
     this.updateHud(0.016, true);
   }
 
@@ -961,13 +1074,16 @@ export class Game {
     const data = {
       v: 1,
       seed: run.seed,
+      level: run.level || (this.layout && this.layout.id) || 'level0',
       notesRead: [...run.notesRead],
       bottlesTaken: [...run.bottlesTaken],
       bottles: run.bottles,
       composure: Math.round(clamp(Math.max(run.composure, 80), 0, 100)),
       deaths: run.deaths,
       time: Math.round(run.time),
-      checkpoint: { ...run.checkpoint },
+      cratesOpened: run.cratesOpened || 0,
+      flickers: run.flickers || 0,
+      checkpoint: { ...run.checkpoint, level: run.checkpoint.level || run.level || 'level0' },
       savedAt: Date.now(),
     };
     try { localStorage.setItem(SAVE_KEY, JSON.stringify(data)); } catch { /* ignore */ }
@@ -1012,12 +1128,14 @@ export class Game {
   populatePause() {
     const run = this.run;
     if (!run) return;
-    const mark = run.checkpoint ? 'MANILA ROOM' : 'NONE — BACK TO THE CARPET';
+    const l1 = this.levelId === 'level1';
+    const cp = run.checkpoint && ((run.checkpoint.level || 'level0') === (this.layout.id || 'level0')) ? run.checkpoint : null;
+    const mark = cp ? String(cp.label || (l1 ? 'BASE ALPHA' : 'MANILA ROOM')).toUpperCase() : (l1 ? 'NONE — RETURN TO THE HALLS' : 'NONE — BACK TO THE CARPET');
     this._el['pause-stats'].innerHTML =
       `<div><span>SEED</span><b>${formatSeed(run.seed)}</b></div>` +
-      `<div><span>TIME IN THE LOBBY</span><b>${formatTime(run.time)}</b></div>` +
+      `<div><span>${l1 ? 'TIME IN THE BACKROOMS' : 'TIME IN THE LOBBY'}</span><b>${formatTime(run.time)}</b></div>` +
       `<div><span>COMPOSURE</span><b>${Math.round(run.composure)}%</b></div>` +
-      `<div><span>FIELD LOG</span><b>${run.notesRead.size} / ${this.layout.noteCount}</b></div>` +
+      `<div><span>FIELD LOG</span><b>${this._notesFound()} / ${this.layout.noteCount}</b></div>` +
       `<div><span>ALMOND WATER</span><b>× ${run.bottles}</b></div>` +
       `<div><span>LAST MARK</span><b>${mark}</b></div>`;
   }
@@ -1081,6 +1199,7 @@ export class Game {
     if (!run) return;
     const grid = el['log-grid'];
     grid.textContent = '';
+    const l1 = this.layout.id === 'level1';
     const notes = this.layout.notes;
     notes.forEach((note, i) => {
       const found = run.notesRead.has(note.id);
@@ -1095,12 +1214,14 @@ export class Game {
       } else {
         const tag = document.createElement('div'); tag.className = 'log-tag'; tag.textContent = `NOTE 0${i + 1} · NOT RECOVERED`;
         const h = document.createElement('h3'); h.textContent = '— ? ? ? —';
-        const body = document.createElement('p'); body.textContent = 'Still out there on the carpet, or on a table in one of the side rooms. Search the blind corners and the red ones.';
+        const body = document.createElement('p'); body.textContent = l1
+          ? 'Still out there in the Halls, the Corridors, or one of the small rooms. Watch for green EXIT signs and M.E.G. marks.'
+          : 'Still out there on the carpet, or on a table in one of the side rooms. Search the blind corners and the red ones.';
         card.append(tag, h, body);
       }
       grid.appendChild(card);
     });
-    el['log-progress'].textContent = `${run.notesRead.size} / ${notes.length} RECOVERED`;
+    el['log-progress'].textContent = `${this._notesFound()} / ${notes.length} RECOVERED`;
     el['log-seed'].textContent = formatSeed(run.seed);
   }
 
@@ -1113,9 +1234,10 @@ export class Game {
     el['note-body'].textContent = note.body;
     el['note-sign'].textContent = note.sign;
     el['note-paper'].dataset.variant = String(note.variant ?? 0);
+    const found = this._notesFound();
     el['note-progress'].textContent = result.first
-      ? `LOGGED — ${this.run.notesRead.size} / ${this.layout.noteCount} NOTES RECOVERED · NEW`
-      : `ALREADY IN YOUR FIELD LOG — ${this.run.notesRead.size} / ${this.layout.noteCount}`;
+      ? `LOGGED — ${found} / ${this.layout.noteCount} NOTES RECOVERED · NEW`
+      : `ALREADY IN YOUR FIELD LOG — ${found} / ${this.layout.noteCount}`;
     this.openNoteData = result;
     this.state = 'note';
     this.keys.clear();
@@ -1148,7 +1270,7 @@ export class Game {
     if (this.state !== 'playing') return;
     const run = this.run;
     if (run.bottles <= 0) {
-      this.toast('NO ALMOND WATER LEFT. SEARCH THE ROOMS.', { kind: 'warn', duration: 2600 });
+      this.toast(this.levelId === 'level1' ? 'NO ALMOND WATER LEFT. SEARCH THE CRATES AND ROOMS.' : 'NO ALMOND WATER LEFT. SEARCH THE ROOMS.', { kind: 'warn', duration: 2600 });
       return;
     }
     if (run.composure >= 98.5) {
@@ -1186,6 +1308,55 @@ export class Game {
       if (this.run.checkpoint) this.persistRun();
     } else if (res.type === 'full') {
       this.toast(`YOU CAN ONLY CARRY ${this.run.maxBottles} BOTTLES.`, { kind: 'warn', duration: 2600 });
+    } else if (res.type === 'crate') {
+      this.handleCrateLoot(res.loot);
+    }
+  }
+
+  handleCrateLoot(loot) {
+    const run = this.run;
+    if (!run || !loot) return;
+    run.cratesOpened = (run.cratesOpened || 0) + 1;
+    this.audio.playCreak(0, 0.5);
+    this.audio.playPaper();
+    if (loot.kind === 'almond') {
+      if (run.bottles < run.maxBottles) {
+        run.bottles += 1;
+        this.audio.playPickup();
+        this.toast(`CRATE — ${loot.label}. [Q] TO DRINK · CARRYING ${run.bottles}/${run.maxBottles}`, { kind: 'good', duration: 4200 });
+      } else {
+        run.composure = clamp(run.composure + 14, 0, 100);
+        this.audio.playDrink();
+        this.toast('CRATE — ALMOND WATER. PACK FULL — YOU DRINK IT HERE. COMPOSURE RESTORED.', { kind: 'good', duration: 4400 });
+      }
+    } else if (loot.kind === 'supply') {
+      run.composure = clamp(run.composure + 15, 0, 100);
+      this.audio.playPickup();
+      this.toast(`CRATE — ${loot.label}. ${loot.detail} COMPOSURE RESTORED.`, { kind: 'good', duration: 5200 });
+    } else {
+      this.audio.playCreak(0, 0.3);
+      this.toast(`CRATE — ${loot.label}. ${loot.detail}`, { duration: 5400 });
+    }
+    if (this.run.checkpoint) this.persistRun();
+  }
+
+  onShadeEvent(type, data) {
+    if (!this.audio) return;
+    let pan = 0;
+    if (data) pan = clamp((data.x - this.player.x) * 0.09, -0.8, 0.8);
+    if (type === 'spawn') {
+      this.audio.playWhisper(pan, 0.3);
+      if (Math.random() < 0.5) this.audio.playCreak(pan, 0.28);
+    } else if (type === 'strike') {
+      this.audio.playScratch(pan, 0.85);
+      this.audio.playWhisper(pan, 0.8);
+      if (this.run) {
+        this.run.composure = clamp(this.run.composure - 36, 0, 100);
+        this.flash = Math.max(this.flash, 0.5);
+        this.flashColor = [0.7, 0.8, 0.95];
+        this.shake = Math.max(this.shake, 0.85);
+        this.toast('COLD HANDS IN THE DARK — COMPOSURE HIT. GET TO THE LIGHT.', { kind: 'danger', duration: 3400 });
+      }
     }
   }
 
@@ -1237,7 +1408,12 @@ export class Game {
     if (this.cine) this.cine.setOverlay({ show: false });
     const run = this.run;
     run.deaths += 1;
-    const hasCp = !!run.checkpoint;
+    const l1 = this.layout && this.layout.id === 'level1';
+    const lvlKey = this.layout.id || 'level0';
+    const cp = run.checkpoint && ((run.checkpoint.level || 'level0') === lvlKey) ? run.checkpoint : null;
+    const hasCp = !!cp;
+    const cpName = cp ? String(cp.label || (l1 ? 'Base Alpha' : 'Manila Room')) : null;
+    const atBase = l1 && hasCp && /base alpha/i.test(cpName);
     const el = this._el;
     if (cause === 'hound') {
       el['death-kicker'].textContent = 'SIGNAL LOST — ENTITY 8';
@@ -1247,17 +1423,27 @@ export class Game {
       el['death-kicker'].textContent = 'SIGNAL LOST — SENSORY OVERLOAD';
       el['death-title'].textContent = 'THE BUZZ FILLED EVERYTHING';
       el['death-text'].textContent = 'The light spike drove everything else out of your head. Next time: hold [R] and cover your ears until the lights settle.';
+    } else if (l1 && cause === 'shade') {
+      el['death-kicker'].textContent = 'SIGNAL LOST — THE DARK';
+      el['death-title'].textContent = 'SOMETHING IN THE BLACK';
+      el['death-text'].textContent = 'The dullers found you while the strip lights were dead. Next time the lights stutter: switch your camcorder light off [F], walk to the green EXIT sign, and wait in the Corridors. Do not run.';
+    } else if (l1) {
+      el['death-kicker'].textContent = 'SIGNAL LOST — THE HABITABLE ZONE';
+      el['death-title'].textContent = 'YOUR NERVE GAVE OUT';
+      el['death-text'].textContent = 'Too long in the dark, or too many frights. Your composure ran out on the concrete. Drink almond water sooner, rest at M.E.G. Base Alpha, and open crates when you find them.';
     } else {
       el['death-kicker'].textContent = 'SIGNAL LOST — THE LOBBY WON';
       el['death-title'].textContent = 'YOU CAME APART QUIETLY';
       el['death-text'].textContent = 'Too long in the dark, or too long in the red. Your composure ran out before the rooms did. Drink almond water sooner.';
     }
-    el['btn-respawn'].textContent = hasCp ? 'WAKE UP IN THE MANILA ROOM' : 'WAKE UP ON THE CARPET';
+    el['btn-respawn'].textContent = hasCp
+      ? (l1 ? (atBase ? 'WAKE UP AT BASE ALPHA' : 'WAKE UP IN THE HALLS') : 'WAKE UP IN THE MANILA ROOM')
+      : (l1 ? 'WAKE UP IN THE HALLS' : 'WAKE UP ON THE CARPET');
     el['death-stats'].innerHTML =
-      `<div><span>TIME IN THE LOBBY</span><b>${formatTime(run.time)}</b></div>` +
-      `<div><span>NOTES RECOVERED</span><b>${run.notesRead.size} / ${this.layout.noteCount}</b></div>` +
+      `<div><span>${l1 ? 'TIME IN THE BACKROOMS' : 'TIME IN THE LOBBY'}</span><b>${formatTime(run.time)}</b></div>` +
+      `<div><span>NOTES RECOVERED</span><b>${this._notesFound()} / ${this.layout.noteCount}</b></div>` +
       `<div><span>TIMES CAUGHT</span><b>${run.deaths}</b></div>` +
-      `<div><span>LAST MARK</span><b>${hasCp ? 'MANILA ROOM' : 'NONE'}</b></div>`;
+      `<div><span>LAST MARK</span><b>${hasCp ? cpName.toUpperCase() : 'NONE'}</b></div>`;
     el.hud.classList.add('hidden');
     el.death.classList.remove('hidden');
     this.fadeValue = 0;
@@ -1272,10 +1458,12 @@ export class Game {
     this.audio.uiClick();
     const el = this._el;
     const run = this.run;
-    const hasCp = !!run.checkpoint;
+    const l1 = this.levelId === 'level1';
+    const lvlKey = this.layout.id || 'level0';
+    const cp = run.checkpoint && ((run.checkpoint.level || 'level0') === lvlKey) ? run.checkpoint : null;
+    const hasCp = !!cp;
     el.death.classList.add('hidden');
     if (hasCp) {
-      const cp = run.checkpoint;
       this._placePlayerAt(cp.x, cp.z, cp.yaw ?? 0);
       run.composure = Math.max(run.composure, 84);
     } else {
@@ -1296,27 +1484,39 @@ export class Game {
     this.lastHoundState = 'dormant';
     this.houndTriggered = true;
     this.houndCooldown = 11;
+    if (l1) {
+      this.flicker = { phase: 'idle', timer: 0, cooldown: 11 + Math.random() * 5, dark: 0, count: 0, maxShades: 3, cue1: false, drip: 0 };
+      this.flickerDark = 0;
+      this.crateTimer = 2.0;
+      this.lightOn = false;
+      if (this.shades) this.shades.reset();
+    }
     this.dying = null;
     this.endingOut = null;
     this.shake = 0; this.flash = 0;
     this.zoneDamp = { red: 0, blackout: 0, manila: 0 };
     this.fadeValue = 1;
     this.fadeColor = [0, 0, 0];
-    this.flashColor = [1, 0.96, 0.86];
+    this.flashColor = l1 ? [0.9, 0.96, 0.92] : [1, 0.96, 0.86];
     this.postDanger = 0;
     el.hud.classList.remove('hidden');
     this.state = 'playing';
     this.last = performance.now();
     this.requestLock();
     this.updateLockHint();
-    this.toast(hasCp ? 'YOU WAKE IN THE MANILA ROOM. YOUR EARS ARE RINGING.' : 'YOU WAKE ON THE CARPET. NO DOORS. NO CLOCKS.', { kind: 'warn', duration: 4600 });
+    if (l1) {
+      const atBase = hasCp && /base alpha/i.test(cp.label || '');
+      this.toast(atBase ? 'YOU WAKE AT M.E.G. BASE ALPHA. THE LAMPS ARE STILL ON.' : 'YOU WAKE IN THE HALLS. THE LIGHT IS BACK — FOR NOW.', { kind: 'warn', duration: 4600 });
+    } else {
+      this.toast(hasCp ? 'YOU WAKE IN THE MANILA ROOM. YOUR EARS ARE RINGING.' : 'YOU WAKE ON THE CARPET. NO DOORS. NO CLOCKS.', { kind: 'warn', duration: 4600 });
+    }
     if (hasCp) this.persistRun();
   }
 
   finishLevel() {
     if (this.state !== 'playing') return;
     this.state = 'endingOut';
-    this.endingOut = { t: 0, ev: new Set() };
+    this.endingOut = { t: 0, ev: new Set(), mode: 'toLevel1' };
     this.keys.clear();
     this.ears = false;
     this.dragging = false;
@@ -1337,7 +1537,96 @@ export class Game {
 
   skipEnding() {
     if (this.state !== 'endingOut') return;
-    this.showEnding();
+    if (this.endingOut && this.endingOut.mode === 'level2') { this.showEnding(); return; }
+    this._beginEnterLevel1();
+  }
+
+  // Level 0 exit: the flickering wall gives way and the Lobby lets go of you.
+  _beginEnterLevel1() {
+    const e = this.endingOut;
+    if (!e || e.loading || this.state !== 'endingOut') return;
+    e.loading = true;
+    this.state = 'loadingLevel';
+    this.fadeValue = 1;
+    this.fadeColor = [0.93, 0.95, 0.89];
+    this.flash = 0;
+    this.shake = 0;
+    this._el.hud.classList.add('hidden');
+    this._el.lockhint.classList.add('hidden');
+    if (this.cine) this.cine.setOverlay({ show: false, cam: '', cap: '', skip: false });
+    this._enterLevel1().catch((err) => {
+      console.error(err);
+      try { this.showEnding(); } catch { /* ignore */ }
+    });
+  }
+
+  async _enterLevel1() {
+    const seed = this.run ? this.run.seed : (this.layout ? this.layout.seed : parseSeed(''));
+    await this.buildSession(seed, 'level1', () => {});
+    const layout = this.layout;
+    this.resetSystems();
+    this.items.resetState();
+    this.items.syncCrates();
+    const run = this.run;
+    run.level = 'level1';
+    run.exitEntered = false;
+    run.finished = false;
+    const s = layout.spawn;
+    this._placePlayerAt(s.x, s.z, s.yaw ?? 0);
+    run.checkpoint = { ...(layout.checkpoint || {}), x: s.x, z: s.z, yaw: s.yaw ?? 0, label: 'The Halls — Arrival', level: 'level1' };
+    this.flicker = { phase: 'idle', timer: 0, cooldown: 19 + Math.random() * 6, dark: 0, count: 0, maxShades: 3, cue1: false, drip: 0 };
+    this.flickerDark = 0;
+    this.crateTimer = 2.5;
+    this.breach.hold = 0; this.breach.near = false;
+    this.buzzLevel = 0;
+    this.simZone = layout.initialZone || 'hall';
+    this.zoneDamp = { red: 0, blackout: 0, manila: 0 };
+    this.postDanger = 0; this.eyelockGlow = 0;
+    if (this.cine) this.cine.clear();
+    this.endingOut = null;
+    this.dying = null;
+    this.shake = 0.25;
+    this.flash = 0.55;
+    this.flashColor = [0.9, 0.97, 0.9];
+    this.fadeValue = 1;
+    this.fadeColor = [0.86, 0.92, 0.87];
+    this._enterFx = 1.15;
+    this._el.death.classList.add('hidden');
+    this._el.pause.classList.add('hidden');
+    this._el.fieldlog.classList.add('hidden');
+    this._el.note.classList.add('hidden');
+    this._el.hud.classList.remove('hidden');
+    this._el['hud-seed'].textContent = `SEED ${formatSeed(run.seed)}`;
+    this._el['hud-level'].textContent = `LEVEL ${layout.number ?? 1} — ${String(layout.name || 'Habitable Zone').toUpperCase()}`;
+    this.state = 'playing';
+    this.last = performance.now();
+    this.persistRun();
+    this.requestLock();
+    this.updateLockHint();
+    this.world.refreshPool(this.player);
+    this._syncLevelUi();
+    this.toast('LEVEL 1 — THE HABITABLE ZONE. WELCOME TO THE HALLS.', { duration: 5600 });
+    this.updateHud(0.016, true);
+  }
+
+  // Level 1 exit: the concrete thins into pipes and dials. Level 2 is not mapped yet.
+  finishLevel1() {
+    if (this.state !== 'playing') return;
+    this.state = 'endingOut';
+    this.endingOut = { t: 0, ev: new Set(), mode: 'level2' };
+    this.keys.clear();
+    this.ears = false;
+    this.dragging = false;
+    this.exitLock();
+    this.updateLockHint();
+    this.flash = 0.45;
+    this.flashColor = [0.8, 0.96, 0.88];
+    this.shake = 0.15;
+    if (this.shades) this.shades.reset();
+    this._el.hud.classList.add('hidden');
+    this._el.lockhint.classList.add('hidden');
+    if (this.cine) this.cine.setOverlay({ cam: 'REC · THE THRESHOLD', cap: 'LEVEL 2 — ABANDONED UTILITY HALLS.', skip: true });
+    this.audio.playWhoosh(0.7);
   }
 
   showEnding() {
@@ -1347,27 +1636,39 @@ export class Game {
     run.finished = true;
     this.clearSave();
     this.exitLock();
+    if (this.shades) this.shades.reset();
     const el = this._el;
     el.hud.classList.add('hidden');
     el['ending-stats'].innerHTML =
-      `<div><span>TIME IN THE LOBBY</span><b>${formatTime(run.time)}</b></div>` +
-      `<div><span>NOTES RECOVERED</span><b>${run.notesRead.size} / ${this.layout.noteCount}</b></div>` +
+      `<div><span>TIME IN THE BACKROOMS</span><b>${formatTime(run.time)}</b></div>` +
+      `<div><span>NOTES RECOVERED</span><b>${run.notesRead.size}</b></div>` +
+      `<div><span>CRATES OPENED</span><b>${run.cratesOpened || 0}</b></div>` +
       `<div><span>ALMOND WATER CARRIED</span><b>× ${run.bottles}</b></div>` +
       `<div><span>TIMES CAUGHT</span><b>${run.deaths}</b></div>` +
       `<div><span>SEED</span><b>${formatSeed(run.seed)}</b></div>`;
     const reg = el['ending-registry'];
     reg.textContent = '';
     for (const lvl of LEVELS) {
+      const cleared = lvl.id === 'level0' || lvl.id === 'level1';
       const row = document.createElement('div');
-      row.className = `reg-row ${lvl.id === 'level0' ? 'reg-done' : 'reg-next'}`;
+      row.className = `reg-row ${cleared ? 'reg-done' : 'reg-next'}`;
       const num = document.createElement('span');
       num.textContent = `LEVEL ${lvl.number}`;
       const name = document.createElement('b');
-      name.textContent = lvl.name.toUpperCase();
+      name.textContent = String(lvl.name || '').toUpperCase();
       const st = document.createElement('em');
-      st.textContent = lvl.id === 'level0' ? 'CLEARED — THRESHOLD CROSSED' : lvl.available ? 'READY' : 'REGISTERED — NOT YET MAPPED';
+      st.textContent = lvl.id === 'level0' ? 'CLEARED — THRESHOLD CROSSED'
+        : lvl.id === 'level1' ? 'CLEARED — HABITABLE ZONE LEFT BEHIND'
+        : lvl.available ? 'READY' : 'REGISTERED — NOT YET MAPPED';
       row.append(num, name, st);
       reg.appendChild(row);
+    }
+    if (el['ending-kicker']) el['ending-kicker'].textContent = 'THRESHOLD CROSSED · LEVEL 1 CLEARED';
+    if (el['ending-title']) el['ending-title'].textContent = '2';
+    if (el['ending-name']) el['ending-name'].textContent = 'ABANDONED UTILITY HALLS';
+    if (el['ending-status']) el['ending-status'].textContent = 'REGISTERED — NOT YET MAPPED IN THIS BUILD';
+    if (el['ending-text']) {
+      el['ending-text'].innerHTML = 'The concrete thins. Pipes and dials gather on the walls, one fixture at a time, until the Habitable Zone lets you go: you walk across the smooth threshold into <b>Level 2, the Abandoned Utility Halls</b>. That floor is registered, but it is not mapped in this build. Level 0 is behind you. Level 1 is behind you. For now the tape stops here.';
     }
     el.ending.classList.remove('hidden');
     this.fadeValue = 0;
@@ -1398,10 +1699,30 @@ export class Game {
   }
 
   restartRun() {
-    if (this.state !== 'paused') return;
+    if (this.state !== 'paused' || this.busy) return;
     this.audio.start().catch(() => {});
     this.audio.uiClick();
     this._el.pause.classList.add('hidden');
+    if (this.layout && this.layout.id !== 'level0') {
+      // Restarting the tape always returns to the Lobby (Level 0).
+      this.busy = true;
+      const seed = this.layout.seed;
+      this.exitLock();
+      this.keys.clear();
+      this.state = 'boot';
+      this.showBoot('Rewinding the tape to the Lobby…');
+      this.buildSession(seed, 'level0', (frac, step) => this.setBoot(0.05 + frac * 0.95, step)).then(() => {
+        this.hideBoot();
+        this.startNewRun(seed, { intro: false });
+        this.toast('THE TAPE REWINDS TO LEVEL 0. SAME SEED.', { duration: 4200 });
+        this.busy = false;
+      }).catch((err) => {
+        console.error(err);
+        this.busy = false;
+        this._bootFail('Could not rebuild the Lobby. Reload and try again.');
+      });
+      return;
+    }
     this.startNewRun(this.layout.seed, { intro: false });
     this.toast('THE TAPE REWINDS. SAME ROOMS, SAME SEED.', { duration: 4200 });
   }
@@ -1427,6 +1748,11 @@ export class Game {
     this.state = 'boot';
     this.showBoot('Rewinding the tape…');
     try {
+      if (this.layout && this.layout.id !== 'level0') {
+        // The title always shows the Lobby: rebuild Level 0 with the same seed.
+        const seed = this.layout.seed;
+        await this.buildSession(seed, 'level0', (frac, step) => this.setBoot(0.05 + frac * 0.95, step));
+      }
       if (this.world && this.layout) {
         this.resetTitleCamera();
         await this.world.preload(this.camera.position.x, this.camera.position.z, (p) => this.setBoot(0.08 + p * 0.9, 'Rewinding the tape…'));
@@ -1470,6 +1796,11 @@ export class Game {
   tick(dt) {
     if (this.state === 'boot' || !this.renderer || !this.postfx) return;
     this.time += dt;
+    if (this.state === 'loadingLevel') {
+      // White-green fade holds the old frame while Level 1 streams in.
+      this.renderFrame(dt);
+      return;
+    }
 
     if (this.state === 'cutscene' && this.cine) {
       this.cine.update(dt, this.time);
@@ -1484,11 +1815,14 @@ export class Game {
       const activeCam = ownScene ? this.cine.camera : this.camera;
       const streaming = ['title', 'playing', 'dying', 'endingOut'].includes(this.state);
       const buzzOut = this.state === 'playing' || this.state === 'dying' ? this.buzzLevel : 0;
-      const surge = this.state === 'endingOut' && this.endingOut ? clamp(this.endingOut.t / 1.05, 0, 1) : 0;
+      const surge = this.state === 'endingOut' && this.endingOut && this.endingOut.mode !== 'level2' ? clamp(this.endingOut.t / 1.05, 0, 1) : 0;
       // While the intro's real-world room is on screen, keep the Lobby streaming
       // around the spawn point instead of the office camera coordinates.
       const focus = this.state === 'cutscene' && ownScene ? this.player : activeCam.position;
-      const res = this.world.update(dt, this.time, focus, { stream: streaming, buzz: buzzOut, surge });
+      const res = this.world.update(dt, this.time, focus, {
+        stream: streaming, buzz: buzzOut, surge,
+        blackout: this.levelId === 'level1' ? this.flickerDark : 0,
+      });
       if (this.state === 'cutscene' || this.state === 'endingOut') {
         this.simZone = res.zone;
         if (this.state === 'cutscene') zoneForFx = res.zone;
@@ -1530,6 +1864,16 @@ export class Game {
     } else {
       this.postDanger = 0;
       this.eyelockGlow = 0;
+    }
+    // Arrival stutter: the white-green fade breaks up like a failing strip light.
+    if (this._enterFx > 0) {
+      this._enterFx = Math.max(0, this._enterFx - dt);
+      if (this.state === 'playing') {
+        const k = this._enterFx / 1.15;
+        const pulse = Math.sin(this._enterFx * 74) > 0.1 ? 1 : 0.3;
+        this.fadeValue = Math.max(this.fadeValue, clamp(k * 1.15, 0, 1) * pulse);
+        this.fadeColor = [0.86, 0.92, 0.87];
+      }
     }
     this.shake = Math.max(0, this.shake - dt * 2.2) * Math.exp(-dt * 2.0);
     this.flash = Math.max(0, this.flash - dt * (this.state === 'endingOut' ? 0.35 : 1.7));
@@ -1631,7 +1975,8 @@ export class Game {
 
   simulate(dt) {
     const run = this.run;
-    if (!run || !this.layout || !this.hound || !this.world) return;
+    if (!run || !this.layout || !this.world) return;
+    const l1 = this.levelId === 'level1';
     run.time += dt;
 
     const cx = Math.floor(this.player.x / CELL);
@@ -1640,18 +1985,24 @@ export class Game {
 
     if (!run.visitedZones.has(zone)) {
       run.visitedZones.add(zone);
-      if (ZONE_TOASTS[zone]) {
+      if (l1) {
+        // Base Alpha is announced by its checkpoint toast; the other zones here.
+        if (zone !== 'base' && ZONE_TOASTS_1[zone]) {
+          this.toast(ZONE_TOASTS_1[zone], { kind: 'info', duration: 4600 });
+        }
+      } else if (ZONE_TOASTS[zone]) {
         this.toast(ZONE_TOASTS[zone], { kind: zone === 'red' ? 'danger' : 'info', duration: 4600 });
       }
     }
 
-    this.checkManilaCheckpoint(zone);
+    if (l1) this.checkLevel1Checkpoint(zone);
+    else this.checkManilaCheckpoint(zone);
 
     // ---- Movement ----
     const k = this.keys;
     const moveF = (k.has('KeyW') ? 1 : 0) - (k.has('KeyS') ? 1 : 0);
     const moveR = (k.has('KeyD') ? 1 : 0) - (k.has('KeyA') ? 1 : 0);
-    this.ears = k.has('KeyR');
+    this.ears = !l1 && k.has('KeyR');
     const shift = k.has('ShiftLeft') || k.has('ShiftRight');
     const fh = this._updateForwardHorizontal();
     const target = this.items.update(this.player, fh);
@@ -1659,7 +2010,7 @@ export class Game {
 
     const ex = this.layout.exit;
     let breachNear = false;
-    if (ex) {
+    if (ex && ex.breach) {
       const bd = Math.hypot(this.player.x - ex.breach.x, this.player.z - ex.breach.z);
       breachNear = bd < 2.85 && zone === 'exit';
     }
@@ -1671,6 +2022,12 @@ export class Game {
       if (this.breach.hold >= 1) { this.finishLevel(); return; }
     } else {
       this.breach.hold = Math.max(0, this.breach.hold - dt * 1.5);
+    }
+
+    // ---- Level 1 exit to Level 2: walk into the service passage threshold ----
+    if (l1 && ex && ex.type === 'level2' && zone === 'exit2' && !(run.exitLock > 0)) {
+      const td = Math.hypot(this.player.x - ex.x, this.player.z - ex.z);
+      if (td < 1.75) { this.finishLevel1(); return; }
     }
 
     const moving = (moveF !== 0 || moveR !== 0) && !holdingBreach;
@@ -1721,11 +2078,11 @@ export class Game {
       this.footAccum += movedDist;
       if (this.footAccum >= strideLen) {
         this.footAccum -= strideLen;
-        const wet = zone === 'red' || zone === 'blackout' ? Math.random() < 0.45 : Math.random() < 0.2;
+        const wet = l1 ? Math.random() < 0.38 : (zone === 'red' || zone === 'blackout' ? Math.random() < 0.45 : Math.random() < 0.2);
         this.audio.playStep(kind, wet);
         let loud = this.sprinting ? 0.95 : this.crouch ? 0.14 : 0.42;
         if (this.ears) loud *= 0.22;
-        this.hound.onNoise(this.player.x, this.player.z, clamp(loud, 0, 1), this.player);
+        if (this.hound) this.hound.onNoise(this.player.x, this.player.z, clamp(loud, 0, 1), this.player);
       }
     } else {
       this.footAccum = Math.min(this.footAccum, strideLen * 0.6);
@@ -1736,10 +2093,231 @@ export class Game {
     this.crouchBlend = damp(this.crouchBlend, this.crouch ? 1 : 0, 10, dt);
 
     this.updateCamera(dt);
-    this.updateSpike(dt, zone, run);
+    if (l1) {
+      this.updateFlicker(dt, zone, run);
+      this.updateCrates(dt);
+    } else {
+      this.updateSpike(dt, zone, run);
+    }
     this.updateComposure(dt, zone, run);
     if (this.state !== 'playing') return;
-    this.updateHound(dt, zone, run);
+    if (l1) this.updateShades(dt, zone, run);
+    else if (this.hound) this.updateHound(dt, zone, run);
+  }
+
+  // ---- Level 1: Flickering cycle, crates, duller shades, checkpoints --------
+
+  // The Flickering: strip lights stutter (warn), die (dark) while dullers come
+  // out, then struggle back on (return) and a few crates appear behind your back.
+  updateFlicker(dt, zone, run) {
+    const f = this.flicker;
+    const inBase = zone === 'base';
+    if (run.exitLock > 0) {
+      run.exitLock = Math.max(0, run.exitLock - dt);
+    }
+    switch (f.phase) {
+      case 'idle': {
+        f.dark = 0;
+        if (!inBase) {
+          f.cooldown -= dt;
+          if (f.cooldown <= 0) {
+            f.phase = 'warn';
+            f.timer = 4.2;
+            f.cue1 = false;
+            this._flickWarn = '';
+            this.audio.playWhoosh(0.45);
+            this.toast('THE LIGHTS STUTTER — FLICKERING INCOMING. FIND A GREEN EXIT SIGN. DO NOT RUN.', { kind: 'warn', duration: 4200 });
+          }
+        } else {
+          f.cooldown = Math.max(f.cooldown, 10);
+        }
+        break;
+      }
+      case 'warn': {
+        f.timer -= dt;
+        const k = clamp(1 - f.timer / 4.2, 0, 1);
+        // Escalating light stutter; buzz rises, panels flicker (world reads uBlackout only).
+        f.dark = k * 0.22 * (Math.sin(this.time * (9 + k * 22)) > 0 ? 0.4 + 0.6 * k : 0.15 + 0.5 * k);
+        if (k > 0.45 && !f.cue1) {
+          f.cue1 = true;
+          this.audio.playScratch(0, 0.35);
+          this.audio.playWhoosh(0.5);
+        }
+        if (f.timer <= 0) {
+          f.phase = 'dark';
+          const dur = 12 + Math.random() * 4.5;
+          f.timer = dur;
+          f.dark = 1;
+          f.count = (run.flickers || 0) + 1;
+          run.flickers = f.count;
+          f.maxShades = Math.min(4, 2 + Math.floor((f.count - 1) / 2));
+          f.drip = 1.2 + Math.random() * 2.5;
+          this.audio.playScratch(0, 0.5);
+          this.audio.playWhoosh(0.7);
+          this.audio.playWhisper(0, 0.5);
+          this.shake = Math.max(this.shake, 0.22);
+          this.flash = Math.max(this.flash, 0.2);
+          this.flashColor = [0.6, 0.72, 0.9];
+          if (this.shades) this.shades.spawnTimer = 0.9;
+          this.toast('BLACKOUT — DO NOT USE YOUR LIGHT. KEEP OUT OF THE HALLS. DO NOT RUN.', { kind: 'danger', duration: 4600 });
+        }
+        break;
+      }
+      case 'dark': {
+        f.timer -= dt;
+        f.dark = 1;
+        f.drip -= dt;
+        // Sparse audio cues during the dark so the silence never settles.
+        if (f.drip <= 0) {
+          f.drip = 3.4 + Math.random() * 4.2;
+          if (Math.random() < 0.55) this.audio.playWhisper(clamp((Math.random() - 0.5) * 1.4, -0.8, 0.8), 0.36);
+          else this.audio.playCreak(clamp((Math.random() - 0.5) * 1.2, -0.8, 0.8), 0.32);
+        }
+        if (f.timer <= 0) {
+          f.phase = 'return';
+          f.timer = 1.6;
+        }
+        break;
+      }
+      case 'return': {
+        f.timer -= dt;
+        const k = clamp(1 - f.timer / 1.6, 0, 1);
+        f.dark = 1 - k;
+        if (!f.cue1) {
+          f.cue1 = true;
+          this.audio.playWhoosh(0.75);
+          this.audio.playScratch(0, 0.28);
+          this._refreshCrates(2 + (Math.random() < 0.5 ? 1 : 0));
+          this.flash = Math.max(this.flash, 0.32);
+          this.flashColor = [0.92, 0.98, 0.94];
+        }
+        if (f.timer <= 0) {
+          f.phase = 'idle';
+          f.dark = 0;
+          f.cooldown = 26 + Math.random() * 14;
+          f.cue1 = false;
+        }
+        break;
+      }
+      default:
+        f.phase = 'idle';
+        f.dark = 0;
+        f.cooldown = 24;
+    }
+    this.flickerDark = damp(this.flickerDark, f.dark, f.phase === 'dark' ? 14 : 9, dt);
+    if (f.dark === 0 && this.flickerDark < 0.002) this.flickerDark = 0;
+  }
+
+  updateShades(dt, zone, run) {
+    const sh = this.shades;
+    if (!sh) return;
+    this._updateForwardHorizontal();
+    const inHall = zone === 'hall';
+    sh.update(dt, this.time, {
+      px: this.player.x,
+      pz: this.player.z,
+      fx: this._fh.x,
+      fz: this._fh.z,
+      dark: this.flickerDark,
+      phase: this.flicker.phase,
+      inHall,
+      lightOn: this.lightOn,
+      sprinting: this.sprinting,
+      alive: this.state === 'playing',
+      maxShades: this.flicker.maxShades || 3,
+      flickerCount: this.flicker.count || 0,
+    });
+  }
+
+  // Crates appear and vanish when nobody is looking: reposition inactive crates
+  // out of sight (and behind the player) after a Flickering event.
+  _refreshCrates(count) {
+    const layout = this.layout;
+    if (!layout || !layout.crates || !this.items) return;
+    const fx = -Math.sin(this.yaw), fz = -Math.cos(this.yaw);
+    const px = this.player.x, pz = this.player.z;
+    const spots = layout.crates.filter((c) => !c.active);
+    if (!spots.length) return;
+    // Shuffle deterministically with Math.random for variety between flickers.
+    for (let i = spots.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [spots[i], spots[j]] = [spots[j], spots[i]];
+    }
+    let shown = 0;
+    for (const c of spots) {
+      if (shown >= count) break;
+      const dx = c.x - px, dz = c.z - pz;
+      const dist = Math.hypot(dx, dz);
+      // Keep them a short walk away and preferably outside the view cone.
+      if (dist < 5.5 || dist > 34) continue;
+      const dot = (dx * fx + dz * fz) / dist;
+      if (dot > 0.1 && dist < 18) continue;
+      c.opened = false;
+      layout.setCrateActive(c, true);
+      shown++;
+    }
+    // If few qualified, fall back to any inactive crate not in view.
+    if (shown < count) {
+      for (const c of spots) {
+        if (shown >= count) break;
+        if (c.active) continue;
+        const dx = c.x - px, dz = c.z - pz;
+        const dist = Math.hypot(dx, dz);
+        if (dist < 3.2) continue;
+        const dot = (dx * fx + dz * fz) / Math.max(dist, 0.01);
+        if (dot > 0.3 && dist < 16) continue;
+        c.opened = false;
+        layout.setCrateActive(c, true);
+        shown++;
+      }
+    }
+    this.items.syncCrates();
+  }
+
+  // Unopened crates left behind your back disappear once you stop looking.
+  updateCrates(dt) {
+    if (this.crateTimer > 0) {
+      this.crateTimer -= dt;
+      return;
+    }
+    const layout = this.layout;
+    if (!layout || !layout.crates || !this.items) { this.crateTimer = 2.5; return; }
+    this.crateTimer = 2.2 + Math.random() * 1.6;
+    const fx = -Math.sin(this.yaw), fz = -Math.cos(this.yaw);
+    const px = this.player.x, pz = this.player.z;
+    let changed = false;
+    for (const c of layout.crates) {
+      if (!c.active || c.opened) continue;
+      // Never vanish the crate the player is standing at.
+      const dist = Math.hypot(c.x - px, c.z - pz);
+      if (dist < 3.6) continue;
+      const dot = ((c.x - px) * fx + (c.z - pz) * fz) / dist;
+      if (dot < -0.25 && Math.random() < 0.16) {
+        layout.setCrateActive(c, false);
+        changed = true;
+      }
+    }
+    if (changed) this.items.syncCrates();
+  }
+
+  checkLevel1Checkpoint(zone) {
+    const run = this.run;
+    if (zone !== 'base' || !this.layout.base) return;
+    const cp = run.checkpoint;
+    const here = Math.hypot(this.player.x - this.layout.base.respawn.x, this.player.z - this.layout.base.respawn.z);
+    // Only re-mark when the player is actually inside the base and the mark is not already Base Alpha.
+    if (here > 7.5) return;
+    if (cp && cp.level === 'level1' && /base alpha/i.test(cp.label || '') && run.baseSaved) return;
+    run.baseSaved = true;
+    run.checkpoint = {
+      x: this.layout.base.respawn.x, z: this.layout.base.respawn.z, yaw: this.layout.base.respawn.yaw,
+      label: 'M.E.G. Base Alpha', level: 'level1', at: Math.round(run.time),
+    };
+    this.audio.playPickup();
+    if (!cp || cp.label !== 'M.E.G. Base Alpha') {
+      this.toast('CHECKPOINT — M.E.G. BASE ALPHA. THE LAMPS STAY LIT HERE. GAME SAVED.', { kind: 'good', duration: 5400 });
+    }
+    this.persistRun();
   }
 
   updateCamera(dt) {
@@ -1832,13 +2410,25 @@ export class Game {
 
   updateComposure(dt, zone, run) {
     let delta = 0;
-    if (zone === 'blackout' || zone === 'dark') delta += this.lightOn ? -0.35 : -1.5;
-    else if (zone === 'red') delta += -1.1;
-    else if (zone === 'manila') delta += 11.0;
-    else if (zone === 'exit') delta += -0.25;
-    else if (zone === 'wet') delta += -0.35;
-    else if (zone === 'storage') delta += 0.0;
-    else delta += 0.12;
+    const l1 = this.levelId === 'level1';
+    if (l1) {
+      const dark = this.flickerDark > 0.55;
+      const inHall = zone === 'hall';
+      if (zone === 'base') delta += 9.0;
+      else if (inHall) delta += dark ? -2.2 : 0.15;
+      else if (zone === 'exit2') delta += -0.5;
+      else delta += 0.35;
+      // Standing in the dark with the camcorder light on draws the dullers.
+      if (inHall && dark && this.lightOn) delta -= 0.5;
+    } else {
+      if (zone === 'blackout' || zone === 'dark') delta += this.lightOn ? -0.35 : -1.5;
+      else if (zone === 'red') delta += -1.1;
+      else if (zone === 'manila') delta += 11.0;
+      else if (zone === 'exit') delta += -0.25;
+      else if (zone === 'wet') delta += -0.35;
+      else if (zone === 'storage') delta += 0.0;
+      else delta += 0.12;
+    }
 
     const h = this.hound;
     if (h && h.active && zone !== 'manila') {
@@ -1847,19 +2437,33 @@ export class Game {
       else if (h.state === 'eyelock') delta -= 0.9 * clamp(1.1 - d / 20, 0.2, 1);
       else if ((h.state === 'stalk' || h.state === 'investigate') && d < 11) delta -= 0.5;
     }
+    if (l1 && this.shades && zone !== 'base') {
+      const nd = this.shades.nearestDist;
+      if (nd < 9) delta -= clamp(1 - nd / 9, 0, 1) * (this.flickerDark > 0.55 ? 1.6 : 0.6);
+    }
     run.composure = clamp(run.composure + delta * dt, 0, 100);
     if (run.composure <= 50 && !run.warned50) {
       run.warned50 = true;
-      this.toast('YOUR HANDS ARE SHAKING. FIND THE MANILA ROOM. DRINK [Q].', { kind: 'warn', duration: 4200 });
+      if (l1) {
+        this.toast(zone === 'hall'
+          ? 'YOUR HANDS ARE SHAKING. FIND A GREEN EXIT SIGN — OR M.E.G. BASE ALPHA. DRINK [Q].'
+          : 'YOUR HANDS ARE SHAKING. BASE ALPHA IS YOUR SAFE BED. DRINK [Q].', { kind: 'warn', duration: 4400 });
+      } else {
+        this.toast('YOUR HANDS ARE SHAKING. FIND THE MANILA ROOM. DRINK [Q].', { kind: 'warn', duration: 4200 });
+      }
     }
     if (run.composure <= 25 && !run.warned25) {
       run.warned25 = true;
-      this.toast('EVERYTHING IS TOO LOUD. YOU NEED ALMOND WATER — [Q].', { kind: 'danger', duration: 4200 });
+      this.toast(l1
+        ? 'EVERYTHING IS TOO CLOSE. YOU NEED ALMOND WATER — [Q] — OR A WARM LAMP AT BASE ALPHA.'
+        : 'EVERYTHING IS TOO LOUD. YOU NEED ALMOND WATER — [Q].', { kind: 'danger', duration: 4200 });
     }
     if (run.composure > 60) run.warned50 = false;
     if (run.composure > 35) run.warned25 = false;
     if (run.composure <= 0) {
-      const cause = this.buzzLevel > 0.15 && !this.ears ? 'buzz' : 'collapse';
+      let cause;
+      if (l1) cause = (zone === 'hall' && this.flickerDark > 0.5) || (this.shades && this.shades.nearestDist < 6 && this.flickerDark > 0.5) ? 'shade' : 'collapse';
+      else cause = this.buzzLevel > 0.15 && !this.ears ? 'buzz' : 'collapse';
       this.die(cause);
     }
   }
@@ -2025,7 +2629,17 @@ export class Game {
   }
 
   computeDanger() {
-    if (!this.hound || !this.hound.active || !this.run) return 0;
+    if (!this.run) return 0;
+    if (this.levelId === 'level1') {
+      let v = 0;
+      const fd = this.flickerDark || 0;
+      if (this.flicker.phase === 'warn') v = Math.max(v, 0.12 + 0.2 * (1 - clamp(this.flicker.timer / 4.2, 0, 1)));
+      if (fd > 0.1) v = Math.max(v, fd * 0.34);
+      const sh = this.shades;
+      if (sh && sh.nearestDist < 12) v = Math.max(v, clamp(1 - sh.nearestDist / 12, 0, 1) * 0.85 * clamp(fd, 0.2, 1));
+      return clamp(v, 0, 1);
+    }
+    if (!this.hound || !this.hound.active) return 0;
     if (this.simZone === 'manila') return 0.04;
     const h = this.hound;
     const d = typeof h.distance === 'number' ? h.distance : Math.hypot(this.player.x - h.x, this.player.z - h.z);
@@ -2256,10 +2870,47 @@ export class Game {
   simulateEndingOut(dt) {
     const e = this.endingOut;
     if (!e || !this.layout.exit) return;
+    if (e.loading) return;
+    // Level 1 → Level 2: walk the smooth threshold as pipes and dials close in.
+    if (e.mode === 'level2') {
+      e.t += dt;
+      const t = e.t;
+      const ev = e.ev;
+      this._updateForwardHorizontal();
+      const sp = t < 1.7 ? 2.1 : Math.max(0, 2.1 - (t - 1.7) * 2.4);
+      this.player.x += this._fh.x * sp * dt;
+      this.player.z += this._fh.z * sp * dt;
+      this.world.resolveCircle(this.player, 0.25);
+      const k = smoothstep(0.15, 2.3, t);
+      this.camera.position.set(
+        this.player.x + Math.sin(this.time * 41) * 0.012 * (1 - k),
+        lerp(1.62, 1.5, k) + Math.sin(t * 6.2) * 0.01,
+        this.player.z
+      );
+      this.camera.rotation.set(
+        this.pitch * (1 - k * 0.5) + Math.sin(t * 2.1) * 0.01,
+        this.yaw + Math.sin(t * 1.15) * 0.028 * k,
+        Math.sin(t * 0.95) * 0.016 * k
+      );
+      this.shake = Math.max(0, this.shake - dt * 2);
+      if (t < 2.25) {
+        this.fadeColor = [0.86, 0.95, 0.9];
+        this.fadeValue = smoothstep(0.45, 2.25, t) * 0.86;
+        if (!ev.has('w1') && t > 0.12) { ev.add('w1'); this.audio.playWhoosh(0.6); }
+      } else {
+        const fl = Math.sin(t * 52) > -0.1 ? 1 : 0.55;
+        this.fadeColor = [0.93, 0.97, 0.93];
+        this.fadeValue = Math.min(1, 0.86 + (t - 2.25) * 0.6) * (0.92 + 0.08 * fl);
+        if (!ev.has('white') && t > 2.4) { ev.add('white'); this.audio.playWhoosh(0.45); }
+      }
+      if (t >= 3.05) this.showEnding();
+      return;
+    }
     e.t += dt;
     const t = e.t;
     const ev = e.ev;
     const b = this.layout.exit.breach;
+    if (!b) { this._beginEnterLevel1(); return; }
     const dirx = b.x - this.player.x;
     const dirz = b.z - this.player.z;
     const len = Math.hypot(dirx, dirz) || 1;
@@ -2317,7 +2968,8 @@ export class Game {
         this.audio.playWhoosh(0.5);
       }
     } else {
-      this.showEnding();
+      // The Lobby lets go: build Level 1 and wake up in the Habitable Zone.
+      this._beginEnterLevel1();
     }
   }
 
@@ -2339,15 +2991,16 @@ export class Game {
     el['stamina-fill'].style.width = `${stam.toFixed(1)}%`;
     el['stamina-fill'].classList.toggle('low', stam < 25 || this.exhausted);
     el['stamina-val'].textContent = String(Math.round(stam));
+    const l1 = layout.id === 'level1';
     el['chip-water'].textContent = `ALMOND WATER ×${run.bottles}`;
     el['chip-water'].classList.toggle('chip-empty', run.bottles <= 0);
-    el['chip-notes'].textContent = `FIELD LOG ${run.notesRead.size}/${layout.noteCount}`;
+    el['chip-notes'].textContent = `FIELD LOG ${this._notesFound()}/${layout.noteCount}`;
 
     const cx = Math.floor(this.player.x / CELL);
     const cz = Math.floor(this.player.z / CELL);
     const zone = layout.cellType(cx, cz);
-    el['chip-zone'].textContent = ZONE_LABELS[zone] || 'THE LOBBY';
-    el['chip-zone'].classList.toggle('chip-safe', zone === 'manila');
+    el['chip-zone'].textContent = l1 ? (ZONE_LABELS_1[zone] || 'THE HALLS') : (ZONE_LABELS[zone] || 'THE LOBBY');
+    el['chip-zone'].classList.toggle('chip-safe', l1 ? (zone === 'base' || zone === 'corridor' || zone === 'infirmary' || zone === 'office' || zone === 'rubber' || zone === 'brick' || zone === 'art') : zone === 'manila');
     el['chip-light'].textContent = this.lightOn ? 'LIGHT ON' : 'LIGHT OFF';
     el['chip-light'].classList.toggle('chip-on', this.lightOn);
     el['rec-time'].textContent = formatTime(run.time);
@@ -2359,9 +3012,15 @@ export class Game {
       this._barsOn = bars;
       el.signalBars.forEach((b, i) => b.classList.toggle('on', i < bars));
     }
-    el['signal-text'].textContent = sig.strength <= 0
-      ? 'NO SIGNAL'
-      : sig.steps === 0 ? 'THE SOURCE' : `${sig.steps} ROOM${sig.steps === 1 ? '' : 'S'} AWAY`;
+    let sigText;
+    if (sig.strength <= 0) sigText = 'NO SIGNAL';
+    else if (l1) {
+      if (sig.steps === 0) sigText = sig.target === 'exit-door' ? 'GREEN EXIT' : 'LEVEL 2 THRESHOLD';
+      else sigText = `${sig.steps} STEP${sig.steps === 1 ? '' : 'S'} ${sig.target === 'exit-door' ? 'TO EXIT' : 'TO LEVEL 2'}`;
+    } else {
+      sigText = sig.steps === 0 ? 'THE SOURCE' : `${sig.steps} ROOM${sig.steps === 1 ? '' : 'S'} AWAY`;
+    }
+    el['signal-text'].textContent = sigText;
     el['hud-signal'].classList.toggle('signal-near', sig.near);
 
     // Gaze / eyelock indicator.
@@ -2381,12 +3040,39 @@ export class Game {
       el['hud-gaze'].classList.toggle('gaze-near', h.gaze > 0.75);
     }
 
-    // Light-spike indicator.
+    // Light-spike indicator (Level 0) / Flickering indicator (Level 1).
     const sp = this.spike;
-    const showSpike = playing && (sp.phase !== 'idle' || this.buzzLevel > 0.02);
+    const fk = this.flicker;
+    const showSpike = l1 ? (playing && fk.phase !== 'idle') : (playing && (sp.phase !== 'idle' || this.buzzLevel > 0.02));
     el['hud-spike'].classList.toggle('hidden', !showSpike);
     el.hud.classList.toggle('spike-on', showSpike);
-    if (showSpike) {
+    if (showSpike && l1) {
+      let warn;
+      let sub;
+      let fill = 0;
+      let safe = true;
+      if (fk.phase === 'warn') {
+        warn = 'FLICKERING INCOMING — FIND A GREEN <kbd>EXIT</kbd> SIGN';
+        sub = `LIGHTS FAILING — ${Math.max(0, fk.timer).toFixed(1)} SEC`;
+        fill = clamp(1 - fk.timer / 4.2, 0, 1) * 0.5;
+      } else if (fk.phase === 'dark') {
+        warn = zone === 'hall' ? 'BLACKOUT — NO LIGHT · NO RUNNING' : 'BLACKOUT — THE CORRIDORS HOLD';
+        sub = `DARK — ${Math.max(0, fk.timer).toFixed(1)} SEC`;
+        fill = 1;
+        safe = false;
+      } else {
+        warn = 'THE STRIP LIGHTS ARE COMING BACK';
+        sub = 'HOLD ON…';
+        fill = clamp(fk.timer / 1.6, 0, 1) * 0.6;
+      }
+      if (this._spikeWarn !== warn) {
+        this._spikeWarn = warn;
+        el['spike-warn'].innerHTML = `<span class="spike-icon">!!</span> ${warn}`;
+      }
+      el['spike-sub'].textContent = sub;
+      el['spike-fill'].style.width = `${Math.round(clamp(fill, 0, 1) * 100)}%`;
+      el['hud-spike'].classList.toggle('safe', safe);
+    } else if (showSpike) {
       let warn;
       let sub;
       if (sp.phase === 'warn') {
@@ -2407,14 +3093,14 @@ export class Game {
       el['spike-fill'].style.width = `${Math.round(clamp(this.buzzLevel, 0, 1) * 100)}%`;
       el['hud-spike'].classList.toggle('safe', this.ears || sp.phase !== 'peak');
     }
-    el['hud-ears'].classList.toggle('hidden', !(playing && this.ears));
+    el['hud-ears'].classList.toggle('hidden', !(playing && this.ears && !l1));
 
     // Interaction prompt.
     let prompt = null;
     if (playing) {
       if (this.targetItem) {
         prompt = this.items.promptFor(this.targetItem);
-      } else if (this.breach.near) {
+      } else if (this.breach.near && layout.exit && layout.exit.breach) {
         const holding = this.keys.has('KeyE');
         prompt = { key: 'E', hold: true, text: holding ? "DON'T LET GO — HOLD [E]" : 'HOLD [E] — THROW YOURSELF THROUGH THE WALL' };
       }
@@ -2431,7 +3117,7 @@ export class Game {
         el['hud-prompt'].classList.add('hidden');
       }
     }
-    const showBreach = playing && this.breach.hold > 0.015;
+    const showBreach = playing && this.breach.hold > 0.015 && layout.exit && layout.exit.breach;
     el['hud-breach'].classList.toggle('hidden', !showBreach);
     if (showBreach) {
       el['breach-fill'].style.width = `${Math.round(this.breach.hold * 100)}%`;
@@ -2645,6 +3331,93 @@ export class Game {
     else { this.spike.phase = 'idle'; this.spike.timer = 0; this.spike.target = 0; this.spike.cooldown = 20; this.buzzLevel = 0; }
   }
 
+  async debugEnterLevel1(seed, opts = {}) {
+    if (this.busy) return false;
+    const s = parseSeed(seed ?? (this.layout ? formatSeed(this.layout.seed) : 'LOBBY26'));
+    this.audio.start().catch(() => {});
+    if (this.state === 'title') await this.goTitle();
+    this.run = this.run || freshRun(s);
+    this.run.seed = s;
+    await this.buildSession(s, 'level1', () => {});
+    if (opts.autoRun !== false) {
+      this.resetSystems();
+      this.items.resetState();
+      this.items.syncCrates();
+      const run = this.run;
+      run.level = 'level1';
+      const sp = this.layout.spawn;
+      this._placePlayerAt(sp.x, sp.z, sp.yaw ?? 0);
+      run.checkpoint = { x: sp.x, z: sp.z, yaw: sp.yaw ?? 0, label: 'The Halls — Arrival', level: 'level1' };
+      this.flicker = { phase: 'idle', timer: 0, cooldown: opts.cooldown ?? 24, dark: 0, count: 0, maxShades: 3, cue1: false, drip: 0 };
+      this.flickerDark = 0;
+      this.crateTimer = 2.5;
+      this.breach.hold = 0; this.breach.near = false;
+      if (this.cine) this.cine.clear();
+      this.endingOut = null; this.dying = null;
+      this.shake = 0; this.flash = 0; this.fadeValue = 0; this.fadeColor = [0, 0, 0];
+      this.postDanger = 0; this.eyelockGlow = 0;
+      this.buzzLevel = 0;
+      this.zoneDamp = { red: 0, blackout: 0, manila: 0 };
+      this._el.death.classList.add('hidden'); this._el.pause.classList.add('hidden');
+      this._el.fieldlog.classList.add('hidden'); this._el.note.classList.add('hidden');
+      this._el.title.classList.add('hidden'); this._el.boot.classList.add('hidden');
+      this._el.ending.classList.add('hidden');
+      this._el['hud-seed'].textContent = `SEED ${formatSeed(s)}`;
+      this._el.hud.classList.remove('hidden');
+      this.simZone = this.layout.initialZone || 'hall';
+      this.state = 'playing';
+      this._syncLevelUi();
+      this.updateHud(0.016, true);
+    }
+    return true;
+  }
+
+  async debugGoto1(spot, opts = {}) {
+    const layout = this.layout;
+    if (!layout || layout.id !== 'level1' || !this.run) return null;
+    const sp = layout.debugSpots[spot];
+    if (!sp) return null;
+    if (this.shades) this.shades.reset();
+    this.keys.clear(); this.vel.x = 0; this.vel.z = 0;
+    this.breach.hold = 0; this.breach.near = false;
+    this.crouch = false; this.crouchBlend = 0; this.ears = false;
+    this.stamina = 100; this.exhausted = false;
+    this.flicker.phase = 'idle'; this.flicker.dark = 0; this.flicker.cooldown = 24; this.flicker.cue1 = false; this.flickerDark = 0;
+    if (opts.clearToasts !== false) this._el.toasts.textContent = '';
+    this._placePlayerAt(sp.x, sp.z, sp.yaw ?? 0);
+    if (opts.lookAt) this.debugLookAt(opts.lookAt.x, opts.lookAt.z, opts.lookAt.y ?? 1.2);
+    await this.world.preload(this.player.x, this.player.z);
+    this.world.refreshPool(this.player);
+    this._barsOn = -1;
+    const zc = layout.cellType(Math.floor(this.player.x / CELL), Math.floor(this.player.z / CELL));
+    this.simZone = zc;
+    if (opts.flicker === 'dark') this.debugFlicker('dark');
+    else if (opts.flicker === 'warn') this.debugFlicker('warn');
+    if (opts.persist !== false) this.persistRun();
+    this.updateHud(0.016, true);
+    return { x: this.player.x, z: this.player.z, yaw: this.yaw, zone: zc };
+  }
+
+  debugFlicker(mode = 'dark') {
+    const f = this.flicker;
+    if (mode === 'dark') {
+      f.phase = 'dark'; f.timer = 14; f.dark = 1; f.cue1 = false; f.drip = 1.2;
+      f.count = (this.run?.flickers || 0) + 1;
+      if (this.run) this.run.flickers = f.count;
+      f.maxShades = 3;
+      this.flickerDark = 1;
+      if (this.shades) this.shades.spawnTimer = 0.4;
+    } else if (mode === 'warn') {
+      f.phase = 'warn'; f.timer = 2.0; f.dark = 0.15; f.cue1 = false;
+    } else if (mode === 'return') {
+      f.phase = 'return'; f.timer = 1.2; f.dark = 0.5; f.cue1 = false;
+    } else {
+      f.phase = 'idle'; f.timer = 0; f.dark = 0; f.cooldown = 24; f.cue1 = false;
+      this.flickerDark = 0;
+      if (this.shades) this.shades.reset();
+    }
+  }
+
   debugTriggerFinal() {
     if (!this.hound || !this.run) return;
     this.run.exitEntered = true;
@@ -2726,6 +3499,10 @@ export class Game {
       routeLen: this.layout ? this.layout.route.length : 0,
       player: { x: Number(this.player.x.toFixed(2)), z: Number(this.player.z.toFixed(2)), yaw: Number(this.yaw.toFixed(2)), pitch: Number(this.pitch.toFixed(2)) },
       zone: this.simZone,
+      level: this.layout ? this.layout.id : 'level0',
+      flicker: { phase: this.flicker.phase, timer: Number(this.flicker.timer.toFixed(1)), dark: Number(this.flickerDark.toFixed(2)), count: this.flicker.count || 0 },
+      shades: this.shades ? { active: this.shades.activeCount, nearest: Number.isFinite(this.shades.nearestDist) ? Number(this.shades.nearestDist.toFixed(2)) : null } : null,
+      crates: this.layout && this.layout.crates ? { active: this.layout.crates.filter((c) => c.active).length, opened: this.layout.crates.filter((c) => c.opened).length } : null,
       composure: this.run ? Number(this.run.composure.toFixed(1)) : null,
       stamina: Number(this.stamina.toFixed(1)),
       bottles: this.run ? this.run.bottles : null,

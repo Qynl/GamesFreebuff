@@ -1042,6 +1042,421 @@ function makeEnvironment(aniso) {
   return tex;
 }
 
+// --- Level 1: the Habitable Zone ---------------------------------------------
+// Poured concrete, damp slabs, stencilled walls, supply crates and green EXIT
+// signs. All generated locally like the rest of the Level 0 set.
+
+function makeLevel1Textures(aniso) {
+  // ---- concrete (floor / wall / ceiling) ----------------------------------
+  const makeConcrete = (kind, W = 512) => {
+    const [c, ctx] = makeCanvas(W, W);
+    const img = ctx.createImageData(W, W);
+    const d = img.data;
+    const hgt = new Float32Array(W * W);
+    const rgh = new Float32Array(W * W);
+    const seedBase = kind === 'floor' ? 3100 : kind === 'wall' ? 4100 : 5100;
+    for (let y = 0; y < W; y++) {
+      const v = y / W;
+      for (let x = 0; x < W; x++) {
+        const u = x / W;
+        const n1 = fbmTile(u, v, 3, seedBase + 1, 3);
+        const n2 = fbmTile(u, v, 9, seedBase + 2, 2);
+        const n3 = fbmTile(u, v, 5, seedBase + 3, 2);
+        const n4 = fbmTile(u, v, 2, seedBase + 4, 3);
+        const grain = hash2(x, y, seedBase + 5);
+        const fleck = hash2(x >> 1, y >> 1, seedBase + 6);
+        let lum, r, g, b, h, ro;
+        if (kind === 'floor') {
+          // 4 m slab: saw-cut control joints on the tile border, stains, tyre
+          // scuffs, hairline cracks and exposed aggregate flecks.
+          const e = Math.min(u, 1 - u, v, 1 - v);
+          const joint = 1 - smoothstep(0.004, 0.012, e);
+          const jointLip = (1 - smoothstep(0.012, 0.032, e)) * (1 - joint);
+          const ridge = 1 - Math.abs(2 * fbmTile(u, v, 4, seedBase + 7, 3) - 1);
+          const crack = smoothstep(0.955, 0.992, ridge) * smoothstep(0.48, 0.66, n4);
+          const stain = smoothstep(0.58, 0.78, n4 * 0.7 + n3 * 0.3);
+          const wear = smoothstep(0.55, 0.8, n3);
+          const scuff = smoothstep(0.62, 0.9, fbmTile(u, v, 11, seedBase + 8, 2)) * wear;
+          lum = 0.5 + (n1 - 0.5) * 0.15 + (n2 - 0.5) * 0.075 + (grain - 0.5) * 0.06;
+          lum += (fleck > 0.93 ? 0.05 : 0) - (fleck < 0.065 ? 0.06 : 0);
+          lum -= stain * 0.085 + joint * 0.15 + crack * 0.2 + scuff * 0.05;
+          lum += jointLip * 0.022 + wear * 0.025;
+          const cool = (n1 - 0.5) * 0.03;
+          r = lum * 0.962 - cool - stain * 0.02;
+          g = lum * 0.998 + stain * 0.004;
+          b = lum * 0.972 + cool * 0.5 - stain * 0.014;
+          h = 0.52 + (n2 - 0.5) * 0.14 + (grain - 0.5) * 0.1 - joint * 0.42 - crack * 0.3 + wear * 0.025;
+          ro = clamp(0.87 - stain * 0.3 - wear * 0.06 - joint * 0.08 + (n2 - 0.5) * 0.12, 0.45, 0.97);
+        } else if (kind === 'wall') {
+          // Board-formed concrete: 4 form panels across, 3 lifts up, tie holes
+          // with rust runs, damp blooms, cracks and patches of exposed aggregate.
+          const fu = (u * 4) % 1;
+          const fv = (v * 3) % 1;
+          const seamU = 1 - smoothstep(0.006, 0.02, Math.min(fu, 1 - fu));
+          const seamV = 1 - smoothstep(0.004, 0.016, Math.min(fv, 1 - fv));
+          const hx = (fu - 0.5) / 4;
+          const hy = (fv - 0.5) / 3;
+          const hole = 1 - smoothstep(0.011, 0.02, Math.hypot(hx, hy * 0.8));
+          const below = Math.max(0, hy);
+          const streak = Math.max(0, 1 - Math.abs(hx) / 0.035) * smoothstep(0.0, 0.05, below) * (1 - smoothstep(0.08, 0.34, below)) * (0.45 + 0.55 * n3);
+          const ridge = 1 - Math.abs(2 * fbmTile(u, v, 3, seedBase + 7, 3) - 1);
+          const crack = smoothstep(0.962, 0.994, ridge) * smoothstep(0.5, 0.68, n4);
+          const damp = smoothstep(0.56, 0.78, n4 * 0.65 + n3 * 0.35);
+          const agg = smoothstep(0.63, 0.75, fbmTile(u, v, 8, seedBase + 2, 2)) * smoothstep(0.52, 0.68, n4);
+          lum = 0.56 + (n1 - 0.5) * 0.13 + (n2 - 0.5) * 0.07 + (grain - 0.5) * 0.045;
+          lum -= seamU * 0.085 + seamV * 0.065 + hole * 0.34 + crack * 0.22 + damp * 0.07 + agg * 0.05;
+          r = lum * 0.962 - damp * 0.022 + streak * 0.075;
+          g = lum * 0.998 - damp * 0.004 + streak * 0.028;
+          b = lum * 0.978 + streak * 0.004 - damp * 0.012;
+          h = 0.5 + (n2 - 0.5) * 0.16 + (grain - 0.5) * 0.12 - seamU * 0.35 - seamV * 0.25 - hole * 0.6 - crack * 0.28 - agg * 0.06;
+          ro = clamp(0.88 - damp * 0.18 - streak * 0.22 + (n2 - 0.5) * 0.1, 0.5, 0.97);
+        } else {
+          // Ceiling slab: darker, sootier, with form seams and old water marks.
+          const fu = (u * 2) % 1;
+          const fv = (v * 2) % 1;
+          const seam = Math.max(1 - smoothstep(0.008, 0.03, Math.min(fu, 1 - fu)), 1 - smoothstep(0.006, 0.024, Math.min(fv, 1 - fv)));
+          const bloom = smoothstep(0.6, 0.8, n4 * 0.6 + n1 * 0.4);
+          const ridge = 1 - Math.abs(2 * fbmTile(u, v, 4, seedBase + 7, 3) - 1);
+          const crack = smoothstep(0.968, 0.995, ridge) * smoothstep(0.55, 0.7, n4);
+          lum = 0.355 + (n1 - 0.5) * 0.12 + (n2 - 0.5) * 0.06 + (grain - 0.5) * 0.04;
+          lum -= seam * 0.09 + bloom * 0.05 + crack * 0.12;
+          r = lum * 0.96; g = lum * 0.995; b = lum * 0.98;
+          h = 0.5 + (n2 - 0.5) * 0.14 - seam * 0.3 - crack * 0.22;
+          ro = clamp(0.92 - bloom * 0.2 + (n2 - 0.5) * 0.08, 0.6, 0.98);
+        }
+        const i = (y * W + x) * 4;
+        d[i] = clamp(r) * 255;
+        d[i + 1] = clamp(g) * 255;
+        d[i + 2] = clamp(b) * 255;
+        d[i + 3] = 255;
+        hgt[y * W + x] = clamp(h);
+        rgh[y * W + x] = ro;
+      }
+    }
+    ctx.putImageData(img, 0, 0);
+    return {
+      map: canvasTexture(c, { srgb: true, aniso }),
+      normalMap: canvasTexture(heightToNormal(hgt, W, W, kind === 'wall' ? 2.6 : 2.2), { aniso }),
+      roughnessMap: canvasTexture(grayCanvas(rgh, W, W), { aniso }),
+    };
+  };
+
+  const floor = makeConcrete('floor', 512);
+  const wall = makeConcrete('wall', 512);
+  const ceiling = makeConcrete('ceiling', 256);
+
+  // ---- brick (the brick room) ---------------------------------------------
+  const brick = (() => {
+    const W = 256;
+    const [c, ctx] = makeCanvas(W, W);
+    const img = ctx.createImageData(W, W);
+    const hgt = new Float32Array(W * W);
+    const rows = 8, cols = 4;
+    for (let y = 0; y < W; y++) {
+      for (let x = 0; x < W; x++) {
+        const u = x / W, v = y / W;
+        const row = Math.floor(v * rows);
+        const off = row & 1 ? 0.5 : 0;
+        const bx = (u * cols + off) % 1;
+        const by = (v * rows) % 1;
+        const mortar = bx < 0.045 || bx > 0.955 || by < 0.085 || by > 0.915;
+        const id = Math.floor(u * cols + off) + row * 7;
+        const tint = hash2(id, row, 33);
+        const grain = hash2(x, y, 41);
+        let r, g, b, h;
+        if (mortar) {
+          const m = 0.44 + grain * 0.1;
+          r = m; g = m * 0.98; b = m * 0.93; h = 0.3 + grain * 0.08;
+        } else {
+          const l = 0.86 + (tint - 0.5) * 0.34 + (grain - 0.5) * 0.12;
+          r = 0.46 * l; g = 0.245 * l; b = 0.175 * l; h = 0.62 + (grain - 0.5) * 0.18;
+        }
+        const i = (y * W + x) * 4;
+        img.data[i] = clamp(r) * 255; img.data[i + 1] = clamp(g) * 255; img.data[i + 2] = clamp(b) * 255; img.data[i + 3] = 255;
+        hgt[y * W + x] = h;
+      }
+    }
+    ctx.putImageData(img, 0, 0);
+    return {
+      map: canvasTexture(c, { srgb: true, aniso }),
+      normalMap: canvasTexture(heightToNormal(hgt, W, W, 2.4), { aniso }),
+    };
+  })();
+
+  // ---- supply crate face ----------------------------------------------------
+  const crate = (() => {
+    const W = 256;
+    const [c, ctx] = makeCanvas(W, W);
+    const rng = mulberry32(7711);
+    ctx.fillStyle = '#8d7045';
+    ctx.fillRect(0, 0, W, W);
+    // Planks.
+    for (let p = 0; p < 4; p++) {
+      const y0 = 26 + p * 51;
+      const l = 0.9 + rng() * 0.22;
+      ctx.fillStyle = `rgb(${Math.round(141 * l)},${Math.round(112 * l)},${Math.round(69 * l)})`;
+      ctx.fillRect(0, y0, W, 51);
+      ctx.fillStyle = 'rgba(40,26,12,0.55)';
+      ctx.fillRect(0, y0 + 49, W, 2);
+      ctx.strokeStyle = 'rgba(52,34,16,0.28)';
+      ctx.lineWidth = 1;
+      for (let k = 0; k < 7; k++) {
+        const gy = y0 + 5 + rng() * 42;
+        ctx.beginPath();
+        ctx.moveTo(0, gy);
+        for (let x = 0; x <= W; x += 32) ctx.lineTo(x, gy + Math.sin(x * 0.05 + k) * 2.2 + (rng() - 0.5) * 2);
+        ctx.stroke();
+      }
+    }
+    // Frame battens and diagonal brace.
+    const batten = (x0, y0, w, h, rot = 0) => {
+      ctx.save();
+      ctx.translate(x0 + w / 2, y0 + h / 2);
+      ctx.rotate(rot);
+      ctx.fillStyle = '#6d5431';
+      ctx.fillRect(-w / 2, -h / 2, w, h);
+      ctx.fillStyle = 'rgba(255,230,180,0.1)';
+      ctx.fillRect(-w / 2, -h / 2, w, 3);
+      ctx.fillStyle = 'rgba(20,12,5,0.45)';
+      ctx.fillRect(-w / 2, h / 2 - 3, w, 3);
+      ctx.restore();
+    };
+    batten(0, 0, W, 26);
+    batten(0, W - 26, W, 26);
+    batten(0, 26, 24, W - 52);
+    batten(W - 24, 26, 24, W - 52);
+    ctx.save();
+    ctx.translate(W / 2, W / 2);
+    ctx.rotate(-Math.atan2(W - 52, W - 52));
+    batten(-W * 0.6, -11, W * 1.2, 22);
+    ctx.restore();
+    // Nails.
+    ctx.fillStyle = '#2f2a25';
+    for (const nx of [12, W - 12]) for (const ny of [13, W - 13]) {
+      ctx.beginPath(); ctx.arc(nx, ny, 3.2, 0, TAU); ctx.fill();
+      ctx.fillStyle = 'rgba(255,255,255,0.18)'; ctx.beginPath(); ctx.arc(nx - 1, ny - 1, 1, 0, TAU); ctx.fill(); ctx.fillStyle = '#2f2a25';
+    }
+    // Stencilled M.E.G. mark and dirt.
+    ctx.save();
+    ctx.translate(W / 2, W / 2 + 2);
+    ctx.rotate(-Math.PI / 4);
+    ctx.fillStyle = 'rgba(24,22,18,0.62)';
+    ctx.font = '700 30px "IBM Plex Mono", ui-monospace, monospace';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('M.E.G.', 0, 0);
+    ctx.restore();
+    for (let i = 0; i < 90; i++) {
+      ctx.fillStyle = `rgba(30,22,12,${0.04 + rng() * 0.07})`;
+      ctx.beginPath();
+      ctx.ellipse(rng() * W, rng() * W, 4 + rng() * 22, 2 + rng() * 9, rng() * 3, 0, TAU);
+      ctx.fill();
+    }
+    ctx.strokeStyle = 'rgba(0,0,0,0.3)';
+    ctx.lineWidth = 5;
+    ctx.strokeRect(2.5, 2.5, W - 5, W - 5);
+    return canvasTexture(c, { srgb: true, repeat: false, aniso });
+  })();
+
+  // ---- green exit sign (emissive) -----------------------------------------
+  const exitSign = (() => {
+    const [c, ctx] = makeCanvas(256, 128);
+    ctx.fillStyle = '#0c1710';
+    ctx.fillRect(0, 0, 256, 128);
+    ctx.strokeStyle = '#1c3325';
+    ctx.lineWidth = 8;
+    ctx.strokeRect(4, 4, 248, 120);
+    ctx.save();
+    ctx.shadowColor = '#58ff8e';
+    ctx.shadowBlur = 16;
+    ctx.fillStyle = '#a2ffbf';
+    ctx.font = '700 74px "Barlow Condensed", "Arial Narrow", Arial, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('EXIT', 104, 68);
+    // Arrow.
+    ctx.beginPath();
+    ctx.moveTo(184, 46); ctx.lineTo(212, 64); ctx.lineTo(184, 82); ctx.lineTo(184, 72); ctx.lineTo(166, 72); ctx.lineTo(166, 56); ctx.lineTo(184, 56); ctx.closePath();
+    ctx.fill();
+    ctx.restore();
+    return canvasTexture(c, { srgb: true, repeat: false, aniso });
+  })();
+
+  // ---- decal / stencil / painting atlas (4 x 4) ----------------------------
+  const signs = (() => {
+    const S = 512, C = 128;
+    const [c, ctx] = makeCanvas(S, S);
+    ctx.clearRect(0, 0, S, S);
+    const at = (i, fn, bg = null) => {
+      const cx = (i % 4) * C, cy = Math.floor(i / 4) * C;
+      ctx.save();
+      ctx.beginPath(); ctx.rect(cx, cy, C, C); ctx.clip();
+      ctx.translate(cx, cy);
+      if (bg) { ctx.fillStyle = bg; ctx.fillRect(0, 0, C, C); }
+      fn(ctx);
+      ctx.restore();
+    };
+    const stencil = (text, color = 'rgba(232,236,228,0.9)', size = 46, weight = 700, family = '"Barlow Condensed", "Arial Narrow", Arial, sans-serif') => (g) => {
+      g.fillStyle = color;
+      g.font = `${weight} ${size}px ${family}`;
+      g.textAlign = 'center';
+      g.textBaseline = 'middle';
+      g.fillText(text, C / 2, C / 2 + 2);
+      // worn paint gaps
+      g.globalCompositeOperation = 'destination-out';
+      const rr = mulberry32(text.length * 97 + size);
+      for (let k = 0; k < 46; k++) {
+        g.fillStyle = `rgba(0,0,0,${0.25 + rr() * 0.5})`;
+        g.fillRect(rr() * C, rr() * C, 1 + rr() * 7, 1 + rr() * 2);
+      }
+    };
+    at(0, stencil('LEVEL 1', 'rgba(235,238,228,0.92)', 40));
+    at(1, (g) => { g.fillStyle = 'rgba(150,255,182,0.95)'; g.font = '700 40px "Barlow Condensed", Arial, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('EXIT', 50, 66); g.fillRect(86, 58, 30, 16); g.beginPath(); g.moveTo(116, 46); g.lineTo(124, 66); g.lineTo(116, 86); g.fill(); });
+    at(2, (g) => { stencil('AQUILA', 'rgba(235,238,228,0.88)', 44, 700)(g); g.fillStyle = 'rgba(235,238,228,0.8)'; g.font = '600 18px "IBM Plex Mono", monospace'; g.textAlign = 'center'; g.fillText('SECTOR', C / 2, 26); });
+    at(3, (g) => { stencil('M.E.G.', 'rgba(235,238,228,0.88)', 48)(g); g.fillStyle = 'rgba(235,238,228,0.7)'; g.font = '600 16px "IBM Plex Mono", monospace'; g.textAlign = 'center'; g.fillText('SUPPLY', C / 2, 100); });
+    at(4, (g) => { g.fillStyle = '#d7b32c'; g.fillRect(0, 0, C, C); g.fillStyle = '#191817'; for (let k = -C; k < C * 2; k += 40) { g.beginPath(); g.moveTo(k, 0); g.lineTo(k + 20, 0); g.lineTo(k - C + 20, C); g.lineTo(k - C, C); g.closePath(); g.fill(); } });
+    at(5, (g) => { g.fillStyle = 'rgba(235,238,228,0.9)'; g.fillRect(26, 54, 56, 20); g.beginPath(); g.moveTo(80, 34); g.lineTo(112, 64); g.lineTo(80, 94); g.fill(); });
+    at(6, (g) => { g.fillStyle = '#d7b32c'; g.fillRect(4, 30, 120, 68); g.fillStyle = '#161513'; g.font = '700 26px "Barlow Condensed", Arial, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('KEEP', C / 2, 48); g.fillText('CLEAR', C / 2, 76); });
+    at(7, stencil('SECTOR A', 'rgba(235,238,228,0.88)', 38));
+    // 8: crack.
+    at(8, (g) => {
+      const rr = mulberry32(812);
+      g.strokeStyle = 'rgba(14,15,14,0.9)'; g.lineCap = 'round';
+      for (let b = 0; b < 3; b++) {
+        let x = 14 + rr() * 30, y = rr() * 20 + 4;
+        g.lineWidth = 3.2 - b * 0.6;
+        g.beginPath(); g.moveTo(x, y);
+        for (let k = 0; k < 12; k++) { x += 5 + rr() * 7; y += 4 + rr() * 7; g.lineTo(x, Math.min(124, y)); if (rr() < 0.3) { g.moveTo(x, y); x += rr() * 14 - 7; g.lineTo(x, y + 6 + rr() * 8); g.moveTo(x, y); } }
+        g.stroke();
+      }
+    });
+    // 9: water stain.
+    at(9, (g) => {
+      const rr = mulberry32(99);
+      for (let k = 0; k < 26; k++) {
+        g.fillStyle = `rgba(46,44,32,${0.06 + rr() * 0.07})`;
+        g.beginPath(); g.ellipse(64 + (rr() - 0.5) * 50, 64 + (rr() - 0.5) * 50, 18 + rr() * 34, 14 + rr() * 30, rr() * 3, 0, TAU); g.fill();
+      }
+    });
+    // 10: oil stain.
+    at(10, (g) => {
+      const rr = mulberry32(101);
+      for (let k = 0; k < 18; k++) {
+        g.fillStyle = `rgba(8,9,9,${0.2 + rr() * 0.2})`;
+        g.beginPath(); g.ellipse(64 + (rr() - 0.5) * 44, 64 + (rr() - 0.5) * 44, 20 + rr() * 30, 16 + rr() * 26, rr() * 3, 0, TAU); g.fill();
+      }
+    });
+    // 11: grime.
+    at(11, (g) => {
+      const rr = mulberry32(111);
+      for (let k = 0; k < 30; k++) {
+        g.fillStyle = `rgba(22,30,22,${0.05 + rr() * 0.08})`;
+        g.beginPath(); g.ellipse(64 + (rr() - 0.5) * 90, 64 + (rr() - 0.5) * 90, 12 + rr() * 26, 8 + rr() * 18, rr() * 3, 0, TAU); g.fill();
+      }
+    });
+    // 12: painting - yellow room with a figure.
+    at(12, (g) => {
+      g.fillStyle = '#c9b458'; g.fillRect(0, 0, C, C);
+      g.fillStyle = '#8c6a2b'; g.fillRect(78, 40, 34, 70);
+      g.fillStyle = '#3a2c12'; g.fillRect(0, 106, C, 22);
+      g.strokeStyle = '#15130f'; g.lineWidth = 5; g.beginPath(); g.arc(44, 52, 10, 0, TAU); g.moveTo(44, 62); g.lineTo(44, 92); g.moveTo(44, 70); g.lineTo(28, 84); g.moveTo(44, 70); g.lineTo(60, 84); g.moveTo(44, 92); g.lineTo(32, 110); g.moveTo(44, 92); g.lineTo(58, 110); g.stroke();
+      g.fillStyle = 'rgba(20,16,8,0.2)'; g.fillRect(0, 0, C, 8); g.fillRect(0, 0, 8, C);
+    }, '#c9b458');
+    // 13: painting - spiral and eyes.
+    at(13, (g) => {
+      g.fillStyle = '#131c2c'; g.fillRect(0, 0, C, C);
+      g.strokeStyle = '#e8e4d2'; g.lineWidth = 4; g.beginPath();
+      for (let a = 0; a < 20; a += 0.25) { const rr = 3 + a * 2.4; g.lineTo(64 + Math.cos(a) * rr, 64 + Math.sin(a) * rr); }
+      g.stroke();
+      g.fillStyle = '#e8e4d2'; g.beginPath(); g.ellipse(36, 94, 12, 6, 0, 0, TAU); g.ellipse(92, 94, 12, 6, 0, 0, TAU); g.fill();
+      g.fillStyle = '#131c2c'; g.beginPath(); g.arc(36, 94, 4, 0, TAU); g.arc(92, 94, 4, 0, TAU); g.fill();
+    }, '#131c2c');
+    // 14: painting - child's house.
+    at(14, (g) => {
+      g.fillStyle = '#8fb7d9'; g.fillRect(0, 0, C, 72);
+      g.fillStyle = '#5f8f4c'; g.fillRect(0, 72, C, 56);
+      g.fillStyle = '#d8b13a'; g.beginPath(); g.arc(100, 26, 13, 0, TAU); g.fill();
+      g.fillStyle = '#b3482f'; g.fillRect(30, 58, 48, 38);
+      g.beginPath(); g.moveTo(22, 58); g.lineTo(54, 34); g.lineTo(86, 58); g.fill();
+      g.fillStyle = '#3d2a1a'; g.fillRect(48, 74, 14, 22);
+      g.fillStyle = '#e8e4d2'; g.fillRect(36, 64, 10, 10); g.fillRect(64, 64, 10, 10);
+    }, '#8fb7d9');
+    // 15: painting - red portrait.
+    at(15, (g) => {
+      g.fillStyle = '#5b1512'; g.fillRect(0, 0, C, C);
+      g.fillStyle = '#d9b596'; g.beginPath(); g.ellipse(64, 58, 26, 34, 0, 0, TAU); g.fill();
+      g.fillStyle = '#17130f'; g.beginPath(); g.ellipse(53, 54, 5, 8, 0, 0, TAU); g.ellipse(76, 54, 5, 8, 0, 0, TAU); g.fill();
+      g.beginPath(); g.ellipse(64, 82, 9, 14, 0, 0, TAU); g.fill();
+      g.fillStyle = '#2a0c0b'; g.beginPath(); g.moveTo(22, 128); g.quadraticCurveTo(64, 84, 106, 128); g.fill();
+    }, '#5b1512');
+    return canvasTexture(c, { srgb: true, repeat: false, aniso });
+  })();
+
+  // ---- M.E.G. Base Alpha banner -------------------------------------------
+  const flag = (() => {
+    const [c, ctx] = makeCanvas(320, 200);
+    const rr = mulberry32(3131);
+    const grd = ctx.createLinearGradient(0, 0, 320, 200);
+    grd.addColorStop(0, '#d7e246');
+    grd.addColorStop(0.5, '#c3d136');
+    grd.addColorStop(1, '#a9bb2c');
+    ctx.fillStyle = grd;
+    ctx.fillRect(0, 0, 320, 200);
+    // Cloth folds.
+    for (let k = 0; k < 9; k++) {
+      ctx.fillStyle = `rgba(40,46,8,${0.04 + rr() * 0.08})`;
+      ctx.fillRect(0, k * 23 + rr() * 8, 320, 5 + rr() * 8);
+      ctx.fillStyle = `rgba(255,255,220,${0.03 + rr() * 0.05})`;
+      ctx.fillRect(0, k * 23 + 10 + rr() * 6, 320, 3 + rr() * 5);
+    }
+    // Emblem: stylised spread-wing eagle over a shield in dark olive.
+    ctx.fillStyle = '#232a12';
+    ctx.beginPath();
+    ctx.moveTo(86, 82); ctx.quadraticCurveTo(140, 44, 160, 64); ctx.quadraticCurveTo(180, 44, 234, 82);
+    ctx.quadraticCurveTo(200, 78, 184, 92); ctx.lineTo(188, 124); ctx.lineTo(160, 142); ctx.lineTo(132, 124); ctx.lineTo(136, 92);
+    ctx.quadraticCurveTo(120, 78, 86, 82); ctx.closePath(); ctx.fill();
+    ctx.beginPath(); ctx.arc(160, 52, 13, 0, TAU); ctx.fill();
+    ctx.fillStyle = '#c3d136';
+    ctx.beginPath(); ctx.moveTo(160, 96); ctx.lineTo(172, 108); ctx.lineTo(160, 128); ctx.lineTo(148, 108); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = '#232a12';
+    ctx.font = '700 40px "Barlow Condensed", "Arial Narrow", Arial, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText('M.E.G.', 160, 176);
+    ctx.font = '600 15px "IBM Plex Mono", ui-monospace, monospace';
+    ctx.fillText('BASE ALPHA · AQUILA', 160, 194);
+    // Wear.
+    for (let k = 0; k < 40; k++) {
+      ctx.fillStyle = `rgba(30,34,10,${0.04 + rr() * 0.08})`;
+      ctx.fillRect(rr() * 320, rr() * 200, 6 + rr() * 30, 2 + rr() * 6);
+    }
+    return canvasTexture(c, { srgb: true, repeat: false, aniso });
+  })();
+
+  // ---- low mist card -------------------------------------------------------
+  const mist = (() => {
+    const W = 256;
+    const [c, ctx] = makeCanvas(W, W);
+    const img = ctx.createImageData(W, W);
+    for (let y = 0; y < W; y++) {
+      for (let x = 0; x < W; x++) {
+        const u = x / W, v = y / W;
+        const nx = u - 0.5, ny = v - 0.5;
+        const r = Math.hypot(nx * 1.08, ny * 1.55);
+        const fall = Math.pow(clamp(1 - r * 2.05), 1.6);
+        const n = fbmTile(u, v, 4, 9091, 3) * 0.72 + fbmTile(u, v, 9, 9093, 2) * 0.28;
+        const a = clamp(fall * smoothstep(0.3, 0.78, n));
+        const i = (y * W + x) * 4;
+        img.data[i] = 255; img.data[i + 1] = 255; img.data[i + 2] = 255;
+        img.data[i + 3] = Math.round(a * 255);
+      }
+    }
+    ctx.putImageData(img, 0, 0);
+    return canvasTexture(c, { srgb: true, repeat: false, aniso: 2 });
+  })();
+
+  return { floor, wall, ceiling, brick, crate, exitSign, signs, flag, mist };
+}
+
 export async function createTextureLibrary(aniso = 8, onProgress = () => {}) {
   const steps = [];
   const step = async (label, fn) => {
@@ -1063,10 +1478,11 @@ export async function createTextureLibrary(aniso = 8, onProgress = () => {}) {
   const notes = await step('Leaving notes behind', () => makeNotePaper(aniso));
   const almondLabel = await step('Labeling Almond Water', () => makeAlmondLabel(aniso));
   const hound = await step('Waking Entity 8', () => makeHoundTextures(aniso));
+  const level1 = await step('Pouring Level 1\u2019s concrete', () => makeLevel1Textures(aniso));
   const glow = makeGlowTexture(aniso);
   const env = makeEnvironment(aniso);
 
   return {
-    wall, manila, carpet, ceiling, decals, trim, diffuser, notes, almondLabel, hound, glow, env,
+    wall, manila, carpet, ceiling, decals, trim, diffuser, notes, almondLabel, hound, level1, glow, env,
   };
 }

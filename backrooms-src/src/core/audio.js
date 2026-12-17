@@ -1114,6 +1114,11 @@ export class AudioEngine {
     else if (zone === 'manila') humBase = 0.035;
     else if (zone === 'red') humBase = 0.075;
     else if (zone === 'exit') humBase = 0.08;
+    // Level 1 zones: warm quiet base, dim corridors, loud strip-lit halls.
+    else if (zone === 'base') humBase = 0.04;
+    else if (zone === 'corridor' || zone === 'office' || zone === 'rubber' || zone === 'brick' || zone === 'infirmary' || zone === 'art') humBase = 0.06;
+    else if (zone === 'exit2') humBase = 0.055;
+    else if (zone === 'hall') humBase = 0.095;
     const coverMul = ears ? 0.14 : 1;
     this._set(this.humGain.gain, humBase * (1 + 1.5 * buzz) * coverMul * pauseMul, 0.09);
     this._set(this.spikeGain.gain, buzz * 0.28 * (ears ? 0.06 : 1) * pauseMul, 0.07);
@@ -1122,9 +1127,13 @@ export class AudioEngine {
 
     // Bed.
     let ambBase = zone === 'blackout' ? 0.36 : zone === 'red' ? 0.27 : zone === 'manila' ? 0.1 : zone === 'normal' ? 0.2 : 0.21;
+    if (zone === 'base') ambBase = 0.1;
+    else if (zone === 'corridor' || zone === 'office' || zone === 'rubber' || zone === 'brick' || zone === 'infirmary' || zone === 'art') ambBase = 0.17;
+    else if (zone === 'hall') ambBase = 0.24;
+    else if (zone === 'exit2') ambBase = 0.26;
     this._set(this.ambGain.gain, ambBase * pauseMul, 0.2);
     this._set(this.chaseGain.gain, (0.03 + 0.16 * danger) * (paused || !active ? 0 : 1) * smoothstep(0.06, 0.62, danger + 0.02), 0.25);
-    this._set(this.manilaGain.gain, (zone === 'manila' ? 0.22 : 0.0) * pauseMul, 0.3);
+    this._set(this.manilaGain.gain, (zone === 'manila' ? 0.22 : zone === 'base' ? 0.16 : 0.0) * pauseMul, 0.3);
 
     // Heartbeat.
     const heartTarget = active && !paused ? clamp((danger * 0.68 + (1 - sanity / 100) * 0.22) * (danger > 0.12 || sanity < 32 ? 1 : 0), 0, 0.58) : 0;
@@ -1140,7 +1149,7 @@ export class AudioEngine {
         const pan = (Math.random() - 0.5) * 1.6;
         if (low && r < 0.42) this.playWhisper(pan, 0.28 + (1 - sanity / 100) * 0.2);
         else if (r < 0.58) this.playScratch(pan, 0.3);
-        else if (zone === 'blackout' && r < 0.8) this.playDrip(pan, 0.3);
+        else if ((zone === 'blackout' || zone === 'hall' || zone === 'exit2' || zone === 'corridor') && r < 0.8) this.playDrip(pan, 0.3);
         else this.playCreak(pan, 0.34);
         const base = low ? 6.5 : 10.5;
         this._eventTimer = base + Math.random() * (zone === 'blackout' ? 7 : 9);

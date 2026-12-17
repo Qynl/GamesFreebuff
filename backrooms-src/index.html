@@ -3,11 +3,11 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <title>The Backrooms — Level 0: The Lobby | QYNL Games</title>
-  <meta name="description" content="A first-person descent into Level 0, The Lobby: an endless chunk-generated maze of yellow wallpaper, damp carpet and buzzing lights. Hold your gaze against Entity 8, the Hound, and find the flickering wall.">
+  <title>The Backrooms — Level 0: The Lobby &amp; Level 1: Habitable Zone | QYNL Games</title>
+  <meta name="description" content="A first-person descent through Level 0, The Lobby, and Level 1, the Habitable Zone: endless yellow rooms, then poured-concrete halls, failing strip lights, dullers in the dark, green EXIT doors, the Corridors and M.E.G. Base Alpha. Built on the Backrooms Wiki.">
   <meta name="theme-color" content="#0a0805">
-  <meta property="og:title" content="The Backrooms — Level 0: The Lobby">
-  <meta property="og:description" content="A realistic, chunk-generated Backrooms Level 0 horror game. Entity 8 — the Hound — hunts by sight and sound. Built on the Backrooms Wiki.">
+  <meta property="og:title" content="The Backrooms — Level 0: The Lobby &amp; Level 1: Habitable Zone">
+  <meta property="og:description" content="Level 0 and Level 1 of the Backrooms in one first-person horror game. Hold your gaze against Entity 8 in the Lobby, then survive the Flickering in the Habitable Zone. Built on the Backrooms Wiki.">
   <meta property="og:image" content="https://qynl.github.io/GamesFreebuff/backrooms/card.jpg">
   <link rel="icon" type="image/svg+xml" href="./favicon.svg">
 </head>
@@ -37,7 +37,7 @@
       <div class="hud-brand">
         <span class="hud-qynl">QYNL</span>
         <span class="hud-rule"></span>
-        <span>LEVEL 0 — THE LOBBY</span>
+        <span id="hud-level">LEVEL 0 — THE LOBBY</span>
         <span class="hud-seed" id="hud-seed">SEED 0000-0000</span>
       </div>
       <div class="hud-signal" id="hud-signal">
@@ -134,9 +134,9 @@
   <section id="title" class="screen screen-title hidden">
     <div class="title-inner">
       <header class="title-head">
-        <div class="title-kicker"><span>QYNL GAMES</span> · LEVEL 0 · THE LOBBY</div>
-        <h1 class="title-logo"><span>A DESCENT IN SIX ROOMS</span>THE <em>BACKROOMS</em></h1>
-        <div class="title-sub">THE LOBBY <em>/</em> “THE YELLOW HELL”</div>
+        <div class="title-kicker"><span>QYNL GAMES</span> · LEVEL 0 · THE LOBBY → LEVEL 1 · HABITABLE ZONE</div>
+        <h1 class="title-logo"><span>A DESCENT IN SIX ROOMS, THEN THE HALLS</span>THE <em>BACKROOMS</em></h1>
+        <div class="title-sub">THE LOBBY <em>/</em> “THE YELLOW HELL” <em>→</em> HABITABLE ZONE</div>
         <p class="title-quote">“If you're not careful and you noclip out of reality in the wrong areas, you'll end up in the Backrooms.”</p>
       </header>
 
@@ -174,16 +174,21 @@
               <li><b>Entity 8 — the Hound:</b> a hair-covered thing on four long legs with far too many teeth. It hunts by sight and by noise. Staring straight into its face <b>intimidates it</b>: it stops, rears, and backs off briefly. Break eye contact and it resumes. It cannot enter the Manila Room.</li>
               <li><b>Side rooms:</b> the Manila Room is the only safe rest on Level 0 and saves your run. Red Rooms hurt. Flooded rooms drip and flicker, crate stores are dark, and dead-light rooms have no lamps at all — use the camcorder light [F]. Blackout halls are pitch dark too.</li>
               <li><b>Broken walls:</b> some walls are smashed through. Squeeze through the ragged holes in the plaster; the Hound can follow you through them.</li>
-              <li><b>Escape:</b> follow the exit signal until the yellow peels into a flickering wall. Hold <b>E</b> there to throw yourself through to Level 1.</li>
+              <li><b>Escape Level 0:</b> follow the exit signal until the yellow peels into a flickering wall. Hold <b>E</b> there to throw yourself through the wall — you fall into <b>Level 1, the Habitable Zone</b>.</li>
+              <li><b>Level 1 — the Halls:</b> endless poured-concrete halls with pillars, puddles, low mist and failing strip lights. A green <b>EXIT</b> sign marks each door from the Halls into the Corridors.</li>
+              <li><b>Flickering &amp; dullers:</b> when the lights stutter, a <b>Flickering</b> begins. The strip lights die and humanoid shadows — dullers — come out of the Halls to look for you. They are drawn to light and to running. Switch your camcorder light <b>off</b> [F], do <b>not</b> run, and get to a green EXIT door. The Corridors are quieter and mostly safe; the dullers do not follow you there.</li>
+              <li><b>Crates:</b> supply crates appear through the Halls, often behind your back and after a Flickering. Open them [E] for Almond Water, supplies or junk. An unopened crate may vanish once you look away.</li>
+              <li><b>Corridors &amp; Base Alpha:</b> behind the green doors lies a tight concrete maze with small rooms — an office with an old computer, a brick room, a rubber room with a chair, an infirmary and a painting room. Follow the yellow M.E.G. cloth near your arrival point, then the yellow signs, to <b>M.E.G. Base Alpha</b> in the Aquila Sector. The warm lamps there stay on, and the base is a safe checkpoint.</li>
+              <li><b>Escape Level 1:</b> head south through the Corridors. As you walk, pipes, gauges and valve wheels gather on the walls — the concrete thins across a smooth threshold into <b>Level 2, the Abandoned Utility Halls</b> (registered, not yet mapped in this build).</li>
             </ul>
-            <p class="brief-credit">Adapted from the Backrooms Wiki entries for Level 0 (The Lobby / Threshold) and Entity 8 (Hound), with the archived Howlers page as background, under CC BY-SA 3.0. Fan-made tribute; not affiliated with the wiki, its authors, or the original creators. The Hound is not confirmed to live on Level 0 — its earliest footage only resembled it.</p>
+            <p class="brief-credit">Adapted from the Backrooms Wiki entries for Level 0 (The Lobby / Threshold), Level 1 (Habitable Zone), Entity 8 (Hound) and the M.E.G., with the archived Howlers page as background, under CC BY-SA 3.0. Fan-made tribute; not affiliated with the wiki, its authors, or the original creators. The Hound is not confirmed to live on Level 0 — its earliest footage only resembled it.</p>
           </div>
         </details>
       </div>
     </div>
     <footer class="title-foot">
       <span>HEADPHONES RECOMMENDED · CONTAINS FLASHING LIGHTS AND SUDDEN LOUD SOUNDS</span>
-      <span>LEVEL 0 OF A GROWING DESCENT · LEVEL 1 REGISTERED · UNMAPPED</span>
+      <span>LEVELS 0 &amp; 1 PLAYABLE · LEVEL 2 REGISTERED · UNMAPPED</span>
     </footer>
   </section>
 
@@ -193,8 +198,8 @@
   <section id="pause" class="screen screen-modal hidden" role="dialog" aria-modal="true" aria-label="Pause menu">
     <div class="modal-card pause-card">
       <div class="modal-kicker">SIGNAL PAUSED</div>
-      <h2>THE HUM CONTINUES</h2>
-      <p class="modal-quote">The lights do not care whether you stop. Nothing in the Lobby does — except one thing, and it only needs a sound.</p>
+      <h2 id="pause-title">THE HUM CONTINUES</h2>
+      <p class="modal-quote" id="pause-quote">The lights do not care whether you stop. Nothing in the Lobby does — except one thing, and it only needs a sound.</p>
       <div class="stat-grid" id="pause-stats"></div>
       <div class="pause-actions">
         <button id="btn-resume" class="btn btn-primary"><span>RESUME DESCENT</span><small>ESC · CLICK TO REGAIN MOUSE</small></button>
@@ -222,7 +227,7 @@
         <span><b>WASD</b> move</span><span><b>MOUSE</b> look</span><span><b>SHIFT</b> sprint</span><span><b>C</b> crouch</span><span><b>F</b> camcorder light</span><span><b>E</b> read / take / hold at wall</span><span><b>R</b> cover ears</span><span><b>Q</b> drink Almond Water</span><span><b>TAB</b> field log</span><span><b>ESC</b> pause</span>
       </div>
       <p class="pause-music">MUSIC — “Ossuary 6 - Air” &amp; “The House of Leaves” by <a href="https://incompetech.com" target="_blank" rel="noopener noreferrer">Kevin MacLeod (incompetech.com)</a> · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener noreferrer">CC BY 4.0</a>. Tracks edited for this game.</p>
-      <p class="pause-credit" id="pause-credit">Runs save when you first enter the Manila Room, and after that on the rooms you have already cleared. Restart clears the save. Built on the Backrooms Wiki (CC BY-SA 3.0); see the title screen for full credit.</p>
+      <p class="pause-credit" id="pause-credit">Runs save in the Manila Room on Level 0 and at M.E.G. Base Alpha on Level 1, then again as you reach new rooms. Restart returns to Level 0 and clears the save. Built on the Backrooms Wiki (CC BY-SA 3.0); see the title screen for full credit.</p>
     </div>
   </section>
 
@@ -234,14 +239,14 @@
       <button class="modal-close" id="btn-log-close">CLOSE [TAB]</button>
       <div class="modal-kicker">SURVIVOR FIELD LOG</div>
       <div class="log-head-row">
-        <h2>NOTES FROM LEVEL 0</h2>
+        <h2 id="log-title">NOTES FROM LEVEL 0</h2>
         <div class="log-meta">
           <span id="log-progress">0 / 8 RECOVERED</span>
           <span>SEED <span id="log-seed">0000-0000</span></span>
         </div>
       </div>
       <div class="log-grid" id="log-grid"></div>
-      <div class="log-foot">The Lobby holds eight notes, spread across the route and its side rooms. They stay in your log after you wake at a mark. Reading them takes time you may not have.</div>
+      <div class="log-foot" id="log-foot">The Lobby holds eight notes, spread across the route and its side rooms. They stay in your log after you wake at a mark. Reading them takes time you may not have.</div>
     </div>
   </section>
 
@@ -280,20 +285,20 @@
   <!-- =====================================================================
        Ending — Level 1 threshold
        ===================================================================== -->
-  <section id="ending" class="screen screen-ending hidden" role="dialog" aria-modal="true" aria-label="Level 1 threshold">
+  <section id="ending" class="screen screen-ending hidden" role="dialog" aria-modal="true" aria-label="Level 2 threshold">
     <div class="ending-inner">
-      <div class="ending-kicker">THRESHOLD CROSSED · LEVEL 0 CLEARED</div>
-      <h1 class="ending-title">LEVEL <span>1</span></h1>
-      <div class="ending-name">THE HABITABLE ZONE</div>
-      <div class="ending-status">STATUS — UNMAPPED IN THIS BUILD</div>
-      <p class="ending-text">You threw yourself through the flickering wall, and the yellow let go. The air is colder here. Concrete, wet pipes, a light that does not buzz. Somewhere far behind you, claws stop at the threshold. The Lobby keeps its Hound. You keep your name.</p>
+      <div class="ending-kicker" id="ending-kicker">THRESHOLD CROSSED · LEVEL 1 CLEARED</div>
+      <h1 class="ending-title" id="ending-title">LEVEL <span>2</span></h1>
+      <div class="ending-name" id="ending-name">ABANDONED UTILITY HALLS</div>
+      <div class="ending-status" id="ending-status">REGISTERED — NOT YET MAPPED IN THIS BUILD</div>
+      <p class="ending-text" id="ending-text">The concrete thins. Pipes and dials gather on the walls, one fixture at a time, until the Habitable Zone lets you go: you walk across the smooth threshold into <b>Level 2, the Abandoned Utility Halls</b>. That floor is registered, but it is not mapped in this build. Level 0 is behind you. Level 1 is behind you. For now the tape stops here.</p>
       <div class="stat-grid" id="ending-stats"></div>
       <div class="ending-registry" id="ending-registry" aria-label="Level registry"></div>
       <div class="ending-actions">
         <button id="btn-ending-new" class="btn btn-primary"><span>DESCEND AGAIN — NEW SEED</span><small>ENTER</small></button>
         <button id="btn-ending-title" class="btn btn-ghost">BACK TO TITLE</button>
       </div>
-      <p class="ending-credit"><b>Music:</b> “Ossuary 6 - Air” &amp; “The House of Leaves” by <a href="https://incompetech.com" target="_blank" rel="noopener noreferrer">Kevin MacLeod (incompetech.com)</a>, licensed <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener noreferrer">CC BY 4.0</a>; tracks edited for this game. <b>Engine note:</b> this build is a multi-level engine. Level 1 has a registry slot, but no map module yet. <b>Credits:</b> Backrooms Wiki — Level 0 (The Lobby / Threshold), Entity 8 (Hound), archived Howlers. CC BY-SA 3.0. Fan-made; not affiliated with the wiki or its authors.</p>
+      <p class="ending-credit" id="ending-credit"><b>Music:</b> “Ossuary 6 - Air” &amp; “The House of Leaves” by <a href="https://incompetech.com" target="_blank" rel="noopener noreferrer">Kevin MacLeod (incompetech.com)</a>, licensed <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener noreferrer">CC BY 4.0</a>; tracks edited for this game. <b>Engine note:</b> this build maps Level 0 and Level 1. Level 2 has a registry slot, but no map module yet. <b>Credits:</b> Backrooms Wiki — Level 0 (The Lobby / Threshold), Level 1 (Habitable Zone), Entity 8 (Hound), M.E.G., archived Howlers. CC BY-SA 3.0. Fan-made; not affiliated with the wiki or its authors.</p>
     </div>
   </section>
 

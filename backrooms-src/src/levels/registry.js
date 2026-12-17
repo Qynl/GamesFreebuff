@@ -1,4 +1,5 @@
 import { createLevel0 } from './level0.js';
+import { createLevel1 } from './level1.js';
 
 // The engine loads levels through this registry. Adding Level 1 later means
 // adding one module here; streaming, collision, lighting, HUD, notes, audio and
@@ -17,8 +18,17 @@ export const LEVELS = [
     id: 'level1',
     number: 1,
     name: 'Habitable Zone',
+    alias: 'The Habitable Zone',
+    tagline: 'Endless concrete and dying lights',
+    available: true,
+    create: (seed) => createLevel1(seed),
+  },
+  {
+    id: 'level2',
+    number: 2,
+    name: 'Abandoned Utility Halls',
     alias: 'Unmapped',
-    tagline: 'Next descent',
+    tagline: 'Registered — not yet mapped',
     available: false,
     create: null,
   },
