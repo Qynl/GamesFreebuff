@@ -32,7 +32,9 @@ await waitFor(() => window.__LR.snapshot().phase === 'playing');
 await page.waitForTimeout(1200);
 let s = await state();
 check('run starts', s.phase === 'playing', `${s.siteName} / ${s.seed}`);
-check('world generated', s.world && s.world.triangles > 20000 && s.world.points > 10000, JSON.stringify(s.world));
+check('world generated', !!(s.world && s.world.triangles > 20000 && s.world.activeLights >= 1), `triangles ${s.world?.triangles}, lights ${s.world?.activeLights}`);
+check('no point-cloud rendering', s.render.points === 0, `${s.render.points} points rendered`);
+check('mouse look guard is active', !!s.look && s.look.rejected === 0, JSON.stringify(s.look));
 check('HUD visible', await page.isVisible('#hud'));
 check('torch on', s.torchOn === true);
 
@@ -51,7 +53,7 @@ const beforePulse = await state();
 await page.keyboard.press('q');
 await page.waitForTimeout(500);
 s = await state();
-check('Q fires LiDAR pulse', s.pulsesFired === beforePulse.pulsesFired + 1, `battery ${beforePulse.battery} -> ${s.battery}`);
+check('Q fires field pulse', s.pulsesFired === beforePulse.pulsesFired + 1, `battery ${beforePulse.battery} -> ${s.battery}`);
 check('pulse costs cell', s.battery < beforePulse.battery, `${s.battery}`);
 
 // Breaker hold.

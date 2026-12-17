@@ -84,7 +84,6 @@ export function debugLookAt(g: any, x: number, y: number, z: number): void {
     p.yaw = yaw;
     p.pitch = clamp(pitch, -1.3, 1.3);
     p.applyCamera(0, g.simNow);
-    g.world?.lidar.primeAt(g.camera.position, 11, 0.78);
   }
 
   /** Stand in a free corner looking diagonally across the room, framed for its structural feature. */
@@ -207,7 +206,6 @@ export function debugTeleportTo(g: any, kind: string, index = 0, _face = true): 
         p.teleport(L.spawn.x, L.spawn.z, L.spawn.yaw);
         p.pitch = 0;
         p.applyCamera(0, g.simNow);
-        g.world?.lidar.primeAt(g.camera.position, 9, 0.72);
         break;
       }
       case 'breaker': {
@@ -313,7 +311,6 @@ export function debugPlaceStillAhead(g: any, dist = 4.6, state: 'stalk' | 'chase
         if (g.pointBlocked(x, z, 0.35)) continue;
         if (!hasLineOfSight(world.grid, pc.x, pc.z, cx, cz)) continue;
         still.forcePlace(x, z, Math.atan2(p.x - x, p.z - z), state, Math.max(1, level));
-        world.lidar.primeAt(g.camera.position, 12, 0.72);
         return { x, z };
       }
     }
@@ -372,7 +369,6 @@ export function installQaHooks(g: any): void {
       teleport: (x: number, z: number, yaw?: number) => {
         g.player?.teleport(x, z, yaw);
         g.player?.applyCamera(0, g.simNow);
-        g.world?.lidar.primeAt(g.camera.position, 9, 0.7);
       },
       teleportTo: (kind: string, index = 0) => debugTeleportTo(g, kind, index),
       lookAt: (x: number, y: number, z: number) => debugLookAt(g, x, y, z),
@@ -542,7 +538,7 @@ export function installQaHooks(g: any): void {
         setStillObserved: (on: boolean) => {
           g.still?.forceObserved(on);
         },
-        setStillCloud: (v: number | null) => {
+        setStillRim: (v: number | null) => {
           g.still?.setCloudOverride(v);
         },
         surveyAll: () => {
@@ -555,10 +551,18 @@ export function installQaHooks(g: any): void {
           const r = g.layout?.rooms.find((x: any) => x.id === id);
           if (r) g.markRoomSurveyed(r);
         },
-        roomPoints: (id: number) => {
+        roomSurvey: (id: number) => {
           const room = g.layout?.rooms.find((r: any) => r.id === id);
-          const st = g.world?.roomPointStats(id) ?? { total: 0, seen: 0, persistent: 0, surveyed: false, rect: null };
-          return { id, name: room?.name ?? null, ...st, mapped: g.world?.isRoomSurveyed(id) ?? false, label: room ? g.mapRoomLabel(room) : null };
+          const st = g.world?.roomSurveyStats(id) ?? { areaM2: 0, tiles: 0, surveyed: false };
+          return {
+            id,
+            name: room?.name ?? null,
+            areaM2: st.areaM2,
+            tiles: st.tiles,
+            surveyed: st.surveyed,
+            mapped: g.world?.isRoomSurveyed(id) ?? false,
+            label: room ? g.mapRoomLabel(room) : null,
+          };
         },
         roomIdentities: () =>
           (g.layout?.rooms ?? []).map((r: any) => ({
@@ -608,7 +612,13 @@ export function installQaHooks(g: any): void {
 
         setQuality: (q: Quality) => {
           g.applySettings({ ...g.settings, quality: q });
-          return { quality: g.settings.quality, points: g.world?.pointSample.count ?? 0 };
+          return {
+            quality: g.settings.quality,
+            effects: g.postfx?.effects() ?? null,
+            shadowLights: g.world?.activeShadowCount ?? 0,
+            lights: g.world?.activeLightCount ?? 0,
+            triangles: g.world?.buildStats.triangles ?? 0,
+          };
         },
         forceGlimpse: (life = 2.8) => {
           if (!g.still || !g.world || !g.player) return false;
@@ -631,12 +641,14 @@ export function installQaHooks(g: any): void {
           g.atmosphere?.clearGhosts();
         },
         clearPulse: () => {
-          const p = g.world?.lidar.pulse;
+          const p = g.world?.pulse.pulse;
           if (p) {
             p.active = false;
             p.radius = 0;
             p.age = 0;
+            p.lastFiredAt = -100;
           }
+          g.world?.resetPulseFlash();
           g.pulseCooldown = 0;
         },
         stillFlat: (on: boolean) => {

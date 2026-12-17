@@ -1,13 +1,13 @@
 /**
- * The Still. A tall, gaunt figure that closes distance only while outside the return.
- * Gaze freezes it; a LiDAR pulse repels it; lockers hide you if it did not see you enter.
+ * The Still. A tall, gaunt figure that closes distance only while outside the light.
+ * Gaze freezes it; a field pulse repels it; lockers hide you if it did not see you enter.
  */
 
 import * as THREE from 'three';
 import { GRID, TILE, Tile, bfsGrid, cellCenter, hasLineOfSight, tileAt, type Cell } from './generator';
 import type { World } from './world';
 import type { Player } from './player';
-import type { LidarSystem } from './lidar';
+import type { PulseField } from './pulse';
 import type { Difficulty } from './save';
 import { clamp, mulberry32, type RNG } from './rng';
 import { createStillRig, type StillRig } from './stillModel';
@@ -418,7 +418,7 @@ export class StillEntity {
   }
 
   /** Called when the player fires a pulse. Returns true if the pulse hit and stunned the Still. */
-  repel(origin: THREE.Vector3, world: World, lidar: LidarSystem, now: number, _player: Player): boolean {
+  repel(origin: THREE.Vector3, world: World, pulse: PulseField, now: number, _player: Player): boolean {
     if (this.glimpseActive) return false;
     if (!this.active || this.stalkLevel < 1) return false;
     if (this.state === 'stunned' || this.state === 'retreat') return false;
@@ -426,7 +426,7 @@ export class StillEntity {
     const dz = this.z - origin.z;
     const dist = Math.hypot(dx, dz);
     if (dist > 16.5) return false;
-    if (!lidar.isRecentlyScanned(new THREE.Vector3(this.x, 1.4, this.z), now)) return false;
+    if (!pulse.isPulseTouched(new THREE.Vector3(this.x, 1.4, this.z), now)) return false;
     const ox = Math.floor(origin.x / TILE);
     const oz = Math.floor(origin.z / TILE);
     const ex = Math.floor(this.x / TILE);
@@ -456,7 +456,7 @@ export class StillEntity {
     now: number,
     world: World,
     player: Player,
-    lidar: LidarSystem,
+    pulse: PulseField,
     flags: { playerHidden: boolean; hideKnown: boolean },
   ): void {
     if (!this.active) {
@@ -480,7 +480,7 @@ export class StillEntity {
       const fx0 = -Math.sin(player.yaw);
       const fz0 = -Math.cos(player.yaw);
       const dot0 = (-dxp * fx0 - dzp * fz0) / Math.max(0.001, this.distance);
-      const scannedNow = lidar.pulse.active && lidar.isRecentlyScanned(new THREE.Vector3(this.x, 1.4, this.z), now);
+      const scannedNow = pulse.pulse.active && pulse.isPulseTouched(new THREE.Vector3(this.x, 1.4, this.z), now);
       const seen = !flags.playerHidden && ((dot0 > 0.86 && this.distance < 30 && los0) || scannedNow);
       this.observed = seen;
       if (seen) this.glimpseObserved += dt;
@@ -508,7 +508,7 @@ export class StillEntity {
 
     this.root.visible = true;
 
-    // Observation: central view cone + line of sight, or a recent LiDAR return.
+    // Observation: central view cone + line of sight, or a recent pulse touch.
     const pc = this.playerCell(player);
     const ec = { x: clamp(Math.floor(this.x / TILE), 0, GRID - 1), z: clamp(Math.floor(this.z / TILE), 0, GRID - 1) };
     const los = hasLineOfSight(world.grid, pc.x, pc.z, ec.x, ec.z);
@@ -519,7 +519,7 @@ export class StillEntity {
     const flatDist = Math.max(0.001, this.distance);
     const dot = (toX * fx + toZ * fz) / flatDist;
     const inCone = dot > 0.895 && flatDist < 28 && los;
-    const scanned = lidar.isRecentlyScanned(new THREE.Vector3(this.x, 1.4, this.z), now);
+    const scanned = pulse.isPulseTouched(new THREE.Vector3(this.x, 1.4, this.z), now);
     const observed = !flags.playerHidden && (inCone || scanned);
     this.observed = observed;
 
@@ -665,7 +665,7 @@ export class StillEntity {
       this.faceTowards(dxp, dzp, dt, observed ? 1.3 : 3.4);
     }
 
-    // Cloud heat: scanned, pulse-revealed, or very close.
+    // Pulse heat: touched by the wave, or very close. Drives the pale wet rim.
     const heatTarget = scanned ? 1 : this.distance < 4.5 ? 0.45 : 0.08;
     this.cloudLevel += (heatTarget - this.cloudLevel) * Math.min(1, dt * 5.5);
 
@@ -734,16 +734,16 @@ export class StillEntity {
     s.jaw.rotation.x = jawOpen;
     s.jaw.rotation.z = -0.06 + tremble * 0.35;
 
-    // Surface cloud: a measured silhouette at rest, white-hot when scanned, stunned or close.
+    // Pale wet rim: subtle at rest, bright when the pulse touches it, stunned or close.
     const cloudLevel = this.cloudOverride !== null ? clamp(this.cloudOverride, 0, 1) : clamp(this.cloudLevel, 0, 1);
     s.rig.setTime(now);
-    s.rig.setCloud(clamp(0.12 + cloudLevel * 0.5 + lunge * 0.16, 0, 0.8), stunned ? 0xd6f6ff : 0x86e8ff);
+    s.rig.setCloud(clamp(cloudLevel * 0.42 + lunge * 0.2, 0, 0.8), stunned ? 0xd6f6ff : 0x86e8ff);
     s.rig.setShimmer(clamp(cloudLevel * 0.6 + (scanned ? 0.35 : 0) + (chase ? 0.22 : 0) + lunge * 0.4, 0, 1.5));
     s.rig.setRim(1.0 + cloudLevel * 0.35 + lunge * 0.45 + (stunned ? 0.2 : 0));
 
     // Dead wet eyes catch the torch; they do not glow like lamps.
     s.eyeMat.emissiveIntensity = stunned ? 0.26 + Math.sin(now * 17) * 0.06 : chase ? 0.14 : 0.07;
-    s.bodyMat.emissiveIntensity = 0.3 + (lunge > 0 ? 0.12 : 0);
+    s.bodyMat.emissiveIntensity = 0.22 + (lunge > 0 ? 0.12 : 0);
   }
 
   private updateVisual(_dt: number, _now: number, hidden: boolean): void {
@@ -778,7 +778,7 @@ export class StillEntity {
     this.observed = on;
   }
 
-  /** Debug / evidence helper: pin the surface cloud level, or null to return to AI control. */
+  /** Debug / evidence helper: pin the pulse rim level, or null to return to AI control. */
   setCloudOverride(v: number | null): void {
     this.cloudOverride = v;
   }

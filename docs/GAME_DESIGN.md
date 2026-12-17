@@ -2,7 +2,7 @@
 
 ## Pitch
 
-**LAST RETURN** is a first-person procedural LiDAR horror game. You are a contract surveyor entering a facility that is missing from every map. Your scanner is the only instrument that can measure the place. It is also the only thing that can hold back what walks there.
+**LAST RETURN** is a first-person procedural survival horror game. You are a contract surveyor entering a facility that is missing from every map. Your field pulse is the only instrument that can map the place. It is also the only thing that can hold back what walks there.
 
 The dark is not empty. It is unmeasured.
 
@@ -10,7 +10,7 @@ The dark is not empty. It is unmeasured.
 
 - Live route: `https://qynl.github.io/GamesFreebuff/last-return/`
 - Hub: fifth card in the QYNL library on `https://qynl.github.io/GamesFreebuff/` (shown in the centred second row of a 3 + 2 grid on wide screens)
-- Title: **LAST RETURN** — *LiDAR Horror*
+- Title: **LAST RETURN** — *Procedural Survival Horror*
 - One run: 8–15 minutes. No install, no account, no network calls at runtime.
 
 ## Player verbs
@@ -22,7 +22,7 @@ The dark is not empty. It is unmeasured.
 | `Shift` | Sprint (noisy, wakes the Still faster) |
 | `C` or `Ctrl` | Crouch (quiet) |
 | `F` | Flashlight on/off |
-| `Q` or right mouse | Fire a LiDAR pulse (costs charge, cooldown) |
+| `Q` or right mouse | Fire a field pulse (costs charge, cooldown) |
 | `E` | Interact, hold for beacons/breaker/lift, hide in lockers |
 | `M` or `Tab` | Survey map and objectives |
 | `Escape` | Pause, settings, quit to hub |
@@ -35,7 +35,7 @@ Touch devices get a left stick, right swipe look, and buttons for pulse, interac
 1. **Enter the annex.** The entry room contains the extraction lift, one note and one supply cache.
 2. **Reset the distribution board.** Find the power room. Before this, beacons report *NO BUS POWER*.
 3. **Align three survey beacons.** Each sits in a different generated room. Aligning one restores 35% charge, 40 composure, turns on a room lamp, and wakes the Still further.
-4. **Measure or avoid the Still.** It closes distance only while unobserved. Looking at it or catching it in a LiDAR return freezes it. A close pulse staggers and pushes it back. Lockers hide you.
+4. **Measure or avoid the Still.** It closes distance only while unobserved. Looking at it or catching it in a field pulse freezes it. A close pulse staggers and pushes it back. Lockers hide you.
 5. **Complete optional work.** Recover echoes, read field notes, open the sealed archive, collect caches.
 6. **Reach the extraction lift.** The third beacon starts lockdown. Hold `E` at the entry lift to finish the survey and see which ending you earned.
 
@@ -82,22 +82,22 @@ Each echo shows a short vignette, then adds its title to the survey archive.
 
 ## The Still — rules and AI
 
-- **Physical:** about 2.7 m tall, gaunt and hunched, grey-green mottled skin with ribs, a scoliotic spine and joint creases, a low skull-like head with a heavy brow, deep sockets, a nasal cavity and a wide torn maw, dark wet eyes that catch light instead of glowing, long arms with clawed fingers, and a cyan-white point cloud that brightens under scan, when stunned or when close. No gore.
-- **Observation:** frozen while inside the central 26° of the camera view with clear line of sight, or while a recent LiDAR return is on it. When not observed, it navigates the grid toward the player.
+- **Physical:** about 2.7 m tall, gaunt and hunched, grey-green mottled skin with ribs, a scoliotic spine and joint creases, a low skull-like head with a heavy brow, deep sockets, a nasal cavity and a wide torn maw, dark wet eyes that catch light instead of glowing, long arms with clawed fingers, and a pale cyan fresnel rim with a soft halo that brightens under scan, when stunned, when close or in chase. No point cloud, no gore.
+- **Observation:** frozen while inside the central 26° of the camera view with clear line of sight, or while a recent field pulse is on it. When not observed, it navigates the grid toward the player.
 - **Stalk state:** speed 0.9–1.3 m/s (mode-dependent), prefers edge-of-fog appearances. It periodically relocates to an unseen cell 8–14 m from the player.
 - **Chase state:** triggered within 6.5 m or by loud sprinting at close range. Speed 2.9–3.8 m/s, slowed to 0.7 m/s while observed until it is within 3.2 m.
-- **LiDAR pulse:** a pulse with a line of sight and within 15 m freezes it for 3–4 s and teleports it to a retreat cell 9–14 m away. Cooldown prevents stun-locking.
+- **Field pulse:** a pulse with a line of sight and within 15 m freezes it for 3–4 s and teleports it to a retreat cell 9–14 m away. Cooldown prevents stun-locking.
 - **Flashlight:** does not stop it. It only helps you see.
 - **Lockers:** entering hides the player. The Still knows the player entered when it is active, not stunned, within 14 m with line of sight and either observing the player or chasing within 6 m; it then attacks the locker. Otherwise it searches near the locker for about 4 s and relocates away.
 - **Attack:** within 1.15 m. Jumpscare, screen tear, stinger, −45 composure, entity retreats 10–16 m, 8 s grace. At 0 composure the survey fails.
 - **Composure:** 0–100. Drains near the Still, regenerates after 8 s away from it. Beacons restore 40. At low composure the image warps, the heartbeat rises and the HUD loses signal.
 - **Escalation:** breaker wakes it; first beacon starts stalking; second beacon adds relocations and a scripted apparition; third beacon starts lockdown with faster movement, red lamps and louder audio.
 
-## Scanner survey
+## Field survey
 
-- The LiDAR pulse reaches 42 m and the measured points stay as a persistent point cloud for the rest of the run, including after quality changes. A forward scan fan also resolves surfaces in front of the lens between pulses.
-- Each room starts **UNMEASURED**. A pulse surveys the room the player stands in and every room reachable within five walkable tiles (about 16 m) through doors and corridors; staying in a room for about 3.4 s also maps it. A mapped room's points stay bright, the HUD adds `· MEASURED`, the map names it, and the scanner reports the return count. Only the room under the player produces the toast and scanner chirp; other reached rooms are reported in one `+N ADJACENT ROOMS MAPPED` line.
-- Point budget rises with quality (low 34,000 / medium 48,000 / high 68,000 / ultra 92,000). A density gain keeps high tiers readable instead of washing the room out.
+- The field pulse reaches 42 m. It is a pure-math wavefront (`PulseField` in `pulse.ts`) with no points, rasters or dots. Visually it drives a cyan wavefront highlight on the geometry, a brief flash light in the world, a pale rim in the wet floor and a short screen flash. Room survey state persists for the rest of the run, including after quality changes.
+- Each room starts **UNMEASURED**. A pulse surveys the room the player stands in and every room reachable within five walkable tiles (about 16 m) through doors and corridors; staying in a room for about 3.4 s also maps it. A mapped room adds `· MEASURED` to the HUD, is named on the map, and is announced by the survey comms. Only the room under the player produces the toast and chirp; other reached rooms are reported in one `+N ADJACENT ROOMS MAPPED` line.
+- Survey state has one owner, `World` (`surveyRoom`, `surveyedRooms`, `roomSurveyStats`). No point budget exists; quality tiers change resolution, AO, shadow lights, bloom and halation only.
 
 ## Score, soundscape and atmosphere pass (latest)
 
@@ -144,4 +144,13 @@ Failure state: composure reaches zero. Summary shows seed, time, echoes, notes, 
 - **Room identity:** every room gets its own carved footprint, structural feature, ceiling height, fog colour and density, colour grade, prop set, event text, layout seed and geometry signature. Features: pillars, suspended ceiling, flooded floor, catwalk, stairwell, collapsed wall, dead end. No two rooms in a site share a base shell or a full signature, seed, prop plan or event line; a site always has at least four shapes and six features (enforced in the generator). After props are placed, a feature that cannot be built or leaves no floor space for kits is replaced with a feasible one. Each room records what was built: the built feature, any fallback, the placed kit IDs and the built signature.
 - **Survey feedback:** a pulse names the room the player stands in (toast, scanner line, chirp). Other rooms reached through nearby doorways are mapped silently and reported in one extra scanner line.
 - **Horror rhythm:** long quiet stretches, then a build (6.5–9.5 s) where the Still peeks at the edge of the beam, a hard silence (about 1.2 s) with ducked audio, one scare from the 9-kind shuffle bag, then a 38–62 s release. The opening quiet is 32–48 s. Theme events fire only on first visit during a quiet beat. No whisper loop, no random scan-reveal ghost. The silence is one state shared by the game clock and the audio: a chase or modal releases the audio duck and restores it in step when play resumes.
-- **Light and atmosphere:** tighter warm breathing torch (cone 0.46 rad, reach 5.6 m), beam-aware dust, per-room practical lamp (dim, flickering), room-tinted grade, stronger vignette and grain.
+- **Light and atmosphere (earlier pass):** tighter warm breathing torch, beam-aware dust, per-room practical lamp (dim, flickering), room-tinted grade, vignette and grain.
+
+## Visual overhaul and mouse fix (latest)
+
+- **No LiDAR visuals:** point clouds, scan fans, dot rasters and scanlines are removed. The field pulse is still gameplay (stun, survey, room mapping) and now reads as a physical cyan wavefront, a flash light, a wet-floor rim and a screen flash. All player-facing text says field pulse, survey or pulse; the scanner comms prefix is `SURVEY //`.
+- **Surfaces and light:** generated normal and roughness maps on every material bucket, PMREM environment reflections, brighter cleaner tints, warm torch (intensity 92, cone 0.5 rad, cookie map, 1024 shadow map, bounce light), eight-light pool with one shadow spot on high and two on ultra, brighter practicals with halos and view-facing faded beam shafts.
+- **Air and floor:** instanced soft-quad dust motes that flare in the torch cone, echo wisps as glow sprites with thin rings, planar wet-floor mirror with ripple rings and a pulse-driven pale rim, no pulse ring graphic or grid.
+- **Film:** FXAA on every tier, unsharp mask, SSAO on high/ultra, gentler bloom, warm halation, ACES exposure 1.36, vignette 0.3, grain 0.022. No scanlines.
+- **Still:** the surface cloud is gone; a pale cyan rim, soft glow sprite and wet highlights carry its presence.
+- **Mouse look:** `PointerLookGuard` drops post-lock ghost events (70 ms), rejects hard spikes over 420 px and early settle spikes over 130 px in the first 260 ms, clamps single steps to 220 px, queues up to ±360 px, and consumes an exponentially smoothed delta (`rate 28`) each frame in `Player.update`. Pointer lock requests `unadjustedMovement: true` with a plain fallback. Buffers clear on lock change, blur, teleport and locker enter/exit. This removes the snap when turning.

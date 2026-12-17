@@ -2,6 +2,8 @@
 
 Date: 2026-12-16. Seed for scripted checks: `BLACKWATER-01` unless stated. Evidence is in `evidence/last-return/`. Raw QA transcripts are saved as `evidence/last-return/qa-*.log`.
 
+> Current build: 2026-12-17 pass that removes the LiDAR visuals, rebuilds lighting/materials/post, and fixes mouse snapping. Its results, evidence list and limits are in the final section, **“LiDAR removal, lighting overhaul and mouse-look fix”**. Earlier sections are kept as history; old-look screenshots they mention (point-cloud comparisons, card candidates, earlier still starts) were removed from the evidence folder.
+
 ## Adaptive score, soundscape and atmosphere pass (latest; supersedes the bundle, audio and render details below)
 
 Date: 2026-12-16. Seed `BLACKWATER-01` unless stated. Live URL: `https://qynl.github.io/GamesFreebuff/last-return/`.
@@ -418,3 +420,87 @@ Honest limits of the visual result are listed under "Remaining gaps" below.
 - Active disposal of Still/jumpscare GPU buffers on world teardown, and the no-fallback overlay close, were verified by typecheck, build and the QA suites (no console errors across repeated runs), not by GPU memory measurement.
 - The one-time SDF meshing cost when a run starts (about 80 x 192 x 30 SDF samples, cached for the session and reused by the jumpscare rig) was not benchmarked on real hardware. On SwiftShader the click-to-playing wait was about 2.4 s including the first frames; the in-game bench runs after warm-up and does not show this cost.
 - `qa-hub-live.log`, `qa-rooms-live.log` and `qa-dread-live.log` were produced on live commit `dbd8e95` (then followed on `gh-pages` by HADAL commits up to `2697cb9` at this proof pass; `last-return/` is unchanged) with bundle `index-DF8Hf-_z.js`; the screenshots `60-hub-desktop.png`, `61-live-title.png` and `62-hub-mobile.png` come from the live hub run. A real-hardware run of the whole suite was not possible in this VM (SwiftShader only).
+
+## LiDAR removal, lighting overhaul and mouse-look fix (current build)
+
+Date: 2026-12-17. Seed `BLACKWATER-01` unless stated. Final bundle: `assets/index-CKdhRU6c.js` (935,468 bytes; 254,894 bytes `gzip -9`; Vite 935.46 kB / 258.78 kB gzip), `assets/index-CXpWwk9m.css` (46,240 bytes; 10,346 bytes `gzip -9`), QA-only `assets/qa-DmStV1xI.js` (12,126 bytes; 4,875 bytes `gzip -9`).
+
+### Bundle size
+
+| Item | Before (live `b1c08c1`) | After |
+| --- | --- | --- |
+| Main JS | `assets/index-CC2g6SF5.js` 937,716 bytes; 255,974 bytes `gzip -9` | `assets/index-CKdhRU6c.js` 935,468 bytes; 254,894 bytes `gzip -9` |
+| CSS | `assets/index-BBRWMhX2.css` 46,379 bytes | `assets/index-CXpWwk9m.css` 46,240 bytes; 10,346 bytes `gzip -9` |
+| QA-only JS | `assets/qa-BYJoswl0.js` 12,124 bytes; 4,859 bytes `gzip -9` | `assets/qa-DmStV1xI.js` 12,126 bytes; 4,875 bytes `gzip -9` |
+
+### What changed
+
+- **LiDAR visuals removed:** `lidar.ts` and the 3D point cloud are deleted. `PulseField` (`pulse.ts`) is pure math and still drives pulse charge, cooldown, the wavefront touch test, Still stun/observe and room survey. Its visible side is a flash light, a wavefront highlight in the wet-floor shader and a short screen flash; echo wisps are glow sprites with rings. `THREE.Points` is not used. `render.points` is 0 on every tier and every snapshot.
+- **Leftover scanline removed:** verification found the remaining 4 px banding in fresh captures came from a full-screen CSS overlay (`.fx-scan`, a 4 px `repeating-linear-gradient`). The element and CSS rule are deleted, so the final frames have no scanlines.
+- **Copy:** player-facing “LiDAR” / “scanner” text is replaced by field pulse / survey / pulse. The scanner comms prefix is `SURVEY //`, the map legend, ghost text, echo line and archive line no longer mention a scanner, the map legend describes the survey, and the hub card, alt text and meta description say survival horror / field pulse / `PULSE`.
+- **Materials and light:** generated normal and roughness maps on every bucket material with environment-map intensity, brighter cleaner tints, floor `0xaab5b4`, desaturated plaster mould; warm torch at intensity 92, cone 0.5 rad, distance 26 m, 1024 shadow map, cookie projection, bounce light and a stronger faded beam cone with halo; 8-light pool plus 1 shadow spot on high and 2 on ultra (1024 maps); brighter practicals with halos and shafts. PMREM environment built once at boot (`scene.environmentIntensity` 0.5, 0.35 in lockdown), hemisphere 0.38.
+- **Atmosphere and post:** instanced soft-quad dust motes (`DustField`), wet-floor reflector with ripples and a pulse-driven pale rim; FXAA on every tier (now gated by `QUALITY_TIERS[*].fxaa`), unsharp mask, SSAO on high/ultra, gentler bloom (0.40 / 0.34 / 0.26 / 0.16), warm halation (0.72 / 0.6 / 0.42 / 0), ACES exposure 1.36, vignette 0.3, grain 0.022. The Still loses its point cloud; rim, glow sprite and wet glints remain.
+- **Mouse look:** `PointerLookGuard` (`lookGuard.ts`) drops ghost events in the first 70 ms after pointer lock, rejects single spikes over 420 px and settle-window spikes over 130 px, clamps steps to 220 px, caps the queue at ±360 px per axis, and returns an exponentially smoothed delta (`rate 28`) to `Player.update`; residue below 0.015 px snaps to zero. Lock requests `unadjustedMovement: true` with a plain fallback. The queue clears on lock change, blur, teleport and locker enter/exit. Drag and touch input bypass the pointer-lock spike rules.
+- **QA and tooling:** QA hooks renamed or replaced (`debug.roomSurvey(id)`, `setStillRim`, `clearPulse` through `world.pulse`); `qa-hub` updated for the six-card hub with THE BACKROOMS; new `qa-look.mjs` checks mouse look in a real headless pointer lock; new `final-shots.mjs`; stale `shots-*.mjs` scripts that regenerated old-look evidence removed. `?qa=1&fast=1` (used only by `LR_FAST=1` logic tests) caps pixel ratio at 0.3 and skips SSAO and the shadow pass; it has no effect without `qa=1` and is documented in `TECHNICAL_PLAN.md`.
+
+### Static checks
+
+- `npx tsc --noEmit`: pass.
+- `npm test`: 3 files, 15 tests pass (generator invariants, prop fallback, 6 `PointerLookGuard` tests: grace window, hard/early spikes, clamp and buffer cap, smoothing without overshoot, reset, drag/touch pass-through).
+- `npm run build`: pass (`index-CKdhRU6c.js`, `index-CXpWwk9m.css`, `qa-DmStV1xI.js`).
+- Case-insensitive `lidar` count: 0 in the main JS, 0 in the CSS, 0 in the game `index.html`, 0 in `.live/index.html`. `THREE.Points` is absent from source.
+
+### Browser QA (Playwright, Chromium headless, SwiftShader)
+
+| Script | Render | Result | Key assertions |
+| --- | --- | --- | --- |
+| `qa-scan` | fast | 24 / 0 | world geometry built with no point cloud (triangles 48,920, points 0, lights 8); hydro/chapel pulses map rooms; pulse drives a real light flash (flash 0.28, points 0); survey, apparition, 9-kind scare bag with 0 repeats; 0 console errors |
+| `qa-rooms` | fast | 50 / 0 | room identity fields, every room mapped with floor area, persistence, quality rebuild, modal/silence sync, dread rhythm, 9/9 unique signatures on three seeds |
+| `qa-dread` | fast | 11 / 0 | natural quiet → build → silence → one hit → release → quiet cycle |
+| `qa-audio` | fast | 27 / 0 | score modes, scheduling, silence duck and restore, ending cue, RMS/peak, 0 logs |
+| `qa-core` | full | 36 / 0 | torch, WASD, pulse cost, breaker, beacons, Still wake, keypad, archive/core, echo, note, cache, map, pause, ending threshold |
+| `qa-ui` | full | 26 / 0 | title, manual, settings, archive, focus trap, seed rebuild (`NIGHT-SHIFT-99`), deep start, low→high quality switch in place (ao false→true, shadow spots 0→1, triangles 46,312 unchanged, points 0 on both tiers), settings persist |
+| `qa-still` | full | 12 / 0 | locker enter/exit, gaze freeze, pulse stun, attack drain, jumpscare, failure styling |
+| `qa-mobile` | full | 11 / 0 | 390×844 touch title, controls, map fits (0 px overflow) |
+| `qa-look` | full | 10 / 0 | pointer lock engages on start; 900 px and 700 px spikes rejected with yaw/pitch unchanged; 60 px move accepted, queued and turns the view; queue drains to 0.00 px; 30×20 px burst capped at 360.0 px and drains to 0.00 px; lock loss clears a 120 px queue |
+| `qa-hub` (local staged `.live`) | full | 16 / 0 | six cards, BACKROOMS preserved, LAST RETURN fifth, heading/stats updated, all images loaded, 0 px overflow desktop and mobile, card opens `/last-return/`, title boots, no `__LR` and no QA chunk request without `qa=1` |
+
+Total: 223 passing browser checks, 0 failures, 0 console errors across these runs.
+
+Builds used: `qa-core` and `qa-still` ran on `index-C1J8Vy3P.js`; `qa-ui` and `qa-mobile` on `index-B_BZnvyz.js`; `qa-look` and `qa-hub` on the final `index-CKdhRU6c.js`. The changes between `B_BZnvyz`, `C1J8Vy3P` and the final build were the CSS scanline removal and copy edits (before `B_BZnvyz`) and, after `B_BZnvyz`, only the dead-ternary cleanup in `world.applyShadowTier`, gating the always-on FXAA pass by its tier flag, the QA-only `setStillCloud` → `setStillRim` rename, and comments. `13-map.png` and the hub screenshots were recaptured on the final build. Visual evidence frames `40-title`, `10-15`, `50-52` come from the full-render runs above; the high-quality frames come from `final-shots.mjs` and `qa-room-shots.mjs` on `B_BZnvyz`.
+
+### Visual evidence (current folder)
+
+| File | Content |
+| --- | --- |
+| `title-high.png`, `start-high.png` | High, 1280×720: title screen and opening Intake room. Start snapshot: 528 draw calls, 375,770 triangles including the shadow and reflector passes, 9 active lights, 1 shadow spot, 75 colliders, 0 points |
+| `pulse-hydro.png` | High: field pulse in Hydroponics; `pulseFlash` 0.73, 2 rooms surveyed, 0 points, HUD toast `HYDROPONICS · MEASURED` |
+| `still-dorm.png`, `still-close.png` | High: the Still at 5.2 m and 3.0 m in Staff Quarters; rim-lit wet figure, no point cloud. Hub card source: `still-close.png` (`.live/last-return/card.jpg`) |
+| `new-room-0-hydroponics.png` … `new-room-8-cistern.png` | High, 1152×648: all nine BLACKWATER-01 rooms after a pulse, HUD `· MEASURED` on each; `qa-room-shots`, 0 console logs |
+| `40-title.png`, `41-manual.png`, `42-settings.png`, `43-archive.png` | Medium, 1280×720 (`qa-ui`): title, field manual, settings, archive |
+| `10-keypad.png`, `11-echo.png`, `12-note.png`, `13-map.png`, `14-pause.png`, `15-summary.png`, `23-failure.png` | Low, 960×540 (`qa-core`, `qa-still`): keypad, echo, note, map, pause, summary, failure |
+| `50-locker.png`, `51-still.png`, `52-jumpscare.png` | Low (`qa-still`): locker overlay, Still in a corridor, held in-engine jumpscare frame |
+| `60-hub-desktop.png`, `60-hub-last-return.png`, `61-live-title.png`, `62-hub-mobile.png`, `62-hub-mobile-last-return.png` | Local staged `.live` hub at 1440×900 and 390×844: six-card hub, scrolled LAST RETURN card, live-path title |
+| `63-mobile-title.png`, `64-mobile-game.png`, `65-mobile-map.png` | Mobile 390×844 (refreshed on the scanline-free build after the copy edit) |
+| `bench.json`, `qa-*.log` | Frame bench and transcripts for the runs above |
+
+Removed old-look files: `before-*.png`, `after-*.png`, `av-*.png`, `card-a/b/c.png`, `30-still.png`, `31-locker.png`, `32-jumpscare.png`, `01-start-medium.png`, `02-breaker-*.png`, `60-hub-full.png` (all showed the removed point cloud or two-digit card, or were duplicate comparisons). They remain in git history. `40-title.png` is the medium title; `title-high.png` is the high-quality title.
+
+### Performance (SwiftShader, relative only)
+
+| Tier | Viewport | Frames in 4 s | Avg / p95 frame | Draw calls | Triangles | Lights / shadow spots | Points |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| low | 960×540 | 6 | 935 / 1,917 ms | 142 | 93,475 | 8 / 0 | 0 |
+| medium | 1280×720 | 3 | 1,697 / 2,783 ms | 143 | 93,877 | 8 / 0 | 0 |
+| high | 1280×720 | 3 | 1,856 / 4,633 ms | 528 | 375,770 | 9 / 1 | 0 |
+
+Console issues: 0. The previous pass on the same 2-vCPU SwiftShader VM measured 247 ms (low), 771 ms (medium) and 1,356 ms (high). The new pipeline is heavier in software (PBR maps, environment reflections, 8-light pool, cookie shadow, extra shadow spot, FXAA); these numbers are not real-GPU frame rates.
+
+### Remaining gaps and limits
+
+- **Real-GPU performance is unmeasured.** SwiftShader frame times regressed as above; adaptive render scale and quality tiers exist to protect real hardware, but neither a hardware GPU nor a phone was available to confirm frame rate or thermals.
+- **Look was judged from software-rendered captures.** This pass viewed `title-high`, `start-high`, `pulse-hydro`, `still-dorm`, `still-close`, `40-title`, `41-manual`, `10-keypad`, `13-map`, `15-summary`, `50-locker`, `51-still`, `52-jumpscare`, `64-mobile-game`, `60-hub-desktop`, `60-hub-last-return`, `62-hub-mobile`, `62-hub-mobile-last-return` and `new-room-0-hydroponics` directly; the other room frames, `42-settings`, `43-archive`, `11-echo`, `12-note`, `14-pause`, `23-failure`, `61-live-title`, `63-mobile-title`, `65-mobile-map` and `new-room-1..8` were checked by automated status/luminance/file checks, not by eye. The Still remains a stylised SDF sculpt with soft, clay-like skin, not a photoreal human; walls use procedural plaster with visible blotch tiling at close range; there is no depth of field or motion blur.
+- **Mouse feel:** covered by 6 unit tests and the 10-check in-browser pointer-lock test (`qa-look`); it was not tried with a physical mouse in a headed browser. `requestPointerLock({ unadjustedMovement: true })` fallback behavior on Safari/Firefox is unverified.
+- **QA fast mode:** `qa-scan`, `qa-rooms`, `qa-dread` and `qa-audio` ran at a 0.3 pixel-ratio cap with the shadow pass off (`?qa=1&fast=1`), so they prove logic, survey state and audio scheduling, not pixel output. Full-render scripts (`qa-core`, `qa-ui`, `qa-still`, `qa-mobile`, `qa-look`, `qa-hub`) covered visuals, layout and the quality switch.
+- **Audio** was verified structurally (modes, RMS, ducking), not by ear. No physical phone, tablet, Safari or Firefox run was possible.
+- **Pending at time of writing:** live GitHub Pages verification of the published bundle (see the live verification note below once added).

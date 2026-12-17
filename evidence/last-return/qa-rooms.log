@@ -44,39 +44,39 @@ PASS pulsing inside unmapped rooms maps every room · 9/9 mapped
 PASS at least one room is mapped directly by its own pulse · 6/9 first mapped by own pulse; others by pulse reach through doorways
 
 ROOM MEASUREMENT TABLE
-PASS room #0 Hydroponics: mapped, dense, persistent, HUD + map label · total 4055, persistent 4055, HUD "HYDROPONICS · MEASURED", label "HYDROPONICS", mapped true
-PASS room #1 Staff Quarters: mapped, dense, persistent, HUD + map label · total 3853, persistent 3853, HUD "STAFF QUARTERS · MEASURED", label "STAFF QUARTERS", mapped true
-PASS room #2 Power & Bus: mapped, dense, persistent, HUD + map label · total 2341, persistent 2341, HUD "POWER & BUS · MEASURED", label "POWER & BUS", mapped true
-PASS room #3 Reliquary: mapped, dense, persistent, HUD + map label · total 2801, persistent 2801, HUD "RELIQUARY · MEASURED", label "RELIQUARY", mapped true
-PASS room #4 Bunk Room: mapped, dense, persistent, HUD + map label · total 3255, persistent 3255, HUD "BUNK ROOM · MEASURED", label "BUNK ROOM", mapped true
-PASS room #5 Ward C: mapped, dense, persistent, HUD + map label · total 2445, persistent 2445, HUD "WARD C · MEASURED", label "WARD C", mapped true
-PASS room #6 Sealed Archive: mapped, dense, persistent, HUD + map label · total 3141, persistent 3141, HUD "SEALED ARCHIVE · MEASURED", label "SEALED ARCHIVE", mapped true
-PASS room #7 Intake · Lift: mapped, dense, persistent, HUD + map label · total 3286, persistent 3286, HUD "INTAKE · LIFT · MEASURED", label "INTAKE · LIFT", mapped true
-PASS room #8 Cistern: mapped, dense, persistent, HUD + map label · total 3723, persistent 3723, HUD "CISTERN · MEASURED", label "CISTERN", mapped true
-  #0 Hydroponics      measured points= 4055 persistent= 4055 label="HYDROPONICS"
-  #1 Staff Quarters   measured points= 3853 persistent= 3853 label="STAFF QUARTERS"
-  #2 Power & Bus      measured points= 2341 persistent= 2341 label="POWER & BUS"
-  #3 Reliquary        measured points= 2801 persistent= 2801 label="RELIQUARY"
-  #4 Bunk Room        measured points= 3255 persistent= 3255 label="BUNK ROOM"
-  #5 Ward C           measured points= 2445 persistent= 2445 label="WARD C"
-  #6 Sealed Archive   measured points= 3141 persistent= 3141 label="SEALED ARCHIVE"
-  #7 Intake · Lift    measured points= 3286 persistent= 3286 label="INTAKE · LIFT"
-  #8 Cistern          measured points= 3723 persistent= 3723 label="CISTERN"
+PASS room #0 Hydroponics: mapped with floor area, HUD + map label · area 399.4 m² (39 tiles), HUD "HYDROPONICS · MEASURED", label "HYDROPONICS", mapped true, points 0
+PASS room #1 Staff Quarters: mapped with floor area, HUD + map label · area 286.7 m² (28 tiles), HUD "STAFF QUARTERS · MEASURED", label "STAFF QUARTERS", mapped true, points 0
+PASS room #2 Power & Bus: mapped with floor area, HUD + map label · area 163.8 m² (16 tiles), HUD "POWER & BUS · MEASURED", label "POWER & BUS", mapped true, points 0
+PASS room #3 Reliquary: mapped with floor area, HUD + map label · area 225.3 m² (22 tiles), HUD "RELIQUARY · MEASURED", label "RELIQUARY", mapped true, points 0
+PASS room #4 Bunk Room: mapped with floor area, HUD + map label · area 358.4 m² (35 tiles), HUD "BUNK ROOM · MEASURED", label "BUNK ROOM", mapped true, points 0
+PASS room #5 Ward C: mapped with floor area, HUD + map label · area 174.1 m² (17 tiles), HUD "WARD C · MEASURED", label "WARD C", mapped true, points 0
+PASS room #6 Sealed Archive: mapped with floor area, HUD + map label · area 225.3 m² (22 tiles), HUD "SEALED ARCHIVE · MEASURED", label "SEALED ARCHIVE", mapped true, points 0
+PASS room #7 Intake · Lift: mapped with floor area, HUD + map label · area 266.2 m² (26 tiles), HUD "INTAKE · LIFT · MEASURED", label "INTAKE · LIFT", mapped true, points 0
+PASS room #8 Cistern: mapped with floor area, HUD + map label · area 399.4 m² (39 tiles), HUD "CISTERN · MEASURED", label "CISTERN", mapped true, points 0
+  #0 Hydroponics      area= 399.4 m² tiles= 39 label="HYDROPONICS"
+  #1 Staff Quarters   area= 286.7 m² tiles= 28 label="STAFF QUARTERS"
+  #2 Power & Bus      area= 163.8 m² tiles= 16 label="POWER & BUS"
+  #3 Reliquary        area= 225.3 m² tiles= 22 label="RELIQUARY"
+  #4 Bunk Room        area= 358.4 m² tiles= 35 label="BUNK ROOM"
+  #5 Ward C           area= 174.1 m² tiles= 17 label="WARD C"
+  #6 Sealed Archive   area= 225.3 m² tiles= 22 label="SEALED ARCHIVE"
+  #7 Intake · Lift    area= 266.2 m² tiles= 26 label="INTAKE · LIFT"
+  #8 Cistern          area= 399.4 m² tiles= 39 label="CISTERN"
 PASS all nine rooms surveyed · 9/9
 PASS map shows 9 / 9 measured
-PASS surveyed clouds survive leaving and further pulses · 0:4055/4055 1:3853/3853 2:2341/2341 3:2801/2801 4:3255/3255 5:2445/2445 6:3141/3141 7:3286/3286 8:3723/3723
-PASS quality change rebuilds a larger cloud · 29429 -> 41237 points
-PASS surveyed rooms stay MEASURED and persistent after a quality rebuild · 0:5670/5670 1:5383/5383 2:3297/3297 3:3917/3917 4:4582/4582 5:3420/3420 6:4387/4387 7:4590/4590 8:5225/5225
-PASS surveyed set unchanged after quality rebuild · 9/9
-PASS run opens with a long quiet stretch · phase quiet, next scare in 32.0 s, simNow 1.3
+PASS surveyed rooms survive leaving and further pulses · 0:399.4m²/399.4m² 1:286.7m²/286.7m² 2:163.8m²/163.8m² 3:225.3m²/225.3m² 4:358.4m²/358.4m² 5:174.1m²/174.1m² 6:225.3m²/225.3m² 7:266.2m²/266.2m² 8:399.4m²/399.4m²
+PASS quality change applies cheaper effects without rebuilding geometry · ao false, shadow spots 0, triangles 48920 (was 48920)
+PASS surveyed rooms stay MEASURED after a quality change · 0:399.4m² 1:286.7m² 2:163.8m² 3:225.3m² 4:358.4m² 5:174.1m² 6:225.3m² 7:266.2m² 8:399.4m²
+PASS surveyed set unchanged after quality change · 9/9, points 0
+PASS run opens with a long quiet stretch · phase quiet, next scare in 34.6 s, simNow 1.7
 PASS no scares have fired in the opening quiet · cycles 0
 PASS build phase starts the swell · build 9.37 s
 PASS the Still peeks at the edge of the beam during the build · glimpse seen: true
-PASS build cuts to a hard silence on both clocks before the hit · silence 1.11 s remaining, visual=true, audio=true, lastKind ""
+PASS build cuts to a hard silence on both clocks before the hit · silence 1.16 s remaining, visual=true, audio=true, lastKind ""
 PASS a modal during silence releases the audio duck and restores it in step · modal open: silence audioSilence=false; closed: silence audioSilence=true
 PASS exactly one hit lands after the silence · kind "lightKill"
 PASS hit is followed by a long release window · release ends 71.5 s after build start
-PASS release has no scheduled scare and a long window left · next scare in quiet 0.0 s, audioSilence=false, release 60.9 s remaining
+PASS release has no scheduled scare and a long window left · next scare in quiet 0.0 s, audioSilence=false, release 60.8 s remaining
 PASS release stays quiet: no second hit, audio unducked inside the window · phase release, cycles 1, kind "lightKill", audioSilence=false
 PASS seed NIGHT-SHIFT-99: built rooms are all distinct, fallbacks recorded · built sigs 9/9, shells 9/9, placed kit sets 9/9, built features 7 (min 6), fallbacks 0
 PASS seed AUDIT-777: built rooms are all distinct, fallbacks recorded · built sigs 9/9, shells 9/9, placed kit sets 9/9, built features 7 (min 6), fallbacks 0

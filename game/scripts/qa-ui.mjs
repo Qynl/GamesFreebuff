@@ -12,6 +12,8 @@ const check = (name, ok, detail = '') => {
   if (!ok) failures++;
 };
 const waitFor = async (fn, timeout = 30000, arg = null) => page.waitForFunction(fn, arg, { timeout, polling: 100 });
+// Software WebGL can drop below 1 FPS at medium/high, so Playwright's stability wait can time out on static buttons.
+const click = (sel) => page.locator(sel).first().click({ force: true, timeout: 60000 });
 
 await page.waitForTimeout(2300);
 check('boot overlay hidden', await page.evaluate(() => document.querySelector('#boot')?.classList.contains('hidden')));
@@ -49,8 +51,8 @@ for (let i = 0; i < 10; i++) {
   if (!inside) trapped = false;
 }
 check('modal keeps keyboard focus inside', trapped, dialogMeta.focusInside ? 'focus starts inside' : 'focus starts outside');
-await page.click('[data-seg="quality"][data-val="low"]');
-await page.click('[data-setting="reducedFlashes"]');
+await click('[data-seg="quality"][data-val="low"]');
+await click('[data-setting="reducedFlashes"]');
 await page.evaluate(() => {
   const el = document.querySelector('[data-setting="hudScale"]');
   el.value = '1.15';
@@ -89,9 +91,9 @@ check('seed rebuilds site', s1.titleSeed === 'NIGHT-SHIFT-99', `${s1.siteName} /
 check('seed changed', titleSeedStart !== 'NIGHT-SHIFT-99');
 
 // Mode select and start.
-await page.click('[data-mode="deep"]');
+await click('[data-mode="deep"]');
 check('mode button activates', await page.evaluate(() => document.querySelector('.mode-btn.active')?.dataset.mode === 'deep'));
-await page.click('#btn-start');
+await click('#btn-start');
 await waitFor(() => window.__LR.snapshot().phase === 'playing', 60000);
 await page.waitForTimeout(700);
 let s2 = await snap(page);
@@ -102,24 +104,33 @@ check('rebuild used low quality', s2.render.quality === 'low', s2.render.quality
 await page.keyboard.press('Escape');
 await waitFor(() => window.__LR.modal === 'pause');
 check('pause opens', true);
-await page.click('[data-action="pause-settings"]');
+await click('[data-action="pause-settings"]');
 await waitFor(() => window.__LR.modal === 'settings');
 check('pause settings opens', true);
 const beforeQuality = await snap(page);
-await page.click('[data-seg="quality"][data-val="high"]');
+await click('[data-seg="quality"][data-val="high"]');
 await page.waitForTimeout(600);
 const afterQuality = await snap(page);
 check(
-  'quality switch rebuilds point cloud in place',
+  'quality switch applies high-tier lighting effects in place',
   afterQuality.render.quality === 'high' &&
-    afterQuality.world.points > beforeQuality.world.points * 1.4 &&
-    afterQuality.render.points > beforeQuality.render.points * 1.4,
-  `${beforeQuality.render.quality} ${beforeQuality.world.points} pts -> ${afterQuality.render.quality} ${afterQuality.world.points} pts`,
+    afterQuality.render.effects?.ao === true &&
+    afterQuality.render.effects?.bloom > beforeQuality.render.effects?.bloom &&
+    afterQuality.render.effects?.halation > beforeQuality.render.effects?.halation &&
+    afterQuality.world.activeShadowLights >= 1 &&
+    afterQuality.world.triangles === beforeQuality.world.triangles &&
+    afterQuality.surveyed === beforeQuality.surveyed,
+  `${beforeQuality.render.quality} ao=${beforeQuality.render.effects?.ao} shadowSpots=${beforeQuality.world.activeShadowLights} -> ${afterQuality.render.quality} ao=${afterQuality.render.effects?.ao} shadowSpots=${afterQuality.world.activeShadowLights}, triangles ${afterQuality.world.triangles}`,
+);
+check(
+  'no point cloud rendered on any quality tier',
+  beforeQuality.render.points === 0 && afterQuality.render.points === 0,
+  `low ${beforeQuality.render.points} pts, high ${afterQuality.render.points} pts`,
 );
 await page.evaluate(() => window.__LR.closeModal());
 await waitFor(() => window.__LR.modal === 'pause');
 check('settings returns to pause', true);
-await page.click('[data-action="pause-resume"]');
+await click('[data-action="pause-resume"]');
 await waitFor(() => window.__LR.modal === null);
 await page.waitForTimeout(400);
 s2 = await snap(page);
@@ -128,7 +139,7 @@ check('resume returns to play', s2.phase === 'playing' && s2.modal === null);
 // Pause -> title keeps settings.
 await page.keyboard.press('Escape');
 await waitFor(() => window.__LR.modal === 'pause');
-await page.click('[data-action="pause-title"]');
+await click('[data-action="pause-title"]');
 await waitFor(() => window.__LR.snapshot().phase === 'title', 45000);
 check('return to title works', (await snap(page)).phase === 'title');
 const persisted = await page.evaluate(() => JSON.parse(localStorage.getItem('last-return.save.v1') || '{}').settings?.quality);

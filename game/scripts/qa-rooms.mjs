@@ -1,4 +1,4 @@
-// Every-room LiDAR mapping, room identity, persistence and tension-rhythm QA.
+// Every-room field-pulse mapping, room identity, persistence and tension-rhythm QA.
 // Usage: node scripts/qa-rooms.mjs
 import { openGame, snap, reportLogs } from './harness.mjs';
 
@@ -129,7 +129,7 @@ for (const r of built) {
 }
 
 // ---------------------------------------------------------------------------
-// 2. Every room must map by pulsing inside it: persistent cloud, HUD, map label.
+// 2. Every room must map by pulsing inside it: survey memory, floor area, HUD, map label.
 // ---------------------------------------------------------------------------
 const firstMappedBy = new Map();
 const toastMisses = [];
@@ -187,32 +187,31 @@ for (const r of rooms) {
     { timeout: 20000, polling: 100 },
   );
   const hud = (await page.textContent('#hud-room')) || '';
-  const pts = await page.evaluate((id) => window.__LR.debug.roomPoints(id), r.id);
+  const pts = await page.evaluate((id) => window.__LR.debug.roomSurvey(id), r.id);
   const labels = await page.evaluate(() => window.__LR.debug.mapLabels());
   const label = labels.find((l) => l.id === r.id)?.label || '';
   const st = await state();
   const okMap = st.surveyedRooms.includes(r.id);
   const okLabel = label === r.name.toUpperCase();
   const okHud = hud.toUpperCase().includes(r.name.toUpperCase()) && /· MEASURED/.test(hud.toUpperCase()) && !hud.toUpperCase().includes('UNMEASURED');
-  const dense = pts.total >= 1500;
-  const persistent = pts.persistent >= 1500 && pts.persistent >= pts.total * 0.95;
+  const okArea = pts.areaM2 >= 120 && pts.tiles >= 10;
   check(
-    `room #${r.id} ${r.name}: mapped, dense, persistent, HUD + map label`,
-    okMap && okLabel && okHud && dense && persistent,
-    `total ${pts.total}, persistent ${pts.persistent}, HUD "${hud.trim()}", label "${label}", mapped ${okMap}`,
+    `room #${r.id} ${r.name}: mapped with floor area, HUD + map label`,
+    okMap && okLabel && okHud && okArea && pts.mapped === true && st.render.points === 0,
+    `area ${pts.areaM2} m² (${pts.tiles} tiles), HUD "${hud.trim()}", label "${label}", mapped ${okMap}, points ${st.render.points}`,
   );
-  measured.push({ id: r.id, name: r.name, total: pts.total, persistent: pts.persistent, mapped: okMap, label });
+  measured.push({ id: r.id, name: r.name, areaM2: pts.areaM2, tiles: pts.tiles, mapped: okMap, label });
 }
-for (const m of measured) console.log(`  #${m.id} ${m.name.padEnd(16)} measured points=${String(m.total).padStart(5)} persistent=${String(m.persistent).padStart(5)} label="${m.label}"`);
+for (const m of measured) console.log(`  #${m.id} ${m.name.padEnd(16)} area=${String(m.areaM2).padStart(6)} m² tiles=${String(m.tiles).padStart(3)} label="${m.label}"`);
 const sAfter = await state();
 check('all nine rooms surveyed', sAfter.surveyed === 9 && sAfter.surveyedRooms.length === 9, `${sAfter.surveyed}/9`);
 check('map shows 9 / 9 measured', (await page.evaluate(() => window.__LR.debug.mapLabels())).every((l) => l.label !== 'UNMEASURED'));
 
 // ---------------------------------------------------------------------------
-// 3. Persistence: leaving rooms, firing pulses elsewhere and rebuilding the
-//    cloud at a new quality tier must never erase a surveyed room.
+// 3. Persistence: leaving rooms, firing pulses elsewhere and changing the
+//    quality tier must never erase a surveyed room.
 // ---------------------------------------------------------------------------
-const totalsLow = Object.fromEntries(measured.map((m) => [m.id, m.persistent]));
+const totalsLow = Object.fromEntries(measured.map((m) => [m.id, m.areaM2]));
 await page.evaluate(() => window.__LR.debug.clearPulse());
 await page.evaluate((r) => window.__LR.teleport(r.wx, r.wz, 0), rooms[7]);
 await page.waitForTimeout(200);
@@ -222,23 +221,27 @@ await page.evaluate(() => {
 });
 await page.keyboard.press('q');
 await page.waitForFunction(() => window.__LR.snapshot().pulseActive === true, null, { timeout: 20000, polling: 50 });
-const afterLeave = await page.evaluate(() => window.__LR.layout.roomList.map((r) => window.__LR.debug.roomPoints(r.id)));
+const afterLeave = await page.evaluate(() => window.__LR.layout.roomList.map((r) => window.__LR.debug.roomSurvey(r.id)));
 check(
-  'surveyed clouds survive leaving and further pulses',
-  afterLeave.every((p) => p.mapped && p.persistent >= totalsLow[p.id]),
-  afterLeave.map((p) => `${p.id}:${p.persistent}/${totalsLow[p.id]}`).join(' '),
+  'surveyed rooms survive leaving and further pulses',
+  afterLeave.every((p) => p.mapped && p.areaM2 >= totalsLow[p.id] && p.areaM2 > 0),
+  afterLeave.map((p) => `${p.id}:${p.areaM2}m²/${totalsLow[p.id]}m²`).join(' '),
 );
 const qMid = await page.evaluate(() => window.__LR.debug.setQuality('medium'));
 await page.waitForTimeout(250);
-const afterQuality = await page.evaluate(() => window.__LR.layout.roomList.map((r) => window.__LR.debug.roomPoints(r.id)));
-check('quality change rebuilds a larger cloud', qMid.points > sAfter.world.points, `${sAfter.world.points} -> ${qMid.points} points`);
+const afterQuality = await page.evaluate(() => window.__LR.layout.roomList.map((r) => window.__LR.debug.roomSurvey(r.id)));
 check(
-  'surveyed rooms stay MEASURED and persistent after a quality rebuild',
-  afterQuality.every((p) => p.mapped && p.persistent >= 1500 && p.label !== 'UNMEASURED' && p.persistent > p.total * 0.9),
-  afterQuality.map((p) => `${p.id}:${p.persistent}/${p.total}`).join(' '),
+  'quality change applies cheaper effects without rebuilding geometry',
+  qMid.quality === 'medium' && qMid.effects?.ao === false && qMid.shadowLights === 0 && qMid.triangles === sAfter.world.triangles && qMid.lights >= 1,
+  `ao ${qMid.effects?.ao}, shadow spots ${qMid.shadowLights}, triangles ${qMid.triangles} (was ${sAfter.world.triangles})`,
+);
+check(
+  'surveyed rooms stay MEASURED after a quality change',
+  afterQuality.every((p) => p.mapped && p.areaM2 > 0 && p.label !== 'UNMEASURED'),
+  afterQuality.map((p) => `${p.id}:${p.areaM2}m²`).join(' '),
 );
 const sMed = await state();
-check('surveyed set unchanged after quality rebuild', sMed.surveyed === 9, `${sMed.surveyed}/9`);
+check('surveyed set unchanged after quality change', sMed.surveyed === 9 && sMed.render.points === 0, `${sMed.surveyed}/9, points ${sMed.render.points}`);
 await page.evaluate(() => window.__LR.debug.setQuality('low'));
 await page.waitForTimeout(250);
 

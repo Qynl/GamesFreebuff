@@ -1,24 +1,7 @@
-/** Atmosphere and fleeting scares: floating dust, smoky apparitions and rush figures. */
+/** Atmosphere and fleeting scares: drifting dust, low mist, smoky apparitions and rush figures. */
 
 import * as THREE from 'three';
 import { mulberry32 } from './rng';
-
-function makeDustTexture(): THREE.CanvasTexture {
-  const c = document.createElement('canvas');
-  c.width = 64;
-  c.height = 64;
-  const ctx = c.getContext('2d')!;
-  const g = ctx.createRadialGradient(32, 32, 0, 32, 32, 32);
-  g.addColorStop(0, 'rgba(255,255,255,1)');
-  g.addColorStop(0.3, 'rgba(255,255,255,0.65)');
-  g.addColorStop(0.62, 'rgba(255,255,255,0.18)');
-  g.addColorStop(1, 'rgba(255,255,255,0)');
-  ctx.fillStyle = g;
-  ctx.fillRect(0, 0, 64, 64);
-  const tex = new THREE.CanvasTexture(c);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  return tex;
-}
 
 function makeGhostTexture(seed: number, variant: number): THREE.CanvasTexture {
   const w = 96;
@@ -68,10 +51,10 @@ function makeGhostTexture(seed: number, variant: number): THREE.CanvasTexture {
       const drops = streak > 0.7 ? 0.55 + (streak - 0.7) * 1.4 : 1.0;
       const a = Math.min(1, wobble * (0.62 + grain * 0.38) * edgeFade * drops);
       const i = (y * w + x) * 4;
-      const lum = 0.58 + grain * 0.42 + (streak > 0.82 ? 0.25 : 0);
-      img.data[i] = 182 * lum;
-      img.data[i + 1] = 222 * lum;
-      img.data[i + 2] = 233 * lum;
+      const lum = 0.56 + grain * 0.4 + (streak > 0.82 ? 0.24 : 0);
+      img.data[i] = 178 * lum;
+      img.data[i + 1] = 220 * lum;
+      img.data[i + 2] = 232 * lum;
       img.data[i + 3] = a * 255;
     }
   }
@@ -97,7 +80,6 @@ interface ActiveGhost {
   bob: number;
   height: number;
 }
-
 
 function makeMistTexture(seed: number): THREE.CanvasTexture {
   const size = 128;
@@ -193,9 +175,14 @@ export function makeBeamMaterial(colorHex: number, strength = 1): THREE.ShaderMa
     blending: THREE.AdditiveBlending,
     vertexShader: /* glsl */ `
       varying vec2 vUv;
+      varying float vFacing;
       void main() {
         vUv = uv;
-        gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+        vec4 mv = modelViewMatrix * vec4(position, 1.0);
+        vec3 n = normalize(normalMatrix * normal);
+        // Silhouette edge fades out; the core of the cone facing the camera stays dense.
+        vFacing = abs(dot(n, normalize(-mv.xyz)));
+        gl_Position = projectionMatrix * mv;
       }
     `,
     fragmentShader: /* glsl */ `
@@ -204,25 +191,134 @@ export function makeBeamMaterial(colorHex: number, strength = 1): THREE.ShaderMa
       uniform float uTime;
       uniform float uStrength;
       varying vec2 vUv;
+      varying float vFacing;
       void main() {
         // Cone UV: v runs from the wide base (0) to the apex (1).
-        float fade = smoothstep(0.0, 0.32, vUv.y) * smoothstep(1.0, 0.74, vUv.y);
+        float fade = smoothstep(0.0, 0.3, vUv.y) * smoothstep(1.0, 0.72, vUv.y);
         float rays = 0.58 + 0.42 * sin(vUv.x * 43.0 + uTime * 0.5) * sin(vUv.x * 17.0 - uTime * 0.31);
         float dust = 0.74 + 0.26 * sin(vUv.y * 23.0 - uTime * 0.8 + vUv.x * 5.0);
         // Slow volumetric haze lobes drifting down the shaft give the cone real body.
         float haze = 0.66 + 0.34 * sin(vUv.y * 8.5 - uTime * 0.42 + vUv.x * 6.3 + sin(vUv.y * 3.0 + uTime * 0.21) * 1.7);
         float rim = 0.7 + 0.3 * sin(vUv.x * 6.2831 + 0.6);
-        float a = fade * (0.3 + 0.7 * rays) * dust * haze * rim * uPower * uStrength * 0.058;
-        gl_FragColor = vec4(uColor, a);
+        float edge = mix(0.08, 1.0, smoothstep(0.0, 0.72, vFacing));
+        float a = fade * (0.3 + 0.7 * rays) * dust * haze * rim * edge * uPower * uStrength * 0.085;
+        gl_FragColor = vec4(uColor * (0.85 + 0.25 * haze), a);
       }
     `,
   });
 }
 
+/**
+ * Soft volumetric dust motes, drawn as instanced camera-facing quads (no point sprites).
+ * Motes outside the torch cone stay dim; motes inside the cone swell and turn warm.
+ */
+class DustField {
+  readonly mesh: THREE.Mesh;
+  readonly mat: THREE.ShaderMaterial;
+  readonly geo: THREE.InstancedBufferGeometry;
+
+  constructor(scene: THREE.Scene, seed: number, count: number, beamDir: THREE.Vector3) {
+    const r = mulberry32(seed ^ 0x77aa11);
+    const offsets = new Float32Array(count * 3);
+    const seeds = new Float32Array(count);
+    for (let i = 0; i < count; i++) {
+      offsets[i * 3] = (r() - 0.5) * 15;
+      offsets[i * 3 + 1] = (r() - 0.5) * 5.6;
+      offsets[i * 3 + 2] = (r() - 0.5) * 15;
+      seeds[i] = r();
+    }
+    const base = new THREE.PlaneGeometry(1, 1);
+    const geo = new THREE.InstancedBufferGeometry();
+    geo.index = base.index;
+    geo.setAttribute('position', base.getAttribute('position'));
+    geo.setAttribute('uv', base.getAttribute('uv'));
+    geo.setAttribute('aOffset', new THREE.InstancedBufferAttribute(offsets, 3));
+    geo.setAttribute('aSeed', new THREE.InstancedBufferAttribute(seeds, 1));
+    geo.instanceCount = count;
+    base.dispose();
+    this.geo = geo;
+    this.mat = new THREE.ShaderMaterial({
+      uniforms: {
+        uTime: { value: 0 },
+        uPower: { value: 0 },
+        uOrigin: { value: new THREE.Vector3() },
+        uBeamDir: { value: beamDir },
+        uTint: { value: new THREE.Color(0xffffff) },
+      },
+      transparent: true,
+      depthWrite: false,
+      depthTest: true,
+      blending: THREE.AdditiveBlending,
+      vertexShader: /* glsl */ `
+        attribute vec3 aOffset;
+        attribute float aSeed;
+        uniform float uTime;
+        uniform float uPower;
+        uniform vec3 uOrigin;
+        uniform vec3 uBeamDir;
+        varying vec2 vUv;
+        varying float vGlow;
+        varying float vBeam;
+        void main() {
+          vec3 wp = uOrigin + aOffset;
+          // Each mote drifts on its own slow current, like dust in still, cold air.
+          wp.x += sin(uTime * 0.13 + aSeed * 41.0) * 0.34 + sin(uTime * 0.031 + aSeed * 9.0) * 0.5;
+          wp.y += sin(uTime * 0.21 + aSeed * 63.0) * 0.24 - mod(uTime * 0.018 + aSeed * 3.0, 1.0) * 0.3;
+          wp.z += cos(uTime * 0.11 + aSeed * 47.0) * 0.34;
+          vec3 rel = wp - cameraPosition;
+          float dist = length(rel);
+          float cd = dot(rel / max(dist, 0.0001), uBeamDir);
+          float ang = acos(clamp(cd, -1.0, 1.0));
+          // Tight cone matching the torch: half-angle ~0.46 rad, soft rim.
+          float inCone = 1.0 - smoothstep(0.36, 0.56, ang);
+          float inBeam = inCone * (1.0 - smoothstep(4.5, 11.0, dist)) * smoothstep(0.35, 1.1, dist);
+          float near = (1.0 - smoothstep(5.5, 9.5, dist)) * smoothstep(0.25, 0.8, dist);
+          float tw = 0.55 + 0.45 * sin(uTime * (0.8 + aSeed * 2.2) + aSeed * 31.0);
+          float beam = inBeam * uPower;
+          vBeam = clamp(beam, 0.0, 1.0);
+          vGlow = near * (0.03 * tw + beam * (0.42 + 0.3 * tw));
+          // Fade motes that drift right in front of the lens and swell inside the beam.
+          float size = mix(0.01, 0.034, clamp(beam, 0.0, 1.0)) * (0.7 + 0.5 * tw);
+          size *= smoothstep(0.25, 0.9, dist);
+          vec4 mv = viewMatrix * vec4(wp, 1.0);
+          mv.xy += position.xy * size;
+          vUv = uv;
+          gl_Position = projectionMatrix * mv;
+        }
+      `,
+      fragmentShader: /* glsl */ `
+        uniform vec3 uTint;
+        varying vec2 vUv;
+        varying float vGlow;
+        varying float vBeam;
+        void main() {
+          vec2 c = vUv - 0.5;
+          float r = length(c);
+          if (r > 0.5) discard;
+          float a = smoothstep(0.5, 0.02, r);
+          a *= a;
+          vec3 cool = vec3(0.5, 0.6, 0.66);
+          vec3 warm = vec3(1.0, 0.9, 0.76);
+          vec3 col = mix(cool, warm, clamp(vBeam, 0.0, 1.0)) * uTint;
+          gl_FragColor = vec4(col * (0.75 + vGlow * 0.7), clamp(vGlow, 0.0, 1.2) * a);
+        }
+      `,
+    });
+    this.mesh = new THREE.Mesh(geo, this.mat);
+    this.mesh.frustumCulled = false;
+    this.mesh.renderOrder = 3;
+    scene.add(this.mesh);
+  }
+
+  dispose(scene: THREE.Scene): void {
+    scene.remove(this.mesh);
+    this.geo.dispose();
+    this.mat.dispose();
+  }
+}
+
 export class Atmosphere {
-  private readonly dust: THREE.Points;
-  private readonly dustMat: THREE.ShaderMaterial;
-  private readonly dustTex: THREE.CanvasTexture;
+  private readonly dust: DustField;
   private readonly ghosts: ActiveGhost[] = [];
   private readonly ghostTextures: THREE.CanvasTexture[];
   private readonly mists: MistPuff[] = [];
@@ -267,94 +363,12 @@ export class Atmosphere {
         driftZ: (mistRng() - 0.5) * 0.1,
         phase: mistRng() * 20,
         rotSpeed: (mistRng() - 0.5) * 0.055,
-        baseOpacity: 0.045 + mistRng() * 0.055,
+        baseOpacity: 0.04 + mistRng() * 0.05,
       });
     }
     this.ghostTextures = [0, 1, 2].map((v) => makeGhostTexture(seed + v * 97, v));
-    const count = quality === 'low' ? 260 : quality === 'medium' ? 460 : quality === 'ultra' ? 860 : 700;
-    const arr = new Float32Array(count * 3);
-    const seeds = new Float32Array(count);
-    const r = mulberry32(seed ^ 0x77aa11);
-    for (let i = 0; i < count; i++) {
-      arr[i * 3] = (r() - 0.5) * 15;
-      arr[i * 3 + 1] = (r() - 0.5) * 5.6;
-      arr[i * 3 + 2] = (r() - 0.5) * 15;
-      seeds[i] = r();
-    }
-    const geo = new THREE.BufferGeometry();
-    geo.setAttribute('position', new THREE.BufferAttribute(arr, 3));
-    geo.setAttribute('aSeed', new THREE.BufferAttribute(seeds, 1));
-    this.dustTex = makeDustTexture();
-    // Beam-aware dust: motes outside the beam stay dim, motes inside the torch cone flare and grow.
-    this.dustMat = new THREE.ShaderMaterial({
-      uniforms: {
-        uTime: { value: 0 },
-        uPower: { value: 0 },
-        uPR: { value: Math.min(window.devicePixelRatio || 1, 1.75) },
-        uBeamDir: { value: this.beamDir },
-        uMap: { value: this.dustTex },
-      },
-      transparent: true,
-      depthWrite: false,
-      depthTest: true,
-      blending: THREE.AdditiveBlending,
-      vertexShader: /* glsl */ `
-        attribute float aSeed;
-        uniform float uTime;
-        uniform float uPR;
-        uniform float uPower;
-        uniform vec3 uBeamDir;
-        varying float vGlow;
-        varying float vBeam;
-        varying float vSeed;
-        void main() {
-          vec4 wp = modelMatrix * vec4(position, 1.0);
-          // Each mote drifts on its own slow current, like dust in still, cold air.
-          wp.x += sin(uTime * 0.13 + aSeed * 41.0) * 0.34 + sin(uTime * 0.031 + aSeed * 9.0) * 0.5;
-          wp.y += sin(uTime * 0.21 + aSeed * 63.0) * 0.24 - mod(uTime * 0.018 + aSeed * 3.0, 1.0) * 0.3;
-          wp.z += cos(uTime * 0.11 + aSeed * 47.0) * 0.34;
-          vec3 rel = wp.xyz - cameraPosition;
-          float dist = length(rel);
-          float cd = dot(rel / max(dist, 0.0001), uBeamDir);
-          float ang = acos(clamp(cd, -1.0, 1.0));
-          // Tight cone matching the torch: half-angle ~0.46 rad, soft rim.
-          float inCone = 1.0 - smoothstep(0.4, 0.56, ang);
-          float inBeam = inCone * (1.0 - smoothstep(4.2, 10.5, dist)) * smoothstep(0.35, 1.1, dist);
-          float near = (1.0 - smoothstep(6.0, 10.0, dist)) * smoothstep(0.25, 0.8, dist);
-          float tw = 0.55 + 0.45 * sin(uTime * (0.8 + aSeed * 2.2) + aSeed * 31.0);
-          float beam = inBeam * uPower;
-          vBeam = clamp(beam, 0.0, 1.0);
-          vGlow = near * (0.1 * tw + beam * (2.1 + 1.2 * tw));
-          vSeed = aSeed;
-          vec4 mv = viewMatrix * wp;
-          gl_Position = projectionMatrix * mv;
-          float depth = max(-mv.z, 0.8);
-          float sz = mix(1.9, 7.4, clamp(beam, 0.0, 1.0));
-          gl_PointSize = clamp(sz * uPR * (2.9 / depth), 1.2, 22.0);
-        }
-      `,
-      fragmentShader: /* glsl */ `
-        uniform sampler2D uMap;
-        varying float vGlow;
-        varying float vBeam;
-        varying float vSeed;
-        void main() {
-          vec2 c = gl_PointCoord - 0.5;
-          float r = length(c);
-          if (r > 0.5) discard;
-          float a = smoothstep(0.5, 0.06, r);
-          vec3 cool = vec3(0.52, 0.63, 0.68);
-          vec3 warm = vec3(1.0, 0.91, 0.78);
-          vec3 col = mix(cool, warm, clamp(vBeam, 0.0, 1.0));
-          float alpha = clamp(vGlow, 0.0, 1.4) * a;
-          gl_FragColor = vec4(col * (0.7 + vGlow * 0.6), alpha);
-        }
-      `,
-    });
-    this.dust = new THREE.Points(geo, this.dustMat);
-    this.dust.frustumCulled = false;
-    this.dust.renderOrder = 3;
-    scene.add(this.dust);
+    const count = quality === 'low' ? 240 : quality === 'medium' ? 440 : quality === 'ultra' ? 820 : 660;
+    this.dust = new DustField(scene, seed, count, this.beamDir);
   }
 
   /** Feed the torch cone direction and power so dust lights up inside the beam. */
@@ -407,13 +421,13 @@ export class Atmosphere {
   }
 
   update(dt: number, now: number, camera: THREE.Camera): void {
-    this.dust.position.set(camera.position.x, camera.position.y, camera.position.z);
     this.beamPower += (this.beamPowerTarget - this.beamPower) * Math.min(1, dt * 9);
-    this.dustMat.uniforms.uTime.value = now;
-    this.dustMat.uniforms.uPower.value = this.beamPower;
-    this.dustMat.uniforms.uPR.value = Math.min(window.devicePixelRatio || 1, 1.75);
-    // Low mist: soft billboards that wrap around the camera, thicken with the room's fog and part near the lens.
+    this.dust.mat.uniforms.uTime.value = now;
+    this.dust.mat.uniforms.uPower.value = this.beamPower;
+    this.dust.mat.uniforms.uOrigin.value.copy(camera.position);
     const fog = this.scene.fog instanceof THREE.FogExp2 ? this.scene.fog : null;
+    if (fog) (this.dust.mat.uniforms.uTint.value as THREE.Color).copy(fog.color).lerp(new THREE.Color(1, 1, 1), 0.45);
+    // Low mist: soft billboards that wrap around the camera, thicken with the room's fog and part near the lens.
     const densK = fog ? Math.min(1.35, Math.max(0.22, (fog.density - 0.02) / 0.042)) : 0.7;
     const camX = camera.position.x;
     const camZ = camera.position.z;
@@ -428,11 +442,11 @@ export class Atmosphere {
       m.mat.opacity = op;
       m.mat.rotation = m.phase + now * m.rotSpeed;
       if (fog) {
-        m.mat.color.copy(fog.color).multiplyScalar(2.4);
-        const lift = 0.06 + 0.035 * Math.sin(now * 0.07 + m.phase);
-        m.mat.color.r += lift * 0.9;
+        m.mat.color.copy(fog.color).multiplyScalar(2.1);
+        const lift = 0.05 + 0.03 * Math.sin(now * 0.07 + m.phase);
+        m.mat.color.r += lift * 0.95;
         m.mat.color.g += lift;
-        m.mat.color.b += lift * 1.05;
+        m.mat.color.b += lift * 1.02;
       }
       m.sprite.visible = op > 0.004;
     }
@@ -477,10 +491,7 @@ export class Atmosphere {
 
   dispose(): void {
     this.clearGhosts();
-    this.scene.remove(this.dust);
-    this.dust.geometry.dispose();
-    this.dustMat.dispose();
-    this.dustTex.dispose();
+    this.dust.dispose(this.scene);
     for (const tex of this.ghostTextures) tex.dispose();
     for (const m of this.mists) {
       this.scene.remove(m.sprite);

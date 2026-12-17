@@ -1,10 +1,10 @@
 PASS layout has hydro and chapel rooms · hydro,dorm,utility,chapel,dorm,lab,chapel,intake,hydro
-PASS world point budget raised at low · 29429 points
+PASS world geometry built with no point cloud · triangles 48920, points 0, lights 8
 PASS start room is measured · surveyed 7
 PASS HUD room shows measured state · INTAKE · LIFT · MEASURED
 PASS pulse in hydro room maps it · surveyed 0,7
 PASS hydro HUD shows measured state · HYDROPONICS · MEASURED
-PASS hydro pulse is active with returns · pulse true, 29429 points
+PASS hydro pulse drives a real light flash · pulse true, flash 0.19, points 0
 PASS pulse in chapel room maps it · surveyed 0,3,5,7
 PASS two rooms mapped by pulses · 4 / 9
 PASS map opens

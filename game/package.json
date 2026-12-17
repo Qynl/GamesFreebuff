@@ -3,7 +3,7 @@
   "version": "1.0.0",
   "private": true,
   "type": "module",
-  "description": "LAST RETURN — a procedural LiDAR horror game for QYNL Games.",
+  "description": "LAST RETURN — a procedural survival horror game for QYNL Games.",
   "scripts": {
     "dev": "vite --host 0.0.0.0",
     "build": "tsc --noEmit && vite build",

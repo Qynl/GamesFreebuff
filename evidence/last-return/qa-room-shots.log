@@ -1,0 +1,11 @@
+  retry room 0 attempt 0 · screenshot failed: TimeoutError: page.screenshot: Timeout 90000ms exceeded.
+SHOT new-room-0-hydroponics · Hydroponics · hydro/waist/stairwell h=4.71 · area 399.4 m² surveyed=true · HUD "HYDROPONICS · MEASURED" · vantage 1 (24, 24) · luminance 71.36
+SHOT new-room-1-staff-quarters · Staff Quarters · dorm/alcove/flooded h=3.19 · area 286.7 m² surveyed=true · HUD "STAFF QUARTERS · MEASURED" · vantage 0 (11.2, 43.2) · luminance 87.73
+SHOT new-room-2-power-bus · Power & Bus · utility/alcove/deadend h=3.14 · area 163.8 m² surveyed=true · HUD "POWER & BUS · MEASURED" · vantage 0 (43.2, 17.6) · luminance 139.23
+SHOT new-room-3-reliquary · Reliquary · chapel/clipped/pillars h=4.66 · area 225.3 m² surveyed=true · HUD "RELIQUARY · MEASURED" · vantage 0 (43.2, 36.8) · luminance 51.89
+SHOT new-room-4-bunk-room · Bunk Room · dorm/hall/deadend h=3.17 · area 358.4 m² surveyed=true · HUD "BUNK ROOM · MEASURED" · vantage 0 (65.6, 11.2) · luminance 99.79
+SHOT new-room-5-ward-c · Ward C · lab/l-wing/collapsed h=3.51 · area 174.1 m² surveyed=true · HUD "WARD C · MEASURED" · vantage 0 (68.8, 40) · luminance 134.54
+SHOT new-room-6-sealed-archive · Sealed Archive · chapel/hall/suspended h=3.52 · area 225.3 m² surveyed=true · HUD "SEALED ARCHIVE · MEASURED" · vantage 0 (11.2, 62.4) · luminance 142.85
+SHOT new-room-7-intake-lift · Intake · Lift · intake/l-wing/catwalk h=4.59 · area 266.2 m² surveyed=true · HUD "INTAKE · LIFT · MEASURED" · vantage 0 (33.6, 59.2) · luminance 77.33
+SHOT new-room-8-cistern · Cistern · hydro/waist/collapsed h=3.48 · area 399.4 m² surveyed=true · HUD "CISTERN · MEASURED" · vantage 0 (65.6, 68.8) · luminance 121.38
+LOGS count=0

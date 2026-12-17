@@ -26,8 +26,8 @@ import {
 import { World, type WorldFrameState } from './world';
 import { Player } from './player';
 import { StillEntity } from './entity';
-import { PostFX } from './postfx';
-import { buildTextureLibrary, type TextureLibrary } from './textures';
+import { PostFX, buildEnvironmentMap } from './postfx';
+import { buildTextureLibrary, makeTorchCookie, type TextureLibrary } from './textures';
 import { Atmosphere, makeBeamMaterial } from './effects';
 import { createStillRig, STILL_METRICS, type StillRig } from './stillModel';
 import { audio } from './audio';
@@ -122,15 +122,14 @@ interface PerfState {
 const MODE_LABEL: Record<Difficulty, string> = { guided: 'GUIDED', field: 'FIELD', deep: 'DEEP' };
 const QUALITIES: Quality[] = ['low', 'medium', 'high', 'ultra'];
 const MODES: Difficulty[] = ['guided', 'field', 'deep'];
-const POINT_BUDGET: Record<Quality, number> = { ultra: 92000, high: 68000, medium: 48000, low: 34000 };
 const MODE_TUNING: Record<Difficulty, { pulseCost: number; torchDrain: number; regen: number; regenDelay: number; cacheBoost: number }> = {
   guided: { pulseCost: 7, torchDrain: 0.19, regen: 2.0, regenDelay: 6.5, cacheBoost: 40 },
   field: { pulseCost: 8, torchDrain: 0.22, regen: 1.6, regenDelay: 8, cacheBoost: 35 },
   deep: { pulseCost: 9, torchDrain: 0.25, regen: 1.25, regenDelay: 9.5, cacheBoost: 30 },
 };
 const TORCH_RECOVER = 0.5;
-const TORCH_INTENSITY = 128;
-const TORCH_ANGLE = 0.46;
+const TORCH_INTENSITY = 92;
+const TORCH_ANGLE = 0.5;
 /** Tension cycle: long quiet, then a slow build that cuts to hard silence, then exactly one hit. */
 const DREAD_BUILD_MIN = 6.5;
 const DREAD_BUILD_MAX = 9.5;
@@ -160,6 +159,7 @@ function tileWalkable(x: number, z: number, grid: Uint8Array): boolean {
 export class Game {
   private readonly canvas: HTMLCanvasElement;
   private readonly renderer: THREE.WebGLRenderer;
+  private readonly qaFast: boolean;
   private readonly camera: THREE.PerspectiveCamera;
   private readonly ui: GameUI;
   private readonly save: SaveData;
@@ -173,7 +173,9 @@ export class Game {
 
   private textures: TextureLibrary | null = null;
   private postfx: PostFX | null = null;
+  private envMap: THREE.Texture | null = null;
   private flashlight!: THREE.SpotLight;
+  private torchBounce!: THREE.PointLight;
   private titleSeed: string;
   private uiMode: Difficulty;
 
@@ -303,6 +305,8 @@ export class Game {
     this.save = loadSave();
     this.settings = { ...this.save.settings };
     this.params = new URLSearchParams(window.location.search);
+    // QA fast mode (?qa=1&fast=1) is for logic tests on software WebGL only; it is never active for players.
+    this.qaFast = this.params.get('qa') === '1' && this.params.get('fast') === '1';
 
     const pq = this.params.get('quality');
     if (pq && (QUALITIES as string[]).includes(pq)) this.settings.quality = pq as Quality;
@@ -327,7 +331,7 @@ export class Game {
       powerPreference: 'high-performance',
     });
     this.renderer.toneMapping = THREE.NoToneMapping;
-    this.renderer.shadowMap.enabled = true;
+    this.renderer.shadowMap.enabled = !this.qaFast;
     this.renderer.shadowMap.type = THREE.PCFShadowMap;
     this.renderer.info.autoReset = false;
     this.renderer.autoClear = true;
@@ -396,7 +400,8 @@ export class Game {
 
     const maxAniso = Math.min(8, this.renderer.capabilities.getMaxAnisotropy());
     this.textures = buildTextureLibrary(maxAniso);
-    this.postfx = new PostFX(this.renderer, new THREE.Scene(), this.camera, this.settings.quality, this.width, this.height);
+    this.envMap = buildEnvironmentMap(this.renderer);
+    this.postfx = new PostFX(this.renderer, new THREE.Scene(), this.camera, this.settings.quality, this.width, this.height, this.qaFast);
     this.setupFlashlight();
     this.renderer.setSize(this.width, this.height, false);
 
@@ -429,25 +434,32 @@ export class Game {
   }
 
   private setupFlashlight(): void {
-    // Tight, hard-edged torch with real falloff: a narrow hot core, dark surroundings.
-    const light = new THREE.SpotLight(0xfff0d8, 0, 25, TORCH_ANGLE, 0.62, 2);
+    // Warm reflector torch with a real projector cookie, soft penumbra, shadows and a bounce fill.
+    const light = new THREE.SpotLight(0xffe4bd, 0, 26, TORCH_ANGLE, 0.56, 1.85);
     light.position.set(0.16, -0.14, 0.02);
-    light.target.position.set(0, -0.04, -4.4);
+    light.target.position.set(0, -0.05, -4.4);
+    light.map = makeTorchCookie();
     light.castShadow = true;
     light.shadow.mapSize.set(1024, 1024);
     light.shadow.camera.near = 0.15;
     light.shadow.camera.far = 26;
-    light.shadow.bias = -0.0006;
-    light.shadow.normalBias = 0.04;
+    light.shadow.bias = -0.0011;
+    light.shadow.normalBias = 0.075;
     light.shadow.radius = 3.0;
     this.camera.add(light);
     this.camera.add(light.target);
     this.flashlight = light;
+    // Soft bounce fill close to the body so walls and props beside the beam are not pure black.
+    const bounce = new THREE.PointLight(0xffd8ae, 0, 8, 2);
+    bounce.position.set(0.0, 0.18, -0.7);
+    bounce.castShadow = false;
+    this.camera.add(bounce);
+    this.torchBounce = bounce;
     // Volumetric torch shaft: additive cone with drifting haze lobes; apex sits at the lens.
-    const beamMat = makeBeamMaterial(0xffe6c6, 1.15);
-    const beam = new THREE.Mesh(new THREE.ConeGeometry(1.62, 5.6, 30, 6, true), beamMat);
+    const beamMat = makeBeamMaterial(0xffe2c0, 1.05);
+    const beam = new THREE.Mesh(new THREE.ConeGeometry(1.58, 5.8, 30, 6, true), beamMat);
     beam.rotation.x = Math.PI / 2;
-    beam.position.set(0.16, -0.11, -2.86);
+    beam.position.set(0.16, -0.11, -2.95);
     beam.visible = false;
     beam.frustumCulled = false;
     beam.renderOrder = 4;
@@ -570,7 +582,7 @@ export class Game {
       tier,
       this.width,
       this.height,
-      POINT_BUDGET[tier],
+      this.envMap,
     );
     world.scene.add(this.camera);
     world.setQuality(tier);
@@ -678,7 +690,6 @@ export class Game {
       roomCount: layout.rooms.length,
     });
     this.refreshTitleStats();
-    this.world!.lidar.primeAt(this.camera.position, 8, 0.35);
     this.camera.fov = 62;
     this.camera.updateProjectionMatrix();
     this.updateAttractCamera(0);
@@ -713,40 +724,29 @@ export class Game {
     if (this.torchBeam) this.torchBeam.visible = false;
     a.t += dt;
     this.updateAttractCamera(dt);
-    const lidar = world.lidar;
 
     a.pulseTimer -= dt;
     if (a.pulseTimer <= 0) {
-      if (!lidar.pulse.active) {
-        lidar.fire(this.camera.position, this.titleNow);
-        this.screenFlash = Math.max(this.screenFlash, 0.22);
+      if (!world.pulse.pulse.active) {
+        world.pulse.fire(this.camera.position, this.titleNow);
+        world.triggerPulseFlash(this.camera.position);
+        this.screenFlash = Math.max(this.screenFlash, 0.16);
       }
       a.pulseTimer = 4.2 + a.rng() * 2.4;
     }
 
     this.camera.getWorldDirection(this.tmpFwd);
-    lidar.update(dt, this.camera.position, this.titleNow, this.postfx!.pixelRatio, this.tmpFwd);
-    const ps = lidar.pulse;
-    let radius = -1;
-    let intensity = 0;
-    if (ps.active) {
-      const t = clamp(ps.age / ps.duration, 0, 1);
-      radius = ps.radius;
-      intensity = Math.pow(1 - t, 1.55);
-    }
+    const ps = world.pulse.pulse;
     const state: WorldFrameState = {
       lockdown: false,
       beaconsOn: [false, false, false],
       coreTaken: false,
       archiveUnlocked: false,
-      pulseRadius: radius,
-      pulseIntensity: intensity,
       reducedFlashes: this.settings.reducedFlashes,
     };
     world.update(dt, this.titleNow, this.camera.position, state);
     world.resize(this.width, this.height, this.postfx!.pixelRatio);
     atmo.update(dt, this.titleNow, this.camera);
-    this.postfx!.setWave(radius, intensity, this.titleNow);
     this.fear = 0.06;
     this.updateGrade(dt, 0);
 
@@ -788,7 +788,7 @@ export class Game {
     if (a.telemetryTimer <= 0) {
       a.telemetryTimer = 0.35;
       if (ps.active) {
-        this.ui.setTitleTelemetry('PULSE SWEEPING', `RADIUS ${ps.radius.toFixed(1)} M · ${lidar.pointCount.toLocaleString('en-US')} RETURNS`);
+        this.ui.setTitleTelemetry('PULSE ACTIVE', `RADIUS ${ps.radius.toFixed(1)} M · FIELD SWEEP`);
       } else {
         this.ui.setTitleTelemetry('UNMEASURED DARK', `SEED ${this.titleSeed} · ${this.layout?.rooms.length ?? 9} ROOMS`);
       }
@@ -941,7 +941,6 @@ export class Game {
     for (const line of COMMS.intro) this.say(line, false, 4.3);
 
     this.world!.forceLampFlicker(layout.startRoomId, 0, 0);
-    this.world!.lidar.primeAt(this.camera.position, 4, 0.45);
     const startRoom = this.world!.roomAt(spawn.x, spawn.z);
     if (startRoom) this.markRoomSurveyed(startRoom, true);
     player.requestLock();
@@ -1075,7 +1074,7 @@ export class Game {
     if (this.postfx) {
       const qualityChanged = prevQuality !== this.settings.quality;
       this.postfx.setQuality(this.settings.quality);
-      this.world?.setQuality(this.settings.quality, POINT_BUDGET[this.settings.quality]);
+      this.world?.setQuality(this.settings.quality);
       this.world?.resize(this.width, this.height, this.postfx.pixelRatio);
       if (qualityChanged) {
         if (this.phase !== 'title') {
@@ -1113,7 +1112,7 @@ export class Game {
       }
       if (!this.ui.modalKind && !this.dead) {
         if (this.still) {
-          this.still.update(dt, this.simNow, world, player, world.lidar, {
+          this.still.update(dt, this.simNow, world, player, world.pulse, {
             playerHidden: player.hidden,
             hideKnown: this.hideKnown,
           });
@@ -1177,29 +1176,16 @@ export class Game {
     const atmo = this.atmosphere;
     const postfx = this.postfx;
     if (!world || !postfx) return;
-    const lidar = world.lidar;
     this.camera.getWorldDirection(this.tmpFwd);
-    lidar.update(dt, this.camera.position, this.simNow, postfx.pixelRatio, this.tmpFwd);
-    const ps = lidar.pulse;
-    let radius = -1;
-    let intensity = 0;
-    if (ps.active) {
-      const t = clamp(ps.age / ps.duration, 0, 1);
-      radius = ps.radius;
-      intensity = Math.pow(1 - t, 1.5);
-    }
     const state: WorldFrameState = {
       lockdown: this.lockdown,
       beaconsOn: [...this.beaconsOn],
       coreTaken: this.coreTaken,
       archiveUnlocked: this.archiveUnlocked,
-      pulseRadius: radius,
-      pulseIntensity: intensity,
       reducedFlashes: this.settings.reducedFlashes,
     };
     world.update(dt, this.simNow, this.camera.position, state);
     world.resize(this.width, this.height, postfx.pixelRatio);
-    postfx.setWave(radius, intensity, this.simNow);
     // Atmosphere follows the camera: room tone thickness and torch beam on the dust.
     const here = world.roomAt(this.camera.position.x, this.camera.position.z);
     audio.setRoomTone(here ? here.fogDensity : 0.036);
@@ -1259,6 +1245,9 @@ export class Game {
       this.torchBeam.visible = beamPower > 0.02 && this.phase === 'playing';
       const widen = 0.92 + 0.08 * beamPower + breath * 0.025 * breathAmt;
       this.torchBeam.scale.set(widen, 0.88 + 0.12 * beamPower, 1);
+    }
+    if (this.torchBounce) {
+      this.torchBounce.intensity = playing ? 9 * beamPower : 0;
     }
   }
 
@@ -1756,7 +1745,7 @@ export class Game {
       archived: true,
     });
     if (spec.type === 'archive_code') {
-      this.say(`SCANNER // Archive code ${this.layout.archive.code} logged. The sealed keypad is on the archive doors.`, false, 4.6);
+      this.say(`SURVEY // Archive code ${this.layout.archive.code} logged. The sealed keypad is on the archive doors.`, false, 4.6);
     }
   }
 
@@ -1842,7 +1831,7 @@ export class Game {
     audio.pickup('core');
     this.world.forceLampFlicker(-1, this.simNow, 1.5);
     this.ui.toast('ANOMALY CORE SECURED · IT REMEMBERS YOU', 3.4);
-    this.say('SCANNER // Anomaly core secured. The site knows it is missing.', false, 4.2);
+    this.say('SURVEY // Anomaly core secured. The site knows it is missing.', false, 4.2);
     this.nextScareAt = Math.min(this.nextScareAt, this.simNow + 3.5);
     this.screenFlash = Math.max(this.screenFlash, 0.3);
   }
@@ -1868,10 +1857,10 @@ export class Game {
     this.ui.setLocker(true, hideKnown ? 'LOCKER SEALED · IT SAW YOU' : 'LOCKER SEALED');
     if (hideKnown) {
       this.ui.toast('IT SAW YOU ENTER', 2.6);
-      this.say('SCANNER // It watched you climb in. Do not stay.', true, 3.2);
+      this.say('SURVEY // It watched you climb in. Do not stay.', true, 3.2);
       this.nextScareAt = this.simNow + 2.0;
     } else {
-      this.say('SCANNER // Locker sealed. Stay quiet.', false, 3.0);
+      this.say('SURVEY // Locker sealed. Stay quiet.', false, 3.0);
       this.composure = Math.min(100, this.composure + 4);
     }
   }
@@ -1943,16 +1932,17 @@ export class Game {
     this.pulseCooldown = PULSE_COOLDOWN;
     this.markerPingUntil = this.simNow + 9;
     const origin = this.camera.position.clone();
-    this.world.lidar.fire(origin, this.simNow);
+    this.world.pulse.fire(origin, this.simNow);
+    this.world.triggerPulseFlash(origin);
     audio.pulse();
     if (!this.settings.reducedMotion) this.player.addTrauma(0.1);
-    this.screenFlash = Math.max(this.screenFlash, 0.26);
+    this.screenFlash = Math.max(this.screenFlash, 0.2);
     this.pingDiscoveries();
-    // The pulse measures the room the player stands in first, then every room reachable within five
-    // walkable tiles (about 16 m) through doors and corridors. Pulsing inside a room never leaves it unmeasured.
+    // The pulse maps the room the player stands in first, then every room reachable within five
+    // walkable tiles (about 16 m) through doors and corridors. Pulsing inside a room never leaves it unmapped.
     this.surveyReachableRooms(this.player, 5);
     if (this.still) {
-      this.still.repel(origin, this.world, this.world.lidar, this.simNow, this.player);
+      this.still.repel(origin, this.world, this.world.pulse, this.simNow, this.player);
     }
     if (this.player) this.player.applyCamera(0, this.simNow);
   }
@@ -2310,28 +2300,28 @@ export class Game {
       }
       if (best <= maxTiles) reached.push(r);
     }
-    // The room under the player gets the toast, comms line and scanner chirp; other reached rooms are
+    // The room under the player gets the toast, comms line and survey chirp; other reached rooms are
     // stored silently and summarised in one line, so a pulse never reports a neighbour as the room you are in.
     const current = w.roomAt(from.x, from.z);
     reached.sort((a, b) => (a.id === current?.id ? -1 : b.id === current?.id ? 1 : 0) || a.id - b.id);
     let extra = 0;
-    let extraPoints = 0;
+    let extraArea = 0;
     for (const r of reached) {
       if (current && r.id === current.id) {
         this.markRoomSurveyed(r);
       } else if (!w.isRoomSurveyed(r.id)) {
         this.markRoomSurveyed(r, true);
         extra++;
-        extraPoints += w.roomPointStats(r.id).persistent;
+        extraArea += w.roomSurveyStats(r.id).areaM2;
       }
     }
     if (extra > 0) {
-      this.say(`SCANNER // +${extra} ADJACENT ROOM${extra === 1 ? '' : 'S'} MAPPED · ${extraPoints.toLocaleString('en-US')} RETURNS`, false, 3.0);
+      this.say(`SURVEY // +${extra} ADJACENT ROOM${extra === 1 ? '' : 'S'} MAPPED · ${extraArea.toFixed(0)} M² FLOOR`, false, 3.0);
     }
     return reached;
   }
 
-  /** Room visits, scanner surveys and authored one-shot room events. */
+  /** Room visits, field surveys and authored one-shot room events. */
   private updateRooms(dt: number): void {
     const L = this.layout;
     const p = this.player;
@@ -2390,15 +2380,15 @@ export class Game {
     const world = this.world;
     if (!world) return;
     if (world.isRoomSurveyed(room.id)) return;
-    // World owns the survey state: it stores the persistent cloud points (they never decay
-    // and survive quality changes) and is the one set read by HUD, map, labels and debug.
+    // World owns the survey state (permanent, survives quality changes) and is the one set
+    // read by HUD, map, labels and debug.
     const stats = world.surveyRoom(room.id);
     this.discovered.add(`room:${room.id}`);
     if (silent) return;
-    this.say(`SCANNER // ${room.name.toUpperCase()} MAPPED · ${stats.persistent.toLocaleString('en-US')} RETURNS`, false, 3.4);
+    this.say(`SURVEY // ${room.name.toUpperCase()} MAPPED · ${stats.areaM2.toFixed(0)} M² FLOOR`, false, 3.4);
     this.ui.toast(`${room.name.toUpperCase()} · MEASURED`, 2.2);
     audio.scanLock();
-    // No random reveal scare here: scares belong to the tension cycle, not to the scanner.
+    // No random reveal scare here: scares belong to the tension cycle, not to the survey.
   }
 
   private runThemeEvent(room: Room): void {
@@ -2567,7 +2557,7 @@ export class Game {
     this.forcedGlitch = 1;
     audio.scream((this.runRng() - 0.5) * 1.2);
     audio.jumpscareHit((this.runRng() - 0.5) * 0.8);
-    this.say(`SCANNER // CONTACT. COMPOSURE −${dmg}%.`, true, 2.8);
+    this.say(`SURVEY // CONTACT. COMPOSURE −${dmg}%.`, true, 2.8);
     this.ui.toast(`ATTACK · COMPOSURE −${dmg}`, 2.6);
     const room = this.world?.roomAt(this.player?.x ?? 0, this.player?.z ?? 0);
     this.world?.forceLampFlicker(room?.id ?? -1, this.simNow, 1.1);
@@ -2587,7 +2577,7 @@ export class Game {
   }
 
   private onStillChaseStart(): void {
-    this.say('SCANNER // Subject is closing. Keep it observed or break line of sight.', true, 3.4);
+    this.say('SURVEY // Subject is closing. Keep it observed or break line of sight.', true, 3.4);
     this.ui.toast('IT IS CLOSING', 2.2);
     audio.radioBurst(0.4);
     audio.growl(0.3, 0.11);
@@ -3127,7 +3117,7 @@ export class Game {
       return { label: 'SIGNAL LOST', detail: 'Composure reached zero.', progress: 1 };
     }
     if (!this.breakerOn) {
-      return { label: 'FIND THE DISTRIBUTION BOARD', detail: 'Search the utility room. Press Q to pulse the scanner.', progress: 0 };
+      return { label: 'FIND THE DISTRIBUTION BOARD', detail: 'Search the utility room. Press Q to fire a field pulse.', progress: 0 };
     }
     if (done < 3) {
       return {
@@ -3183,7 +3173,7 @@ export class Game {
     const still = this.still;
     if (still && still.active && still.stalkLevel >= 1 && this.world) {
       const pos = new THREE.Vector3(still.x, 1.4, still.z);
-      if (this.world.lidar.isRecentlyScanned(pos, this.simNow)) add(still.x, still.z, 'RETURN', 'red');
+      if (this.world.pulse.isPulseTouched(pos, this.simNow)) add(still.x, still.z, 'SIGNAL', 'red');
     }
     return out;
   }
@@ -3226,7 +3216,7 @@ export class Game {
     const c = this.composure;
     const composureNote = c < 25 ? 'CRITICAL' : c < 55 ? 'SHAKEN' : c < 80 ? 'STEADY' : 'STABLE';
     const archiveLabel = this.coreTaken ? 'CORE TAKEN' : this.archiveUnlocked ? 'OPEN' : this.codeFound ? 'CODE HELD' : 'SEALED';
-    const pulseActive = !!(this.world && this.world.lidar.pulse.active);
+    const pulseActive = !!(this.world && this.world.pulse.pulse.active);
     const bearing = (((-p.yaw * 180) / Math.PI) % 360 + 360) % 360;
     void tune;
     return {
@@ -3350,8 +3340,8 @@ export class Game {
     }
 
     // Pulse ring.
-    if (world.lidar.pulse.active) {
-      const ring = world.lidar.pulse.radius;
+    if (world.pulse.pulse.active) {
+      const ring = world.pulse.pulse.radius;
       ctx.strokeStyle = 'rgba(140,243,255,0.35)';
       ctx.lineWidth = 1.5;
       ctx.beginPath();
@@ -3477,7 +3467,7 @@ export class Game {
 
   private say(line: string, priority = false, duration?: number): void {
     const idx = line.indexOf(' // ');
-    const speaker = idx >= 0 ? line.slice(0, idx) : 'SCANNER';
+    const speaker = idx >= 0 ? line.slice(0, idx) : 'SURVEY';
     const text = idx >= 0 ? line.slice(idx + 4) : line;
     const dur = duration ?? clamp(text.length * 0.052 + 2.0, 3.2, 6.2);
     this.ui.queueComms(speaker, text, dur, priority);
@@ -3698,7 +3688,8 @@ export class Game {
       composure: +this.composure.toFixed(1),
       torchOn: this.torchOn,
       pulseCooldown: +this.pulseCooldown.toFixed(2),
-      pulseActive: !!w?.lidar.pulse.active,
+      pulseActive: !!w?.pulse.pulse.active,
+      pulseFlash: +(w?.pulseFlashLevel ?? 0).toFixed(2),
       pulsesFired: this.pulsesFired,
       surveyed: w?.surveyedCount() ?? 0,
       surveyedRooms: w?.surveyedRoomIds() ?? [],
@@ -3742,17 +3733,18 @@ export class Game {
         active: this.scareActive,
         progress: +(clamp(this.scareClock / SCARE_DURATION, 0, 1)).toFixed(2),
       },
+      look: p ? p.lookStats : null,
       world: w
         ? {
-            points: w.pointSample.count,
             triangles: w.buildStats.triangles,
             colliders: w.buildStats.colliders,
             activeLights: w.activeLightCount,
+            activeShadowLights: w.activeShadowCount,
             ghosts: this.atmosphere?.activeGhostCount ?? 0,
             blackout: this.simNow < w.blackoutUntil,
-            roomPoints: (L?.rooms ?? []).map((r) => {
-              const st = w.roomPointStats(r.id);
-              return { id: r.id, name: r.name, total: st.total, persistent: st.persistent, surveyed: w.isRoomSurveyed(r.id) };
+            rooms: (L?.rooms ?? []).map((r) => {
+              const st = w.roomSurveyStats(r.id);
+              return { id: r.id, name: r.name, areaM2: st.areaM2, surveyed: w.isRoomSurveyed(r.id) };
             }),
           }
         : null,
@@ -3763,6 +3755,7 @@ export class Game {
         calls: this.lastRender.calls,
         triangles: this.lastRender.triangles,
         points: this.lastRender.points,
+        effects: this.postfx?.effects() ?? null,
       },
       perf: {
         fps: +this.perf.fps.toFixed(1),
@@ -3799,9 +3792,11 @@ export class Game {
           quality: this.settings.quality,
           pixelRatio: +(this.postfx?.pixelRatio ?? 1).toFixed(2),
           renderScale: this.renderScale,
-          points: this.world?.pointSample.count ?? 0,
           drawCalls: this.lastRender.calls,
           triangles: this.lastRender.triangles,
+          activeLights: this.world?.activeLightCount ?? 0,
+          shadowLights: this.world?.activeShadowCount ?? 0,
+          effects: this.postfx?.effects() ?? null,
           phase: this.phase,
         });
       };

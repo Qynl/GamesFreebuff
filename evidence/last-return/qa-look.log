@@ -1,0 +1,12 @@
+PASS pointer lock engages on start in headless Chromium
+PASS single 900 px spike is rejected · rejected 0 -> 1
+PASS rejected spike does not move the view · yaw 0.871 -> 0.871
+PASS vertical 700 px spike is rejected
+PASS normal 60 px move is accepted and queued · buffered 14.8 px
+PASS accepted move turns the view · yaw 0.871 -> 0.745
+PASS queue drains to zero after smoothing · buffered 0.00 px
+PASS burst queue is capped at 360 px · buffered 360.0 px
+PASS burst drains to zero through the smoothing queue · yaw 0.745 -> -0.011, buffered 0.00
+PASS lock loss clears the look queue · buffered was 120.0 px, now 0.0 px
+LOGS count=0
+FAILURES 0

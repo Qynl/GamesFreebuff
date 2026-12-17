@@ -1,4 +1,4 @@
-// High-quality screenshots of mapped rooms. Usage: LR_ROOMS=0,1,2,3 node scripts/qa-room-shots.mjs
+// Screenshots of mapped rooms. LR_Q=high for final evidence; LR_ROOMS=0,1,... for a subset. Usage: LR_ROOMS=0,1,2,3 node scripts/qa-room-shots.mjs
 // Each frame is checked for brightness in the central region; a black frame retries with the next vantage.
 import { openGame, snap, reportLogs } from './harness.mjs';
 import fs from 'node:fs';
@@ -6,7 +6,7 @@ import fs from 'node:fs';
 const OUT = process.env.LR_OUT || '../evidence/last-return';
 const only = (process.env.LR_ROOMS || '0,1,2,3,4,5,6,7,8').split(',').map(Number);
 const { browser, page, logs } = await openGame({
-  params: 'adaptive=0&mute=1&seed=BLACKWATER-01&quality=high',
+  params: `adaptive=0&mute=1&seed=BLACKWATER-01&quality=${process.env.LR_Q || 'high'}`,
   width: 1152,
   height: 648,
 });
@@ -71,10 +71,10 @@ for (const id of only) {
     }
     fs.writeFileSync(`${OUT}/${name}.png`, buf);
     const s = await snap(page);
-    const pts = await page.evaluate((rid) => window.__LR.debug.roomPoints(rid), id);
+    const pts = await page.evaluate((rid) => window.__LR.debug.roomSurvey(rid), id);
     const pos = s.position;
     console.log(
-      `SHOT ${name} · ${r.name} · ${r.theme}/${r.shape}/${r.feature} h=${r.ceiling} · points ${pts.total} persistent ${pts.persistent} · HUD "${(await page.textContent('#hud-room')) || ''}" · vantage ${attempt} (${pos?.x}, ${pos?.z}) · luminance ${lum}`,
+      `SHOT ${name} · ${r.name} · ${r.theme}/${r.shape}/${r.feature} h=${r.ceiling} · area ${pts.areaM2} m² surveyed=${pts.mapped} · HUD "${(await page.textContent('#hud-room')) || ''}" · vantage ${attempt} (${pos?.x}, ${pos?.z}) · luminance ${lum}`,
     );
     done = true;
   }

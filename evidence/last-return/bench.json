@@ -1,5 +1,5 @@
 {
-  "capturedAt": "2026-12-16T16:29:04.189Z",
+  "capturedAt": "2026-12-17T20:55:05.353Z",
   "note": "Headless Chromium on this VM uses SwiftShader (CPU) WebGL2. Frame times are not representative of hardware GPUs. adaptive=0 fixes render scale.",
   "results": [
     {
@@ -8,109 +8,117 @@
       "gpu": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
       "bench": {
         "seconds": 4,
-        "frames": 17,
-        "fpsAvg": 4.1,
-        "avgFrameMs": 246.86,
-        "p95FrameMs": 1516.6,
-        "maxFrameMs": 1516.6,
+        "frames": 6,
+        "fpsAvg": 1.1,
+        "avgFrameMs": 935.08,
+        "p95FrameMs": 1916.6,
+        "maxFrameMs": 1916.6,
         "quality": "low",
-        "pixelRatio": 0.8,
+        "pixelRatio": 0.82,
         "renderScale": 1,
-        "points": 29429,
         "drawCalls": 142,
-        "triangles": 91195,
+        "triangles": 93475,
+        "activeLights": 8,
+        "shadowLights": 0,
+        "effects": {
+          "ao": false,
+          "bloom": 0.16,
+          "halation": 0,
+          "fxaa": true,
+          "sharpness": 0.16,
+          "dpr": 0.82
+        },
         "phase": "playing"
       },
       "snapshot": {
         "render": {
           "quality": "low",
-          "pixelRatio": 0.8,
+          "pixelRatio": 0.82,
           "renderScale": 1,
           "calls": 142,
-          "triangles": 91195,
-          "points": 29979
+          "triangles": 93475,
+          "points": 0,
+          "effects": {
+            "ao": false,
+            "bloom": 0.16,
+            "halation": 0,
+            "fxaa": true,
+            "sharpness": 0.16,
+            "dpr": 0.82
+          }
         },
         "world": {
-          "points": 29429,
           "triangles": 48920,
           "colliders": 75,
-          "activeLights": 5,
+          "activeLights": 8,
+          "activeShadowLights": 0,
           "ghosts": 0,
           "blackout": false,
-          "roomPoints": [
+          "rooms": [
             {
               "id": 0,
               "name": "Hydroponics",
-              "total": 4055,
-              "persistent": 0,
+              "areaM2": 399.4,
               "surveyed": false
             },
             {
               "id": 1,
               "name": "Staff Quarters",
-              "total": 3853,
-              "persistent": 0,
+              "areaM2": 286.7,
               "surveyed": false
             },
             {
               "id": 2,
               "name": "Power & Bus",
-              "total": 2341,
-              "persistent": 0,
+              "areaM2": 163.8,
               "surveyed": false
             },
             {
               "id": 3,
               "name": "Reliquary",
-              "total": 2801,
-              "persistent": 0,
+              "areaM2": 225.3,
               "surveyed": false
             },
             {
               "id": 4,
               "name": "Bunk Room",
-              "total": 3255,
-              "persistent": 0,
+              "areaM2": 358.4,
               "surveyed": false
             },
             {
               "id": 5,
               "name": "Ward C",
-              "total": 2445,
-              "persistent": 0,
+              "areaM2": 174.1,
               "surveyed": false
             },
             {
               "id": 6,
               "name": "Sealed Archive",
-              "total": 3141,
-              "persistent": 0,
+              "areaM2": 225.3,
               "surveyed": false
             },
             {
               "id": 7,
               "name": "Intake · Lift",
-              "total": 3286,
-              "persistent": 3286,
+              "areaM2": 266.2,
               "surveyed": true
             },
             {
               "id": 8,
               "name": "Cistern",
-              "total": 3723,
-              "persistent": 0,
+              "areaM2": 399.4,
               "surveyed": false
             }
           ]
         },
         "perf": {
           "fps": 1.1,
-          "p95FrameMs": 700,
+          "p95FrameMs": 933.3,
           "windows": [
-            19.5,
-            1.5,
-            1.4,
-            1.2,
+            1.7,
+            1,
+            1.1,
+            1.1,
             1.1
           ]
         }
@@ -123,17 +131,26 @@
       "gpu": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
       "bench": {
         "seconds": 4,
-        "frames": 6,
-        "fpsAvg": 1.3,
-        "avgFrameMs": 771.27,
-        "p95FrameMs": 1333.3,
-        "maxFrameMs": 1333.3,
+        "frames": 3,
+        "fpsAvg": 0.6,
+        "avgFrameMs": 1696.7,
+        "p95FrameMs": 2783.1,
+        "maxFrameMs": 2783.1,
         "quality": "medium",
         "pixelRatio": 1,
         "renderScale": 1,
-        "points": 41237,
         "drawCalls": 143,
-        "triangles": 91197,
+        "triangles": 93877,
+        "activeLights": 8,
+        "shadowLights": 0,
+        "effects": {
+          "ao": false,
+          "bloom": 0.26,
+          "halation": 0.42,
+          "fxaa": true,
+          "sharpness": 0.24,
+          "dpr": 1
+        },
         "phase": "playing"
       },
       "snapshot": {
@@ -142,91 +159,86 @@
           "pixelRatio": 1,
           "renderScale": 1,
           "calls": 143,
-          "triangles": 91197,
-          "points": 41987
+          "triangles": 93877,
+          "points": 0,
+          "effects": {
+            "ao": false,
+            "bloom": 0.26,
+            "halation": 0.42,
+            "fxaa": true,
+            "sharpness": 0.24,
+            "dpr": 1
+          }
         },
         "world": {
-          "points": 41237,
           "triangles": 48920,
           "colliders": 75,
-          "activeLights": 5,
+          "activeLights": 8,
+          "activeShadowLights": 0,
           "ghosts": 0,
           "blackout": false,
-          "roomPoints": [
+          "rooms": [
             {
               "id": 0,
               "name": "Hydroponics",
-              "total": 5670,
-              "persistent": 0,
+              "areaM2": 399.4,
               "surveyed": false
             },
             {
               "id": 1,
               "name": "Staff Quarters",
-              "total": 5383,
-              "persistent": 0,
+              "areaM2": 286.7,
               "surveyed": false
             },
             {
               "id": 2,
               "name": "Power & Bus",
-              "total": 3297,
-              "persistent": 0,
+              "areaM2": 163.8,
               "surveyed": false
             },
             {
               "id": 3,
               "name": "Reliquary",
-              "total": 3917,
-              "persistent": 0,
+              "areaM2": 225.3,
               "surveyed": false
             },
             {
               "id": 4,
               "name": "Bunk Room",
-              "total": 4582,
-              "persistent": 0,
+              "areaM2": 358.4,
               "surveyed": false
             },
             {
               "id": 5,
               "name": "Ward C",
-              "total": 3420,
-              "persistent": 0,
+              "areaM2": 174.1,
               "surveyed": false
             },
             {
               "id": 6,
               "name": "Sealed Archive",
-              "total": 4387,
-              "persistent": 0,
+              "areaM2": 225.3,
               "surveyed": false
             },
             {
               "id": 7,
               "name": "Intake · Lift",
-              "total": 4590,
-              "persistent": 4590,
+              "areaM2": 266.2,
               "surveyed": true
             },
             {
               "id": 8,
               "name": "Cistern",
-              "total": 5225,
-              "persistent": 0,
+              "areaM2": 399.4,
               "surveyed": false
             }
           ]
         },
         "perf": {
-          "fps": 0.8,
-          "p95FrameMs": 1250,
+          "fps": 4.7,
+          "p95FrameMs": 99.9,
           "windows": [
-            10,
-            1.1,
-            0.8,
-            1.2,
-            0.8
+            4.7
           ]
         }
       },
@@ -239,16 +251,25 @@
       "bench": {
         "seconds": 4,
         "frames": 3,
-        "fpsAvg": 0.7,
-        "avgFrameMs": 1356.27,
-        "p95FrameMs": 4066.5,
-        "maxFrameMs": 4066.5,
+        "fpsAvg": 0.5,
+        "avgFrameMs": 1856.23,
+        "p95FrameMs": 4633.1,
+        "maxFrameMs": 4633.1,
         "quality": "high",
         "pixelRatio": 1,
         "renderScale": 1,
-        "points": 58120,
-        "drawCalls": 492,
-        "triangles": 286642,
+        "drawCalls": 528,
+        "triangles": 375770,
+        "activeLights": 9,
+        "shadowLights": 1,
+        "effects": {
+          "ao": true,
+          "bloom": 0.34,
+          "halation": 0.6,
+          "fxaa": true,
+          "sharpness": 0.24,
+          "dpr": 1.35
+        },
         "phase": "playing"
       },
       "snapshot": {
@@ -256,88 +277,88 @@
           "quality": "high",
           "pixelRatio": 1,
           "renderScale": 1,
-          "calls": 492,
-          "triangles": 286642,
-          "points": 118220
+          "calls": 528,
+          "triangles": 375770,
+          "points": 0,
+          "effects": {
+            "ao": true,
+            "bloom": 0.34,
+            "halation": 0.6,
+            "fxaa": true,
+            "sharpness": 0.24,
+            "dpr": 1.35
+          }
         },
         "world": {
-          "points": 58120,
           "triangles": 48920,
           "colliders": 75,
-          "activeLights": 5,
+          "activeLights": 9,
+          "activeShadowLights": 1,
           "ghosts": 0,
           "blackout": false,
-          "roomPoints": [
+          "rooms": [
             {
               "id": 0,
               "name": "Hydroponics",
-              "total": 7998,
-              "persistent": 0,
+              "areaM2": 399.4,
               "surveyed": false
             },
             {
               "id": 1,
               "name": "Staff Quarters",
-              "total": 7593,
-              "persistent": 0,
+              "areaM2": 286.7,
               "surveyed": false
             },
             {
               "id": 2,
               "name": "Power & Bus",
-              "total": 4646,
-              "persistent": 0,
+              "areaM2": 163.8,
               "surveyed": false
             },
             {
               "id": 3,
               "name": "Reliquary",
-              "total": 5508,
-              "persistent": 0,
+              "areaM2": 225.3,
               "surveyed": false
             },
             {
               "id": 4,
               "name": "Bunk Room",
-              "total": 6471,
-              "persistent": 0,
+              "areaM2": 358.4,
               "surveyed": false
             },
             {
               "id": 5,
               "name": "Ward C",
-              "total": 4827,
-              "persistent": 0,
+              "areaM2": 174.1,
               "surveyed": false
             },
             {
               "id": 6,
               "name": "Sealed Archive",
-              "total": 6171,
-              "persistent": 0,
+              "areaM2": 225.3,
               "surveyed": false
             },
             {
               "id": 7,
               "name": "Intake · Lift",
-              "total": 6481,
-              "persistent": 6481,
+              "areaM2": 266.2,
               "surveyed": true
             },
             {
               "id": 8,
               "name": "Cistern",
-              "total": 7335,
-              "persistent": 0,
+              "areaM2": 399.4,
               "surveyed": false
             }
           ]
         },
         "perf": {
-          "fps": 13,
-          "p95FrameMs": 100,
+          "fps": 1.1,
+          "p95FrameMs": 966.6,
           "windows": [
-            13
+            1,
+            1.1
           ]
         }
       },

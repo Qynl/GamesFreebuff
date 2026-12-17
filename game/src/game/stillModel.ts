@@ -3,7 +3,7 @@
  * The body is one continuous implicit skin (signed distance field, smooth-blended, meshed with
  * surface nets) and skinned to a small bone rig, so shoulders, neck, hips, elbows and knees are
  * fused organic tissue instead of separate parts. Everything is generated in code: mottled wet
- * skin maps, vertex AO in creases, fresnel rim, noise-perturbed vertices and surface cloud points.
+ * skin maps, vertex AO in creases, a pale wet rim and noise-perturbed vertices.
  */
 
 import * as THREE from 'three';
@@ -27,7 +27,6 @@ export interface StillRig {
   kneeR: THREE.Bone;
   bodyMat: THREE.MeshPhysicalMaterial;
   eyeMat: THREE.MeshStandardMaterial;
-  cloudMat: THREE.ShaderMaterial;
   setTime(now: number): void;
   setCloud(opacity: number, colorHex: number): void;
   setShimmer(v: number): void;
@@ -36,7 +35,7 @@ export interface StillRig {
 }
 
 export interface StillRigOptions {
-  /** Multiplier for surface cloud point counts. */
+  /** Kept for call-site compatibility (mesh is always full resolution). */
   density?: number;
   /** Brighter rim defaults for the jumpscare rig. */
   jumpscare?: boolean;
@@ -948,7 +947,6 @@ function hLocal(l: V3): V3 {
 
 export function createStillRig(seed: number, opts: StillRigOptions = {}): StillRig {
   const rng = mulberry32(seed ^ 0x57a11);
-  const density = opts.density ?? 1;
   const maps = skinMaps();
   const body = buildBody();
 
@@ -956,22 +954,29 @@ export function createStillRig(seed: number, opts: StillRigOptions = {}): StillR
     uStillTime: { value: 0 },
     uStillShimmer: { value: 0 },
     uStillRim: { value: opts.jumpscare ? 1.15 : 0.95 },
-    uStillRimColor: { value: new THREE.Color(0x7fd3e6) },
+    uStillRimColor: { value: new THREE.Color(0x93c9d2) },
+    uStillCloud: { value: 0 },
+    uStillCloudColor: { value: new THREE.Color(0x86e8ff) },
   };
 
   const bodyMat = new THREE.MeshPhysicalMaterial({
     map: maps.map,
     bumpMap: maps.bump,
-    bumpScale: 0.5,
+    bumpScale: 0.72,
     roughnessMap: maps.rough,
     roughness: 1.0,
-    color: 0x8a9086,
+    color: 0xa9aea3,
     metalness: 0.0,
-    specularIntensity: 0.22,
-    clearcoat: 0.0,
+    specularIntensity: 0.55,
+    clearcoat: 0.32,
+    clearcoatRoughness: 0.36,
+    sheen: 0.35,
+    sheenColor: new THREE.Color(0x9fb4ad),
+    sheenRoughness: 0.55,
     vertexColors: true,
     emissive: new THREE.Color(0x000000),
     emissiveIntensity: 0.0,
+    envMapIntensity: 1.0,
   });
   bodyMat.onBeforeCompile = (shader) => {
     const u = shader.uniforms as Record<string, THREE.IUniform>;
@@ -979,6 +984,8 @@ export function createStillRig(seed: number, opts: StillRigOptions = {}): StillR
     u.uStillShimmer = uniforms.uStillShimmer;
     u.uStillRim = uniforms.uStillRim;
     u.uStillRimColor = uniforms.uStillRimColor;
+    u.uStillCloud = uniforms.uStillCloud;
+    u.uStillCloudColor = uniforms.uStillCloudColor;
     shader.vertexShader =
       'uniform float uStillTime;\nuniform float uStillShimmer;\n' +
       shader.vertexShader.replace(
@@ -989,17 +996,20 @@ export function createStillRig(seed: number, opts: StillRigOptions = {}): StillR
          transformed += objectNormal * ((stillN1 * 0.012 + stillN2 * 0.0045) * (0.5 + uStillShimmer * 1.15));`,
       );
     shader.fragmentShader =
-      'uniform float uStillTime;\nuniform float uStillShimmer;\nuniform float uStillRim;\nuniform vec3 uStillRimColor;\n' +
+      'uniform float uStillTime;\nuniform float uStillShimmer;\nuniform float uStillRim;\nuniform vec3 uStillRimColor;\nuniform float uStillCloud;\nuniform vec3 uStillCloudColor;\n' +
       shader.fragmentShader.replace(
         '#include <emissivemap_fragment>',
         `#include <emissivemap_fragment>
          vec3 stillView = normalize(vViewPosition);
          float stillFres = pow(1.0 - clamp(abs(dot(normalize(normal), stillView)), 0.0, 1.0), 3.2);
          float stillScan = 0.84 + 0.16 * sin(stillView.y * 42.0 + uStillTime * 2.6);
-         totalEmissiveRadiance += uStillRimColor * stillFres * uStillRim * stillScan * (0.085 + uStillShimmer * 0.17);`,
+         // Pale rim like wet skin catching a torch. When the pulse touches it the whole
+         // silhouette glows faintly from within instead of drawing dots on the surface.
+         totalEmissiveRadiance += uStillRimColor * stillFres * uStillRim * stillScan * (0.1 + uStillShimmer * 0.16);
+         totalEmissiveRadiance += uStillCloudColor * (stillFres * 0.62 + 0.05) * uStillCloud * (0.78 + 0.22 * stillScan);`,
       );
   };
-  bodyMat.customProgramCacheKey = () => 'stillSkinV3';
+  bodyMat.customProgramCacheKey = () => 'stillSkinV4';
 
   // Dead, dim eyes: dark rough sclera and a low-gloss cloudy iris so strong light cannot blow them into white rings.
   const eyeMat = new THREE.MeshStandardMaterial({
@@ -1020,49 +1030,6 @@ export function createStillRig(seed: number, opts: StillRigOptions = {}): StillR
   const teethMat = new THREE.MeshStandardMaterial({ color: 0x7a7259, roughness: 0.62, metalness: 0.0 });
   const gumMat = new THREE.MeshStandardMaterial({ color: 0x3a1e1e, roughness: 0.78, metalness: 0.0 });
   const tongueMat = new THREE.MeshStandardMaterial({ color: 0x341b1c, roughness: 0.8, metalness: 0.0 });
-
-  const cloudUniforms = {
-    uTime: uniforms.uStillTime,
-    uOpacity: { value: 0 },
-    uColor: { value: new THREE.Color(0x86e8ff) },
-    uSize: { value: 0.02 },
-    uScale: { value: 480 },
-    uShimmer: uniforms.uStillShimmer,
-  };
-  const cloudMat = new THREE.ShaderMaterial({
-    uniforms: cloudUniforms,
-    transparent: true,
-    depthWrite: false,
-    depthTest: true,
-    blending: THREE.AdditiveBlending,
-    vertexShader: /* glsl */ `
-      attribute float aPhase;
-      uniform float uTime;
-      uniform float uSize;
-      uniform float uScale;
-      uniform float uOpacity;
-      uniform float uShimmer;
-      varying float vA;
-      void main() {
-        vec4 mv = modelViewMatrix * vec4(position, 1.0);
-        gl_Position = projectionMatrix * mv;
-        float tw = 0.55 + 0.45 * sin(uTime * (2.1 + aPhase * 3.2) + aPhase * 41.0);
-        float size = uSize * (1.0 + uShimmer * 0.55 * tw) * (0.72 + 0.46 * tw);
-        gl_PointSize = clamp(size * uScale / max(0.32, -mv.z), 1.0, 6.0);
-        vA = uOpacity * (0.24 + 0.46 * smoothstep(0.35, 1.0, tw));
-      }
-    `,
-    fragmentShader: /* glsl */ `
-      uniform vec3 uColor;
-      varying float vA;
-      void main() {
-        vec2 c = gl_PointCoord - 0.5;
-        float d = length(c);
-        float a = smoothstep(0.5, 0.06, d);
-        gl_FragColor = vec4(uColor * (0.85 + 0.35 * (1.0 - d)), a * vA);
-      }
-    `,
-  });
 
   const root = new THREE.Group();
   root.name = 'TheStill';
@@ -1114,7 +1081,6 @@ export function createStillRig(seed: number, opts: StillRigOptions = {}): StillR
   root.updateMatrixWorld(true);
   const skeleton = new THREE.Skeleton(bones);
   skinned.bind(skeleton);
-  const boneInv = skeleton.boneInverses;
 
   // ---- Fingers (merged tapered segments on each hand bone) ----
   const makeFingers = (a: typeof ARM_L | typeof ARM_R, hand: THREE.Bone): THREE.Mesh => {
@@ -1218,49 +1184,6 @@ export function createStillRig(seed: number, opts: StillRigOptions = {}): StillR
   const tongueP = hLocal([0.004, -0.072, 0.072]);
   attachToBone(jaw, JAW_REST, [ell(0.022, 0.008, 0.034, tongueP[0], tongueP[1], tongueP[2], [0.2, 0, 0], 12)], tongueMat);
 
-  // ---- Surface point clouds, parented to the bone that owns each point ----
-  const cloudTotal = Math.round(2000 * density);
-  const vcount = body.positions.length / 3;
-  const cloudBins: Array<{ pos: number[]; phase: number[] }> = bones.map(() => ({ pos: [], phase: [] }));
-  for (let n = 0; n < cloudTotal; n++) {
-    const vi = Math.floor(rng() * vcount);
-    const x = body.positions[vi * 3];
-    const y = body.positions[vi * 3 + 1];
-    const z = body.positions[vi * 3 + 2];
-    const nx = body.normals[vi * 3];
-    const ny = body.normals[vi * 3 + 1];
-    const nz = body.normals[vi * 3 + 2];
-    const off = 0.01 + rng() * 0.024;
-    let wx = x + nx * off;
-    let wy = y + ny * off;
-    let wz = z + nz * off;
-    let bi = body.skinIndex[vi * 4];
-    if (body.skinWeight[vi * 4 + 1] > body.skinWeight[vi * 4]) bi = body.skinIndex[vi * 4 + 1];
-    const inv = boneInv[bi];
-    const e = inv.elements;
-    const lx = e[0] * wx + e[4] * wy + e[8] * wz + e[12];
-    const ly = e[1] * wx + e[5] * wy + e[9] * wz + e[13];
-    const lz = e[2] * wx + e[6] * wy + e[10] * wz + e[14];
-    // Keep only two decimals of precision in the cloud coordinates; the rest is jitter.
-    wx = lx;
-    wy = ly;
-    wz = lz;
-    cloudBins[bi].pos.push(wx, wy, wz);
-    cloudBins[bi].phase.push(rng());
-  }
-  bones.forEach((bone, bi) => {
-    const bin = cloudBins[bi];
-    if (bin.pos.length === 0) return;
-    const cg = new THREE.BufferGeometry();
-    cg.setAttribute('position', new THREE.BufferAttribute(new Float32Array(bin.pos), 3));
-    cg.setAttribute('aPhase', new THREE.BufferAttribute(new Float32Array(bin.phase), 1));
-    const pts = new THREE.Points(cg, cloudMat);
-    pts.frustumCulled = false;
-    pts.renderOrder = 5;
-    pts.visible = false;
-    bone.add(pts);
-  });
-
   const rig: StillRig = {
     root,
     torso,
@@ -1276,18 +1199,12 @@ export function createStillRig(seed: number, opts: StillRigOptions = {}): StillR
     kneeR,
     bodyMat,
     eyeMat,
-    cloudMat,
     setTime(now: number) {
       uniforms.uStillTime.value = now;
     },
     setCloud(opacity: number, colorHex: number) {
-      const o = Math.max(0, Math.min(1, opacity));
-      cloudUniforms.uOpacity.value = o;
-      cloudUniforms.uColor.value.setHex(colorHex);
-      const show = o > 0.015;
-      root.traverse((obj) => {
-        if ((obj as THREE.Points).isPoints) (obj as THREE.Points).visible = show;
-      });
+      uniforms.uStillCloud.value = Math.max(0, Math.min(1, opacity));
+      uniforms.uStillCloudColor.value.setHex(colorHex);
     },
     setShimmer(v: number) {
       uniforms.uStillShimmer.value = Math.max(0, Math.min(1.5, v));
@@ -1300,10 +1217,10 @@ export function createStillRig(seed: number, opts: StillRigOptions = {}): StillR
       const mats = new Set<THREE.Material>();
       root.traverse((obj) => {
         const m = obj as THREE.Mesh;
-        if ((m.isMesh || (obj as THREE.Points).isPoints) && m.geometry) geos.add(m.geometry);
+        if (m.isMesh && m.geometry) geos.add(m.geometry);
       });
       for (const g of geos) g.dispose();
-      for (const m of [bodyMat, eyeMat, eyeWhiteMat, voidMat, teethMat, gumMat, tongueMat, cloudMat]) mats.add(m);
+      for (const m of [bodyMat, eyeMat, eyeWhiteMat, voidMat, teethMat, gumMat, tongueMat]) mats.add(m);
       for (const m of mats) m.dispose();
       skeleton.dispose();
       root.removeFromParent();

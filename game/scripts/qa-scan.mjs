@@ -1,4 +1,4 @@
-// Scanner survey, room mapping, scripted apparition and scare variety QA.
+// Field survey, room mapping, scripted apparition and scare variety QA.
 // Usage: node scripts/qa-scan.mjs
 import { openGame, snap, reportLogs } from './harness.mjs';
 
@@ -33,7 +33,7 @@ const chapel = rooms.find((r) => r.theme === 'chapel');
 check('layout has hydro and chapel rooms', !!hydro && !!chapel, rooms.map((r) => r.theme).join(','));
 
 let s = await state();
-check('world point budget raised at low', s.world.points > 15000, `${s.world.points} points`);
+check('world geometry built with no point cloud', s.world.triangles > 20000 && s.render.points === 0 && s.world.activeLights >= 1, `triangles ${s.world.triangles}, points ${s.render.points}, lights ${s.world.activeLights}`);
 check('start room is measured', s.surveyed === 1 && s.surveyedRooms.length === 1, `surveyed ${s.surveyedRooms.join(',')}`);
 await waitSim(0.35);
 const hudRoom = await page.textContent('#hud-room');
@@ -52,7 +52,7 @@ check(
   hudHydro.toUpperCase().includes(hydro.name.toUpperCase()) && /· MEASURED/.test(hudHydro) && !/UNMEASURED/.test(hudHydro),
   hudHydro,
 );
-check('hydro pulse is active with returns', s.pulseActive === true && s.world.points > 15000, `pulse ${s.pulseActive}, ${s.world.points} points`);
+check('hydro pulse drives a real light flash', s.pulseActive === true && s.pulseFlash > 0 && s.render.points === 0, `pulse ${s.pulseActive}, flash ${s.pulseFlash}, points ${s.render.points}`);
 await waitSim(1.25);
 await page.evaluate((r) => window.__LR.teleport(r.wx, r.wz, 0), chapel);
 await waitSim(0.25);

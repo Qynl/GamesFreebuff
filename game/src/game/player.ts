@@ -5,6 +5,7 @@ import { TILE, Tile, tileAt } from './generator';
 import type { World } from './world';
 import type { Settings } from './save';
 import { clamp } from './rng';
+import { PointerLookGuard } from './lookGuard';
 
 const PLAYER_RADIUS = 0.34;
 const EYE_STAND = 1.68;
@@ -46,6 +47,7 @@ export class Player {
   private hidingPitch = 0;
   private readonly baseFov = 68;
   private readonly tmpF = new THREE.Vector3();
+  private readonly lookGuard = new PointerLookGuard();
   onFootstep: ((sprinting: boolean, crouching: boolean) => void) | null = null;
   onPointerLock: ((locked: boolean) => void) | null = null;
   private readonly listeners: Array<() => void> = [];
@@ -89,13 +91,14 @@ export class Player {
     });
     this.on(document, 'mousemove', (e) => {
       if (this.mouseLocked) {
-        this.addLook(e.movementX || 0, e.movementY || 0);
+        // Queue raw pointer-lock deltas; the guard drops post-lock jumps and spikes.
+        this.lookGuard.push(e.movementX || 0, e.movementY || 0, performance.now(), true);
       } else if (this.dragging) {
         const dx = e.clientX - this.lastMouseX;
         const dy = e.clientY - this.lastMouseY;
         this.lastMouseX = e.clientX;
         this.lastMouseY = e.clientY;
-        this.addLook(dx * 1.15, dy * 1.15);
+        this.lookGuard.push(dx * 1.15, dy * 1.15, performance.now(), false);
       }
     });
     this.on(this.canvas, 'mousedown', (e) => {
@@ -112,6 +115,8 @@ export class Player {
       const locked = document.pointerLockElement === this.canvas;
       if (locked !== this.mouseLocked) {
         this.mouseLocked = locked;
+        // Reset queued motion and ignore the first ghost events after lock engages.
+        this.lookGuard.setLocked(locked, performance.now());
         this.onPointerLock?.(locked);
       }
     });
@@ -128,14 +133,37 @@ export class Player {
     this.touchMove.y = 0;
     this.touchActive = false;
     this.dragging = false;
+    this.lookGuard.clear();
+  }
+
+  /** Pointer-lock diagnostics (QA): accepted/rejected events and queued pixels. */
+  get lookStats(): { accepted: number; rejected: number; buffered: number } {
+    const b = this.lookGuard.buffered;
+    return { accepted: this.lookGuard.acceptedCount, rejected: this.lookGuard.rejectedCount, buffered: Math.hypot(b.x, b.y) };
   }
 
   requestLock(): void {
+    const el = this.canvas as HTMLCanvasElement & {
+      requestPointerLock?: (options?: { unadjustedMovement?: boolean }) => Promise<void> | void;
+    };
+    if (!el.requestPointerLock) return;
+    const plain = (): void => {
+      try {
+        const res = el.requestPointerLock!() as unknown as Promise<void> | undefined;
+        if (res && typeof res.catch === 'function') res.catch(() => {});
+      } catch {
+        // Keyboard and drag-look fallback still work.
+      }
+    };
     try {
-      const res = this.canvas.requestPointerLock?.() as unknown as Promise<void> | undefined;
-      if (res && typeof res.catch === 'function') res.catch(() => {});
+      // Ask for raw, unaccelerated mouse input so fast turns stay linear. Browsers that do
+      // not support the option reject the promise (or throw); fall back to a plain request.
+      const res = el.requestPointerLock({ unadjustedMovement: true }) as unknown as Promise<void> | undefined;
+      if (res && typeof res.catch === 'function') {
+        res.catch(() => plain());
+      }
     } catch {
-      // Keyboard and drag-look fallback still work.
+      plain();
     }
   }
 
@@ -162,6 +190,12 @@ export class Player {
     }
   }
 
+  /** Consume queued, smoothed pointer-lock movement for this frame. */
+  private drainLook(dt: number): void {
+    const d = this.lookGuard.consume(dt, 28);
+    if (d.x !== 0 || d.y !== 0) this.addLook(d.x, d.y);
+  }
+
   setTouchMove(x: number, y: number): void {
     this.touchMove.x = clamp(x, -1, 1);
     this.touchMove.y = clamp(y, -1, 1);
@@ -173,7 +207,7 @@ export class Player {
   }
 
   addTouchLook(dx: number, dy: number): void {
-    this.addLook(dx * 1.25, dy * 1.25);
+    this.lookGuard.push(dx * 1.25, dy * 1.25, performance.now(), false);
   }
 
   addTrauma(amount: number): void {
@@ -181,6 +215,7 @@ export class Player {
   }
 
   teleport(x: number, z: number, yaw?: number): void {
+    this.lookGuard.clear();
     this.x = x;
     this.z = z;
     this.vx = 0;
@@ -197,6 +232,7 @@ export class Player {
     this.z = z;
     this.vx = 0;
     this.vz = 0;
+    this.lookGuard.clear();
     this.hidingYaw = yaw;
     this.hidingPitch = 0;
     this.yaw = yaw;
@@ -206,6 +242,7 @@ export class Player {
   }
 
   exitLocker(x: number, z: number, yaw = this.hidingYaw): void {
+    this.lookGuard.clear();
     this.hidden = false;
     this.x = x;
     this.z = z;
@@ -232,6 +269,8 @@ export class Player {
   }
 
   update(dt: number, world: World, time: number): void {
+    // Smooth queued mouse-look first so this frame's movement uses the new heading.
+    this.drainLook(dt);
     const k = this.keys;
     let ix = 0;
     let iz = 0;

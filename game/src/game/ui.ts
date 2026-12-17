@@ -255,7 +255,7 @@ export class GameUI {
     must('#title-site').innerHTML = `<b>${esc(info.siteName)}</b><span id="title-code">${esc(info.siteCode)}</span><span id="title-theme-line">${info.themes.map((t) => esc(THEME_LABEL[t])).join(' · ')} · ${info.roomCount} ROOMS</span>`;
     const caseNo = String(info.caseNumber).padStart(2, '0');
     must('#title-case').textContent = caseNo;
-    must('#boot-build').textContent = `CASE ${caseNo} · LIDAR RETURN SYSTEM`;
+    must('#boot-build').textContent = `CASE ${caseNo} · FIELD SURVEY SYSTEM`;
   }
 
   setTitleBest(bestLine: string): void {
@@ -697,10 +697,10 @@ export class GameUI {
       <button class="modal-x" type="button" data-action="close" aria-label="Close settings">×</button>
       <span class="modal-kicker">SYSTEM CONFIGURATION</span>
       <h2 class="modal-title">Field <em>settings</em></h2>
-      <p class="modal-lede">Tune the scanner. Changes apply immediately and are saved to this browser only.</p>
+      <p class="modal-lede">Tune the survey. Changes apply immediately and are saved to this browser only.</p>
       <div class="setting-list">
         <div class="setting-row">
-          <div class="setting-copy"><b>Render quality</b><span>Point cloud density, reflections and post-processing.</span></div>
+          <div class="setting-copy"><b>Render quality</b><span>Lighting, shadows, reflections and post-processing.</span></div>
           <div class="seg">${seg('quality', 'low', 'LOW')}${seg('quality', 'medium', 'MED')}${seg('quality', 'high', 'HIGH')}${seg('quality', 'ultra', 'ULTRA')}</div>
         </div>
         <div class="setting-row">
@@ -712,7 +712,7 @@ export class GameUI {
           <div class="setting-control"><input data-setting="hudScale" type="range" min="0.85" max="1.2" step="0.05" value="${s.hudScale}" aria-label="HUD scale"><output data-out="hudScale">${Math.round(s.hudScale * 100)}%</output></div>
         </div>
         <div class="setting-row">
-          <div class="setting-copy"><b>Master volume</b><span>Wind, drone, scanner and scares.</span></div>
+          <div class="setting-copy"><b>Master volume</b><span>Wind, drone, pulse and scares.</span></div>
           <div class="setting-control"><input data-setting="master" type="range" min="0" max="1" step="0.05" value="${s.master}" aria-label="Master volume"><output data-out="master">${Math.round(s.master * 100)}%</output></div>
         </div>
         <div class="setting-row">
@@ -787,7 +787,7 @@ export class GameUI {
             <dt><kbd>MOUSE</kbd></dt><dd>Look · click the scene to capture the mouse</dd>
             <dt><kbd>SHIFT</kbd></dt><dd>Sprint (loud, the Still hears you)</dd>
             <dt><kbd>C</kbd> / <kbd>CTRL</kbd></dt><dd>Crouch toggle / hold crouch</dd>
-            <dt><kbd>Q</kbd> / <kbd>RMB</kbd></dt><dd>Fire a LiDAR pulse (8% cell)</dd>
+            <dt><kbd>Q</kbd> / <kbd>RMB</kbd></dt><dd>Fire a field pulse (8% cell)</dd>
             <dt><kbd>F</kbd></dt><dd>Torch on / off (cell recovers when off)</dd>
             <dt><kbd>E</kbd> / <kbd>LMB</kbd></dt><dd>Interact, read, hold to use, leave locker</dd>
             <dt><kbd>M</kbd> / <kbd>TAB</kbd></dt><dd>Site map</dd>
@@ -796,7 +796,7 @@ export class GameUI {
           <h3 style="margin-top:18px">The Still</h3>
           <ol class="manual-rules">
             <li><b>It moves only while unobserved.</b> Keep it in the centre of your view and it freezes.</li>
-            <li><b>A pulse throws it back.</b> The wavefront is white-hot in the return; if it hits the shape, the Still is stunned and displaced.</li>
+            <li><b>A pulse throws it back.</b> The wave lights the room and stuns the Still when it touches the shape.</li>
             <li><b>The torch does nothing to it.</b> Light is for you, not for it.</li>
             <li><b>Hide in lockers.</b> It loses you unless it watched you climb in. Do not hide with it on top of you.</li>
             <li><b>Composure is your life.</b> Proximity and attacks drain it. Distance, beacons and caches restore it. At zero, the survey ends.</li>
@@ -946,7 +946,7 @@ export class GameUI {
         <div class="map-frame"><canvas id="map-canvas" width="720" height="720" aria-label="Generated floor plan"></canvas></div>
         <div class="map-side">
           <h3>${esc(info.siteName)}</h3>
-          <p>Every survey builds a different facility. Thick lines are measured walls. Rooms stay unnamed until the scanner maps them: fire a pulse inside a room, or hold position while the forward sweep resolves it.</p>
+          <p>Every survey builds a different facility. Thick lines are measured walls. Rooms stay unnamed until the field pulse maps them: fire a pulse inside a room, or hold position while the survey completes.</p>
           <ul class="map-list">
             <li><span>Current task</span><b>${esc(info.objective)}</b></li>
             <li><span>Archive</span><b>${esc(info.archive)}</b></li>

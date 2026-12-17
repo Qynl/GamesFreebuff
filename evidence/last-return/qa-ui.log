@@ -1,6 +1,6 @@
 PASS boot overlay hidden
 PASS title visible
-PASS boot case matches title case · CASE 08 · LIDAR RETURN SYSTEM / title 08
+PASS boot case matches title case · CASE 08 · FIELD SURVEY SYSTEM / title 08
 PASS field manual opens
 PASS settings opens
 PASS modal has accessible name · Field settings
@@ -18,7 +18,8 @@ PASS deep mode starts · deep
 PASS rebuild used low quality · low
 PASS pause opens
 PASS pause settings opens
-PASS quality switch rebuilds point cloud in place · low 29411 pts -> high 58065 pts
+PASS quality switch applies high-tier lighting effects in place · low ao=false shadowSpots=0 -> high ao=true shadowSpots=1, triangles 46312
+PASS no point cloud rendered on any quality tier · low 0 pts, high 0 pts
 PASS settings returns to pause
 PASS resume returns to play
 PASS return to title works

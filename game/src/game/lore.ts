@@ -95,7 +95,7 @@ export function noteContent(type: NoteType, code: string): NoteContent {
       return {
         kicker: 'MERIDIAN SURVEY · PROTOCOL 7C',
         title: 'Survey protocol',
-        body: 'Three beacons. One pulse at a time. Your LiDAR does not decorate the dark; it measures it. Whatever the return shows is there. Whatever it does not show is only late.\n\nKeep the scanner charged. Press Q or right mouse to fire a pulse. It costs 8% charge.',
+        body: 'Three beacons. One pulse at a time. Your field emitter does not decorate the dark; it wakes it. Whatever the pulse touches is there. Whatever it misses is only late.\n\nKeep the cell charged. Press Q or right mouse to fire a pulse. It costs 8% charge.',
       };
     case 'history':
       return {
@@ -157,12 +157,12 @@ export const ECHO_CONTENT: Record<Theme, EchoContent> = {
   lab: {
     title: 'Subject Nine',
     prompt: 'Touch the specimen log',
-    log: 'The tank is dry. The scanner says something inside is breathing. Three slow returns. Then one that is too tall.',
+    log: 'The tank is dry. The field meter says something inside is breathing. Three slow pulses back. Then one that is too tall.',
   },
   hydro: {
     title: 'Root Memory',
     prompt: 'Listen at the planter',
-    log: 'Every vine in the bed bends toward your scanner. When the pulse dies, they stay bent toward you.',
+    log: 'Every vine in the bed bends toward your light. When the pulse dies, they stay bent toward you.',
   },
   dorm: {
     title: 'Lullaby',
@@ -194,7 +194,7 @@ export const COMMS = {
   beacon: [
     [
       'MARA · CONTROL // Beacon one aligned. Keep it measured.',
-      'MARA · CONTROL // It has noticed you. Charge is restored to your scanner.',
+      'MARA · CONTROL // It has noticed you. Charge is restored to your field unit.',
     ],
     [
       'MARA · CONTROL // Beacon two aligned. Your signal is doubling.',
@@ -205,16 +205,16 @@ export const COMMS = {
       'MARA · CONTROL // Get to the entry lift. Do not stop for anything.',
     ],
   ],
-  noPower: ['SCANNER // Beacon has no bus power. Find the distribution board.'],
-  lowBattery: ['SCANNER // Charge critical. Turn off the torch. Let the cell recover.'],
-  lowComposure: ['SCANNER // Pulse irregular. Get distance. Breathe.'],
-  hidden: ['SCANNER // Locker sealed. Stay quiet.'],
-  archiveOpen: ['SCANNER // Archive pressure released. Core returned on your next scan.'],
-  noCode: ['SCANNER // Keypad locked. The four-digit code is written on a field note.'],
-  wrongCode: ['SCANNER // Code refused. The keypad chirp carried.'],
-  seeStill: ['SCANNER // Unmatched return. Shape: humanoid. Subject is observed.'],
-  pulseStun: ['SCANNER // Return disrupted. Subject displaced.'],
-  liftLocked: ['SCANNER // Extraction lift interlocked until three beacons are aligned.'],
+  noPower: ['SURVEY // Beacon has no bus power. Find the distribution board.'],
+  lowBattery: ['SURVEY // Charge critical. Turn off the torch. Let the cell recover.'],
+  lowComposure: ['SURVEY // Pulse irregular. Get distance. Breathe.'],
+  hidden: ['SURVEY // Locker sealed. Stay quiet.'],
+  archiveOpen: ['SURVEY // Archive pressure released. Core returned on your next pulse.'],
+  noCode: ['SURVEY // Keypad locked. The four-digit code is written on a field note.'],
+  wrongCode: ['SURVEY // Code refused. The keypad chirp carried.'],
+  seeStill: ['SURVEY // Unmatched return. Shape: humanoid. Subject is observed.'],
+  pulseStun: ['SURVEY // Return disrupted. Subject displaced.'],
+  liftLocked: ['SURVEY // Extraction lift interlocked until three beacons are aligned.'],
   extraction: ['MARA · CONTROL // Lift rising. Do not look back through the glass.'],
 } as const;
 
@@ -236,12 +236,12 @@ export const WHISPERS = [
 export const GHOST_HUD = [
   '[RETURN 041] NOT IN MANIFEST',
   'COUNT AGAIN',
-  'STOP SCANNING THE WALLS',
+  'STOP MEASURING THE WALLS',
   'YOU ARE NOT THE FIRST SURVEYOR',
   'IT IS IN THE ROOM YOU JUST LEFT',
   'THE LIFT REMEMBERS YOU',
   'ROOM 0 DOES NOT EXIST',
-  'THE SCANNER IS COUNTING YOU',
+  'THE FIELD IS COUNTING YOU',
 ];
 
 export const ENDINGS = {
@@ -261,7 +261,7 @@ export const ENDINGS = {
     code: 'ENDING 03 / 03',
     title: 'Last Return',
     tag: 'You carried the core out. The next survey will look back.',
-    note: 'The lift reaches the surface. Your scanner wakes on its own and measures the room behind you. It reads you twice.',
+    note: 'The lift reaches the surface. The field unit wakes on its own and sweeps the room behind you. It reads you twice.',
   },
 } as const;
 
@@ -292,34 +292,34 @@ const THEME_EVENT_LINES: Record<Theme, string[]> = {
     'INTERCOM // We counted nine rooms. The plan shows eight.',
   ],
   lab: [
-    'SCANNER // Three impacts. Glass, or bone. Not yours.',
-    'SCANNER // The specimen log has a new entry in your handwriting.',
-    'SCANNER // Cold room pressure rising. The door is already open.',
-    'SCANNER // Sample nine is breathing in time with you.',
+    'SURVEY // Three impacts. Glass, or bone. Not yours.',
+    'SURVEY // The specimen log has a new entry in your handwriting.',
+    'SURVEY // Cold room pressure rising. The door is already open.',
+    'SURVEY // Sample nine is breathing in time with you.',
   ],
   hydro: [
-    'SCANNER // The growth moved against the fan. There is no wind.',
-    'SCANNER // Nutrient pump running dry. Something is drinking.',
-    'SCANNER // Every vine has turned toward your scanner.',
-    'SCANNER // Roots found a pipe that is not on the plan.',
+    'SURVEY // The growth moved against the fan. There is no wind.',
+    'SURVEY // Nutrient pump running dry. Something is drinking.',
+    'SURVEY // Every vine has turned toward your pulse.',
+    'SURVEY // Roots found a pipe that is not on the plan.',
   ],
   dorm: [
-    'SCANNER // A music box, winding down. The bunks are empty.',
-    'SCANNER // Nine beds made. One is still warm.',
-    'SCANNER // The quiet-hours bell rings from inside the wall.',
-    'SCANNER // Someone hums three notes, then stops.',
+    'SURVEY // A music box, winding down. The bunks are empty.',
+    'SURVEY // Nine beds made. One is still warm.',
+    'SURVEY // The quiet-hours bell rings from inside the wall.',
+    'SURVEY // Someone hums three notes, then stops.',
   ],
   chapel: [
-    'SCANNER // Four returns in the pews. You are alone.',
-    'SCANNER // The candles are cold. The wax is fresh.',
-    'SCANNER // A page turns in the register. No hand on it.',
-    'SCANNER // The vigil has not ended. The chairs are still kneeling.',
+    'SURVEY // Four returns in the pews. You are alone.',
+    'SURVEY // The candles are cold. The wax is fresh.',
+    'SURVEY // A page turns in the register. No hand on it.',
+    'SURVEY // The vigil has not ended. The chairs are still kneeling.',
   ],
   utility: [
-    'SCANNER // Pressure spike. Something walked through the steam.',
-    'SCANNER // Bus voltage is dropping in time with footsteps.',
-    'SCANNER // A valve closes three rooms away.',
-    'SCANNER // The generator is running. The fuel line is cut.',
+    'SURVEY // Pressure spike. Something walked through the steam.',
+    'SURVEY // Bus voltage is dropping in time with footsteps.',
+    'SURVEY // A valve closes three rooms away.',
+    'SURVEY // The generator is running. The fuel line is cut.',
   ],
 };
 
@@ -351,23 +351,23 @@ export const ROOM_EVENTS: Record<Theme, { line: string; caption: string }> = {
     caption: 'THE INTERCOM CLICKS ON BY ITSELF',
   },
   lab: {
-    line: 'SCANNER // Three impacts. Glass, or bone. Not yours.',
+    line: 'SURVEY // Three impacts. Glass, or bone. Not yours.',
     caption: 'SOMETHING KNOCKS FROM INSIDE THE COLD ROOM',
   },
   hydro: {
-    line: 'SCANNER // The growth moved against the fan. There is no wind.',
+    line: 'SURVEY // The growth moved against the fan. There is no wind.',
     caption: 'SOMETHING CROUCHES BETWEEN THE BEDS',
   },
   dorm: {
-    line: 'SCANNER // A music box, winding down. The bunks are empty.',
+    line: 'SURVEY // A music box, winding down. The bunks are empty.',
     caption: 'A LULLABY FROM THE EMPTY BUNKS',
   },
   chapel: {
-    line: 'SCANNER // Four returns in the pews. You are alone.',
+    line: 'SURVEY // Four returns in the pews. You are alone.',
     caption: 'THE VIGIL IS STILL WATCHING',
   },
   utility: {
-    line: 'SCANNER // Pressure spike. Something walked through the steam.',
+    line: 'SURVEY // Pressure spike. Something walked through the steam.',
     caption: 'THE PIPES SCREAM AND THEN STOP',
   },
 };

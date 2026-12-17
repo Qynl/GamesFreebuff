@@ -51,7 +51,9 @@ export async function openGame(opts = {}) {
   });
   page.on('pageerror', (e) => logs.push(`[pageerror] ${e.message}`));
   // QA hooks (window.__LR) only exist with ?qa=1; every QA script opts in here.
-  const query = /(?:^|&)qa=1(?:&|$)/.test(params) ? params : `${params}&qa=1`;
+  // LR_FAST=1 adds &fast=1: tiny render target + no shadow pass for logic tests on software WebGL.
+  let query = /(?:^|&)qa=1(?:&|$)/.test(params) ? params : `${params}&qa=1`;
+  if (process.env.LR_FAST === '1' && !/(?:^|&)fast=/.test(query)) query += '&fast=1';
   const url = `${BASE_URL}?${query}`;
   const t0 = Date.now();
   await page.goto(url, { waitUntil: 'domcontentloaded', timeout: 60000 });

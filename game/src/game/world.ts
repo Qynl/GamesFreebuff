@@ -1,39 +1,15 @@
-/** Scene assembly: architecture, props, practical lights, wet-floor reflector, archive door and point cloud. */
+/** Scene assembly: architecture, props, practical lights, wet-floor mirror, archive door and echo wisps. */
 
 import * as THREE from 'three';
 import { Reflector } from 'three/addons/objects/Reflector.js';
-import {
-  CORRIDOR_H,
-  GRID,
-  ROOM_H,
-  TILE,
-  Tile,
-  cellCenter,
-  type Layout,
-  type Room,
-  tileAt,
-} from './generator';
+import { CORRIDOR_H, GRID, TILE, Tile, cellCenter, type Layout, type Room, tileAt } from './generator';
 import type { Theme } from './lore';
-import {
-  WorldBuilder,
-  getBucketDef,
-  mergePointSamples,
-  sampleGeometryPoints,
-  type BucketKey,
-  type PointSample,
-  type SampleRegion,
-} from './geometry';
-import {
-  beaconLampPosition,
-  buildArchitecture,
-  buildProps,
-  coreInteractPos,
-  archiveKeypadLed,
-} from './props';
-import type { TextureLibrary } from './textures';
+import { WorldBuilder } from './geometry';
+import { beaconLampPosition, buildArchitecture, buildProps, coreInteractPos } from './props';
+import { makeTorchCookie, type TextureLibrary } from './textures';
 import { makeBeamMaterial } from './effects';
-import { LidarSystem } from './lidar';
-import { clamp, hashString, mulberry32, smoothstep } from './rng';
+import { PulseField } from './pulse';
+import { clamp, mulberry32, smoothstep } from './rng';
 import type { Quality } from './save';
 
 export interface WorldFrameState {
@@ -41,8 +17,6 @@ export interface WorldFrameState {
   beaconsOn: boolean[];
   coreTaken: boolean;
   archiveUnlocked: boolean;
-  pulseRadius: number;
-  pulseIntensity: number;
   reducedFlashes: boolean;
 }
 
@@ -54,11 +28,8 @@ const WetFloorShader = {
     textureMatrix: { value: null as THREE.Matrix4 | null },
     tFloorMap: { value: null as THREE.Texture | null },
     uTime: { value: 0 },
-    uWet: { value: 0.82 },
-    uPulseRadius: { value: 0 },
-    uPulse: { value: 0 },
+    uWet: { value: 0.84 },
     uLockdown: { value: 0 },
-    uPulseOrigin: { value: new THREE.Vector3(0, 1.6, 0) },
   },
   vertexShader: /* glsl */ `
     uniform mat4 textureMatrix;
@@ -77,8 +48,6 @@ const WetFloorShader = {
     uniform sampler2D tFloorMap;
     uniform float uTime;
     uniform float uWet;
-    uniform float uPulseRadius;
-    uniform float uPulse;
     uniform float uLockdown;
     varying vec4 vUv;
     varying vec3 vWorldPos;
@@ -110,16 +79,16 @@ const WetFloorShader = {
     }
 
     void main() {
+      // CanvasTexture with SRGBColorSpace decodes to linear in WebGL2, so no manual pow here.
       vec3 floorCol = texture2D(tFloorMap, vWorldPos.xz * 0.245).rgb;
-      floorCol = pow(max(floorCol, vec3(0.0)), vec3(2.2));
       vec2 xz = vWorldPos.xz;
       float macro = fbm(xz * 0.145 + vec2(3.7, 1.3));
       float detail = fbm(xz * 0.58 + vec2(8.1, 2.4));
       float grain = vnoise(xz * 5.3);
-      float puddle = smoothstep(0.4, 0.635, macro * 0.72 + detail * 0.28) * uWet;
+      float puddle = smoothstep(0.38, 0.62, macro * 0.72 + detail * 0.28) * uWet;
       // A little damp film always remains even in the dry areas.
-      float damp = 0.12 + 0.2 * smoothstep(0.35, 0.6, detail);
-      vec3 dry = floorCol * color * (0.7 + grain * 0.34) * 0.86;
+      float damp = 0.1 + 0.22 * smoothstep(0.32, 0.6, detail);
+      vec3 dry = floorCol * color * (0.78 + grain * 0.34) * 1.02;
 
       vec2 proj = vUv.xy / max(vUv.w, 0.0001);
       vec2 rip = vec2(
@@ -139,7 +108,7 @@ const WetFloorShader = {
       float rring = exp(-rq * rq) * (1.0 - rcyc) * smoothstep(0.0, 0.07, rcyc);
       float rmask = step(0.52, rh) * puddle;
       vec2 rdir = rv / max(rd, 0.0001);
-      float blur = mix(0.017, 0.0016, puddle);
+      float blur = mix(0.016, 0.0014, puddle);
       vec3 refl = vec3(0.0);
       float wsum = 0.0;
       for (int i = 0; i < 7; i++) {
@@ -147,8 +116,8 @@ const WetFloorShader = {
         float ang = fi * 2.399 + 0.4;
         float rr = sqrt((fi + 0.5) / 7.0);
         vec2 off = vec2(cos(ang), sin(ang)) * rr * blur;
-        off += rip * mix(0.016, 0.0025, puddle);
-        off += rdir * rring * rmask * 0.0042;
+        off += rip * mix(0.015, 0.0022, puddle);
+        off += rdir * rring * rmask * 0.004;
         float w = 1.0 - rr * 0.32;
         vec2 suv = clamp(proj + off, vec2(0.004), vec2(0.996));
         refl += texture2D(tDiffuse, suv).rgb * w;
@@ -156,46 +125,35 @@ const WetFloorShader = {
       }
       refl /= wsum;
 
-      float edge = smoothstep(0.0, 0.055, proj.x) * smoothstep(1.0, 0.945, proj.x)
-                 * smoothstep(0.0, 0.055, proj.y) * smoothstep(1.0, 0.945, proj.y);
+      float edge = smoothstep(0.0, 0.05, proj.x) * smoothstep(1.0, 0.95, proj.x)
+                 * smoothstep(0.0, 0.05, proj.y) * smoothstep(1.0, 0.95, proj.y);
       vec3 V = normalize(cameraPosition - vWorldPos);
-      float fres = pow(1.0 - clamp(V.y, 0.0, 1.0), 2.5);
-      float reflAmt = mix(damp, 0.94, puddle) * mix(0.42, 1.0, fres) * edge;
-      vec3 base = mix(dry, dry * 0.3, puddle);
-      // Slight cold tint in the water, then add real reflected scene light.
-      vec3 col = base + refl * reflAmt * vec3(0.9, 0.97, 1.0);
-      col += refl * (1.0 - puddle) * 0.045 * fres * edge;
-      col += vec3(0.42, 0.68, 0.78) * rring * rmask * 0.02 * (0.35 + 0.65 * fres);
-      col *= mix(vec3(1.0), vec3(1.0, 0.88, 0.86), uLockdown * 0.35);
-
-      // Scanner pulse ring and orthogonal sample grid across the floor.
-      float dist = distance(vWorldPos, cameraPosition);
-      float bw = 0.32 + uPulseRadius * 0.02;
-      float pf = (dist - uPulseRadius) / bw;
-      float front = exp(-pf * pf) * uPulse;
-      vec2 g = abs(fract(vWorldPos.xz * 0.82) - 0.5);
-      float lines = smoothstep(0.46, 0.492, max(g.x, g.y));
-      float hash = hash21(floor(vWorldPos.xz * 7.0));
-      col += vec3(0.28, 0.85, 1.0) * front * (0.16 + puddle * 0.8 + lines * (0.35 + hash * 1.5));
+      float fres = pow(1.0 - clamp(V.y, 0.0, 1.0), 2.4);
+      float reflAmt = mix(damp * 0.75, 0.9, puddle) * mix(0.36, 1.0, fres) * edge;
+      vec3 base = mix(dry, dry * 0.34, puddle);
+      vec3 col = base + refl * reflAmt * vec3(0.93, 0.98, 1.0);
+      col += refl * (1.0 - puddle) * 0.04 * fres * edge;
+      col += vec3(0.55, 0.72, 0.8) * rring * rmask * 0.016 * (0.35 + 0.65 * fres);
+      col *= mix(vec3(1.0), vec3(1.0, 0.86, 0.82), uLockdown * 0.4);
 
       gl_FragColor = vec4(col, 1.0);
     }
   `,
 };
 
-// Practical lamps are weak pools in the dark: the torch and the LiDAR pulse carry the scene.
+// Roomy practical lights: the torch is the hero, but each space now reads in its own palette.
 const ROOM_LIGHT: Record<Theme, { color: number; intensity: number; distance: number }> = {
-  intake: { color: 0xffc58a, intensity: 46, distance: 16 },
-  lab: { color: 0xc4e4ff, intensity: 35, distance: 15 },
-  hydro: { color: 0x9de8ce, intensity: 33, distance: 14 },
-  dorm: { color: 0xffbb80, intensity: 36, distance: 14 },
-  chapel: { color: 0xffb15c, intensity: 33, distance: 13 },
-  utility: { color: 0xffd08a, intensity: 31, distance: 14 },
+  intake: { color: 0xffc98f, intensity: 60, distance: 17 },
+  lab: { color: 0xbfe0ff, intensity: 46, distance: 16 },
+  hydro: { color: 0x9fe9d2, intensity: 48, distance: 15 },
+  dorm: { color: 0xffbd85, intensity: 46, distance: 15 },
+  chapel: { color: 0xffb464, intensity: 44, distance: 14 },
+  utility: { color: 0xffd28f, intensity: 40, distance: 15 },
 };
-const FOG_DEFAULT_COLOR = 0x04080b;
-const FOG_DEFAULT_DENSITY = 0.036;
-/** Wall padding (metres) of the survey box that defines a room's cloud points. */
-const ROOM_SURVEY_PAD = 0.42;
+const FOG_DEFAULT_COLOR = 0x0a1014;
+const FOG_DEFAULT_DENSITY = 0.03;
+const POINT_LIGHT_POOL = 8;
+const MAX_SHADOW_SPOTS = 2;
 
 interface Lamp {
   kind: 'room' | 'corridor' | 'beacon' | 'core';
@@ -254,8 +212,9 @@ interface ArchiveDoorRuntime {
 
 interface EchoAura {
   id: string;
-  points: THREE.Points;
-  mat: THREE.PointsMaterial;
+  group: THREE.Group;
+  coreMat: THREE.SpriteMaterial;
+  ringMats: THREE.MeshBasicMaterial[];
   phase: number;
   visible: boolean;
 }
@@ -265,18 +224,18 @@ export class World {
   readonly layout: Layout;
   readonly grid: Uint8Array;
   readonly colliders: WorldBuilder['colliders'];
-  lidar: LidarSystem;
-  pointSample: PointSample;
-  private readonly pointGeos: Array<[BucketKey, THREE.BufferGeometry]>;
-  private pointBudget: number;
+  readonly pulse = new PulseField();
   readonly group: THREE.Group;
   readonly reflector: Reflector | null;
   readonly textures: TextureLibrary;
-  readonly buildStats: { drawCalls: number; triangles: number; points: number; colliders: number };
+  readonly buildStats: { drawCalls: number; triangles: number; colliders: number };
   private readonly renderer: THREE.WebGLRenderer;
   private readonly camera: THREE.PerspectiveCamera;
   private readonly lamps: Lamp[] = [];
   private readonly pointLights: THREE.PointLight[] = [];
+  private readonly spots: Array<{ spot: THREE.SpotLight; target: THREE.Object3D }> = [];
+  private readonly pulseLight: THREE.PointLight;
+  private pulseFlash = 0;
   private readonly hemisphere: THREE.HemisphereLight;
   private readonly doors: ArchiveDoorRuntime[] = [];
   private readonly echoAuras: EchoAura[] = [];
@@ -288,6 +247,7 @@ export class World {
   private readonly beaconLeds: Array<{ mesh: THREE.Mesh; mat: THREE.MeshStandardMaterial }> = [];
   private readonly beaconBeams: Array<{ mesh: THREE.Mesh; mat: THREE.ShaderMaterial }> = [];
   private readonly rng: () => number;
+  private readonly envIntensity = 0.5;
   private tier: Quality;
   private lastState: WorldFrameState | null = null;
   private archiveUnlocked = false;
@@ -296,12 +256,13 @@ export class World {
   private now = 0;
   private beaconStates = [false, false, false];
   blackoutUntil = 0;
-  /** Rooms that have been surveyed by the scanner: permanent in the cloud, restored after a quality rebuild. */
-  private readonly surveyedRooms = new Map<number, { minX: number; maxX: number; minZ: number; maxZ: number }>();
+  /** Rooms mapped by the field pulse: permanent survey memory across quality changes. */
+  private readonly surveyedRooms = new Map<number, { areaM2: number; tiles: number }>();
   private fogColorCur = new THREE.Color(FOG_DEFAULT_COLOR);
   private fogDensityCur = FOG_DEFAULT_DENSITY;
   private fogColorTarget = new THREE.Color(FOG_DEFAULT_COLOR);
   private fogDensityTarget = FOG_DEFAULT_DENSITY;
+  private readonly tmpVec = new THREE.Vector3();
 
   constructor(
     layout: Layout,
@@ -311,7 +272,7 @@ export class World {
     tier: Quality,
     width: number,
     height: number,
-    pointBudget: number,
+    envMap: THREE.Texture | null = null,
   ) {
     this.layout = layout;
     this.grid = layout.grid.slice();
@@ -319,24 +280,51 @@ export class World {
     this.camera = camera;
     this.textures = textures;
     this.tier = tier;
-    this.pointBudget = pointBudget;
     this.rng = mulberry32(layout.seedNum ^ 0x51f15e);
 
     const scene = new THREE.Scene();
     scene.name = `Site_${layout.meta.siteCode}`;
     scene.background = new THREE.Color(0x020405);
     scene.fog = new THREE.FogExp2(FOG_DEFAULT_COLOR, FOG_DEFAULT_DENSITY);
+    if (envMap) {
+      scene.environment = envMap;
+      scene.environmentIntensity = this.envIntensity;
+    }
     this.scene = scene;
 
-    this.hemisphere = new THREE.HemisphereLight(0x6d8494, 0x090b0d, 0.26);
+    this.hemisphere = new THREE.HemisphereLight(0x8ba4b6, 0x0c0f11, 0.38);
     scene.add(this.hemisphere);
 
-    for (let i = 0; i < 5; i++) {
+    for (let i = 0; i < POINT_LIGHT_POOL; i++) {
       const l = new THREE.PointLight(0xffffff, 0, 10, 2);
       l.castShadow = false;
       scene.add(l);
       this.pointLights.push(l);
     }
+    // Dedicated pulse flash light (a real light, no point cloud, no raster overlay).
+    this.pulseLight = new THREE.PointLight(0xd4e8ff, 0, 34, 2);
+    this.pulseLight.position.set(0, 1.4, 0);
+    scene.add(this.pulseLight);
+
+    // Shadow-casting downlights for the nearest room/corridor practicals (high and ultra).
+    for (let i = 0; i < MAX_SHADOW_SPOTS; i++) {
+      const spot = new THREE.SpotLight(0xffffff, 0, 20, Math.PI / 3, 0.82, 1.8);
+      spot.map = makeTorchCookie();
+      spot.castShadow = false;
+      spot.shadow.mapSize.set(1024, 1024);
+      spot.shadow.camera.near = 0.15;
+      spot.shadow.camera.far = 22;
+      spot.shadow.focus = 1;
+      spot.shadow.bias = -0.0009;
+      spot.shadow.normalBias = 0.065;
+      const target = new THREE.Object3D();
+      target.position.set(0, 0, 0);
+      scene.add(target);
+      spot.target = target;
+      scene.add(spot);
+      this.spots.push({ spot, target });
+    }
+    this.applyShadowTier();
 
     const builder = new WorldBuilder();
     const labels: THREE.Object3D[] = [];
@@ -364,13 +352,13 @@ export class World {
 
     for (const d of lampDefs) {
       const mat = new THREE.MeshStandardMaterial({
-        color: 0x080a0a,
+        color: 0x121414,
         emissive: new THREE.Color(d.color),
-        emissiveIntensity: d.working ? 2.4 : 0.02,
-        roughness: 0.5,
+        emissiveIntensity: d.working ? 5.2 : 0.02,
+        roughness: 0.4,
         metalness: 0.0,
       });
-      const geo = d.kind === 'room' ? new THREE.BoxGeometry(d.width - 0.2, 0.035, d.depth - 0.12) : new THREE.BoxGeometry(d.width - 0.18, 0.035, d.depth - 0.08);
+      const geo = d.kind === 'room' ? new THREE.BoxGeometry(d.width - 0.16, 0.04, d.depth - 0.1) : new THREE.BoxGeometry(d.width - 0.14, 0.04, d.depth - 0.06);
       const glow = new THREE.Mesh(geo, mat);
       glow.position.set(d.x, d.y, d.z);
       glow.frustumCulled = false;
@@ -383,17 +371,17 @@ export class World {
         opacity: 0,
         depthWrite: false,
         blending: THREE.AdditiveBlending,
-        fog: true,
+        fog: false,
       });
       const halo = new THREE.Sprite(haloMat);
-      halo.position.set(d.x, d.y - 0.04, d.z);
-      const haloSize = d.kind === 'room' ? 2.7 : 1.55;
+      halo.position.set(d.x, d.y - 0.05, d.z);
+      const haloSize = d.kind === 'room' ? 3.1 : 1.8;
       halo.scale.set(haloSize, haloSize * 0.74, 1);
       halo.renderOrder = 2;
       scene.add(halo);
-      const shaftMat = makeBeamMaterial(d.color, d.kind === 'room' ? 1.25 : 0.95);
-      const shaftH = d.kind === 'room' ? 2.3 : 1.7;
-      const shaft = new THREE.Mesh(new THREE.ConeGeometry(d.kind === 'room' ? 1.36 : 0.72, shaftH, 20, 4, true), shaftMat);
+      const shaftMat = makeBeamMaterial(d.color, d.kind === 'room' ? 1.5 : 1.05);
+      const shaftH = d.kind === 'room' ? 2.5 : 1.85;
+      const shaft = new THREE.Mesh(new THREE.ConeGeometry(d.kind === 'room' ? 1.5 : 0.8, shaftH, 22, 4, true), shaftMat);
       shaft.position.set(d.x, d.y - shaftH * 0.5 - 0.01, d.z);
       shaft.visible = false;
       shaft.frustumCulled = false;
@@ -427,13 +415,23 @@ export class World {
     // Archive doors + keypad LEDs.
     const doorMat = new THREE.MeshStandardMaterial({
       map: textures.metal.map,
-      bumpMap: textures.metal.bump,
-      bumpScale: 0.6,
-      color: 0x3e4a48,
-      roughness: 0.45,
-      metalness: 0.68,
+      normalMap: textures.metal.normal,
+      normalScale: new THREE.Vector2(0.8, 0.8),
+      roughnessMap: textures.metal.roughness,
+      color: 0x6e7c79,
+      roughness: 1.0,
+      metalness: 0.62,
+      envMapIntensity: 1.0,
     });
-    const hazardMat = new THREE.MeshStandardMaterial({ map: textures.hazard.map, roughness: 0.7, metalness: 0.05 });
+    const hazardMat = new THREE.MeshStandardMaterial({
+      map: textures.hazard.map,
+      normalMap: textures.hazard.normal,
+      normalScale: new THREE.Vector2(0.6, 0.6),
+      roughnessMap: textures.hazard.roughness,
+      roughness: 1.0,
+      metalness: 0.05,
+      envMapIntensity: 0.8,
+    });
     for (const d of layout.archive.doors) {
       const group = new THREE.Group();
       group.position.set(d.x, 0, d.z);
@@ -456,25 +454,26 @@ export class World {
       group.add(handle);
       scene.add(group);
 
-      const ledPos = archiveKeypadLed(d);
-      const ledMat = new THREE.MeshStandardMaterial({ color: 0x0c1112, emissive: new THREE.Color(0xff4638), emissiveIntensity: 2.2, roughness: 0.4 });
+      const ledMat = new THREE.MeshStandardMaterial({ color: 0x0c1112, emissive: new THREE.Color(0xff4638), emissiveIntensity: 3.0, roughness: 0.4 });
       const keypad = new THREE.Group();
       keypad.position.set(d.keypadX, 1.32, d.keypadZ);
       keypad.rotation.y = d.rot;
-      const box = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.4, 0.09), new THREE.MeshStandardMaterial({ map: textures.plastic.map, color: 0x566260, roughness: 0.5, metalness: 0.35 }));
+      const box = new THREE.Mesh(
+        new THREE.BoxGeometry(0.28, 0.4, 0.09),
+        new THREE.MeshStandardMaterial({ map: textures.plastic.map, normalMap: textures.plastic.normal, color: 0x8d9a96, roughness: 0.55, metalness: 0.3 }),
+      );
       keypad.add(box);
       const screen = new THREE.Mesh(new THREE.BoxGeometry(0.19, 0.07, 0.02), ledMat);
       screen.position.set(0, 0.1, 0.05);
       keypad.add(screen);
       for (let r = 0; r < 3; r++) {
         for (let c = 0; c < 3; c++) {
-          const key = new THREE.Mesh(new THREE.BoxGeometry(0.042, 0.035, 0.016), new THREE.MeshStandardMaterial({ color: 0x99a39d, roughness: 0.6 }));
+          const key = new THREE.Mesh(new THREE.BoxGeometry(0.042, 0.035, 0.016), new THREE.MeshStandardMaterial({ color: 0xb9c2bb, roughness: 0.55 }));
           key.position.set(-0.06 + c * 0.06, -0.04 - r * 0.06, 0.05);
           keypad.add(key);
         }
       }
       scene.add(keypad);
-      void ledPos;
 
       this.doors.push({
         cx: d.cx,
@@ -494,13 +493,13 @@ export class World {
     // Dynamic beacon LEDs.
     layout.beacons.forEach((b, i) => {
       const [lx, ly, lz] = beaconLampPosition(b);
-      const mat = new THREE.MeshStandardMaterial({ color: 0x0b0f10, emissive: new THREE.Color(0xffa34d), emissiveIntensity: 0.85, roughness: 0.35 });
+      const mat = new THREE.MeshStandardMaterial({ color: 0x0b0f10, emissive: new THREE.Color(0xffa34d), emissiveIntensity: 1.4, roughness: 0.3 });
       const mesh = new THREE.Mesh(new THREE.SphereGeometry(0.085, 14, 10), mat);
       mesh.position.set(lx, ly, lz);
       scene.add(mesh);
       this.beaconLeds.push({ mesh, mat });
       // Volumetric shaft falling from the beacon lamp while the beacon is aligned.
-      const beamMat = makeBeamMaterial(0x7be9ff, 2.2);
+      const beamMat = makeBeamMaterial(0x7be9ff, 2.6);
       const beam = new THREE.Mesh(new THREE.ConeGeometry(0.95, 2.15, 20, 4, true), beamMat);
       beam.position.set(lx, ly - 1.12, lz);
       beam.visible = false;
@@ -514,8 +513,8 @@ export class World {
         y: ly,
         z: lz,
         baseColor: 0x7be9ff,
-        baseIntensity: 22,
-        distance: 12,
+        baseIntensity: 28,
+        distance: 13,
         working: false,
         flicker: 0,
         phase: i * 2.1,
@@ -534,26 +533,26 @@ export class World {
     });
 
     // Anomaly core orb.
-    const corePos = coreInteractPos(layout.archive.core);
     const coreBase = new THREE.Vector3(layout.archive.core.x, 1.34, layout.archive.core.z);
-    void corePos;
+    void coreInteractPos;
     this.coreMat = new THREE.MeshStandardMaterial({
-      color: 0x071418,
+      color: 0x0a1c22,
       emissive: new THREE.Color(0x73e8ff),
-      emissiveIntensity: 2.7,
-      roughness: 0.2,
+      emissiveIntensity: 4.4,
+      roughness: 0.16,
       metalness: 0.1,
+      envMapIntensity: 1.2,
     });
     this.coreOrb = new THREE.Mesh(new THREE.IcosahedronGeometry(0.21, 2), this.coreMat);
     this.coreOrb.position.copy(coreBase);
     scene.add(this.coreOrb);
     this.coreShell = new THREE.Mesh(
       new THREE.IcosahedronGeometry(0.31, 1),
-      new THREE.MeshBasicMaterial({ color: 0x76e9ff, wireframe: true, transparent: true, opacity: 0.32, blending: THREE.AdditiveBlending, depthWrite: false }),
+      new THREE.MeshBasicMaterial({ color: 0x76e9ff, wireframe: true, transparent: true, opacity: 0.34, blending: THREE.AdditiveBlending, depthWrite: false }),
     );
     this.coreShell.position.copy(coreBase);
     scene.add(this.coreShell);
-    this.coreLight = new THREE.PointLight(0x76e6ff, 24, 11, 2);
+    this.coreLight = new THREE.PointLight(0x76e6ff, 30, 12, 2);
     this.coreLight.position.copy(coreBase);
     scene.add(this.coreLight);
     this.lamps.push({
@@ -562,8 +561,8 @@ export class World {
       y: coreBase.y,
       z: coreBase.z,
       baseColor: 0x73e8ff,
-      baseIntensity: 24,
-      distance: 11,
+      baseIntensity: 30,
+      distance: 12,
       working: true,
       flicker: 0,
       phase: 0,
@@ -576,45 +575,68 @@ export class World {
       shaftMat: null,
       flickerUntil: 0,
       effectiveOn: true,
-      effectiveIntensity: 24,
+      effectiveIntensity: 30,
       effectiveColor: new THREE.Color(0x73e8ff),
     });
 
-    // Echo residues (real point clusters that pulse with the scanner).
+    // Echo residues: soft hovering wisps with slow rings (no point clusters).
     layout.echoes.forEach((e, idx) => {
-      const mat = new THREE.PointsMaterial({
-        color: 0x86ebff,
-        map: moteTexture(),
-        size: 0.1,
+      const group = new THREE.Group();
+      group.position.set(e.x, 0.95, e.z);
+      const glowTex = lampGlowTexture();
+      const coreMat = new THREE.SpriteMaterial({
+        map: glowTex,
+        color: 0x86e8ff,
         transparent: true,
-        opacity: 0.58,
-        alphaTest: 0.01,
-        blending: THREE.AdditiveBlending,
+        opacity: 0.62,
         depthWrite: false,
-        sizeAttenuation: true,
+        blending: THREE.AdditiveBlending,
+        fog: false,
       });
-      const n = 58;
-      const arr = new Float32Array(n * 3);
-      const r = mulberry32(layout.seedNum + idx * 977 + 13);
-      for (let i = 0; i < n; i++) {
-        const y = r() * 1.82;
-        const narrow = y > 1.38 ? 0.15 : y > 1.05 ? 0.26 : 0.24;
-        const ang = r() * Math.PI * 2;
-        const rad = Math.sqrt(r()) * narrow * (y < 0.25 ? 0.45 : 1);
-        arr[i * 3] = Math.cos(ang) * rad;
-        arr[i * 3 + 1] = y + 0.08;
-        arr[i * 3 + 2] = Math.sin(ang) * rad;
+      const core = new THREE.Sprite(coreMat);
+      core.scale.set(0.82, 1.04, 1);
+      core.renderOrder = 3;
+      group.add(core);
+      const innerMat = new THREE.SpriteMaterial({
+        map: glowTex,
+        color: 0xdff8ff,
+        transparent: true,
+        opacity: 0.7,
+        depthWrite: false,
+        blending: THREE.AdditiveBlending,
+        fog: false,
+      });
+      const inner = new THREE.Sprite(innerMat);
+      inner.scale.set(0.26, 0.34, 1);
+      inner.position.y = 0.26;
+      inner.renderOrder = 3;
+      group.add(inner);
+      const ringMats: THREE.MeshBasicMaterial[] = [];
+      const ringDefs: Array<[number, number, number, number]> = [
+        [0.33, 0.005, 0.02, 0.72],
+        [0.22, 0.004, -0.045, -0.6],
+      ];
+      for (const [rad, thick, tilt, speed] of ringDefs) {
+        const rm = new THREE.MeshBasicMaterial({
+          color: 0x8feaff,
+          transparent: true,
+          opacity: 0.4,
+          blending: THREE.AdditiveBlending,
+          depthWrite: false,
+          side: THREE.DoubleSide,
+        });
+        const ring = new THREE.Mesh(new THREE.TorusGeometry(rad, thick, 5, 40), rm);
+        ring.rotation.x = Math.PI / 2 + tilt;
+        ring.userData.spin = speed;
+        ring.renderOrder = 3;
+        group.add(ring);
+        ringMats.push(rm);
       }
-      const geo = new THREE.BufferGeometry();
-      geo.setAttribute('position', new THREE.BufferAttribute(arr, 3));
-      const pts = new THREE.Points(geo, mat);
-      pts.position.set(e.x, 0.26, e.z);
-      pts.frustumCulled = false;
-      scene.add(pts);
-      this.echoAuras.push({ id: e.id, points: pts, mat, phase: idx * 1.37, visible: true });
+      scene.add(group);
+      this.echoAuras.push({ id: e.id, group, coreMat, ringMats, phase: idx * 1.37, visible: true });
     });
 
-    // Wet floor planar reflection.
+    // Wet floor planar mirror (high and ultra).
     const w = Math.max(1, Math.floor(width));
     const h = Math.max(1, Math.floor(height));
     const pr = Math.min(window.devicePixelRatio || 1, tier === 'ultra' ? 1.6 : 1.25);
@@ -632,165 +654,90 @@ export class World {
     reflector.visible = tier === 'ultra' || tier === 'high';
     const rmat = reflector.material as THREE.ShaderMaterial;
     rmat.uniforms.tFloorMap.value = textures.floor.map;
-    rmat.uniforms.uWet.value = 0.84;
+    rmat.uniforms.uWet.value = 0.86;
     scene.add(reflector);
     this.reflector = reflector;
 
-    // Point cloud samples from the merged static world. The bucket geometries stay alive so the
-    // cloud can be resampled at a new density when the quality tier changes mid-run.
-    this.pointGeos = Object.entries(built.geometries) as Array<[BucketKey, THREE.BufferGeometry]>;
-    const sampled = this.samplePointCloud(pointBudget);
-    this.pointSample = sampled.sample;
-    this.lidar = new LidarSystem(this.pointSample, this.lidarOpts(this.pointSample));
-    scene.add(this.lidar.points);
     this.buildStats = {
       drawCalls: 0,
-      triangles: sampled.triangles,
-      points: this.pointSample.count,
+      triangles: built.triangles,
       colliders: this.colliders.length,
     };
   }
 
-  /** Box (with wall padding) that defines a room's cloud points. */
-  roomSurveyRect(room: Room): { minX: number; maxX: number; minZ: number; maxZ: number } {
-    return {
-      minX: room.minX - ROOM_SURVEY_PAD,
-      maxX: room.maxX + ROOM_SURVEY_PAD,
-      minZ: room.minZ - ROOM_SURVEY_PAD,
-      maxZ: room.maxZ + ROOM_SURVEY_PAD,
-    };
-  }
-
-  /**
-   * Point cloud budgets: 84% of points are split between the rooms by their own surface area
-   * (so small rooms are never thin), 16% cover corridors and anything outside rooms.
-   */
-  private samplePointCloud(pointBudget: number): { sample: PointSample; triangles: number } {
-    const samples: PointSample[] = [];
-    const entries = this.pointGeos;
-    const areas = entries.map(([, geo]) => geometryArea(geo));
-    const totalArea = areas.reduce((a, c) => a + c, 0) || 1;
-    let triTotal = 0;
-    for (const [, geo] of entries) triTotal += Math.floor(geo.getAttribute('position').count / 3);
-    const rooms = this.layout.rooms;
-    const regions: SampleRegion[] = rooms.map((room) => ({
-      minX: room.minX - ROOM_SURVEY_PAD,
-      maxX: room.maxX + ROOM_SURVEY_PAD,
-      minZ: room.minZ - ROOM_SURVEY_PAD,
-      maxZ: room.maxZ + ROOM_SURVEY_PAD,
-      maxY: room.ceiling + 0.45,
-    }));
-    // One pass over every bucket: attribute each triangle's area to the room whose box holds it.
-    const roomBucketAreas = rooms.map(() => new Array<number>(entries.length).fill(0));
-    for (let bi = 0; bi < entries.length; bi++) {
-      const [key, geo] = entries[bi];
-      if (getBucketDef(key).samplePoints === false) continue;
-      const pos = geo.getAttribute('position') as THREE.BufferAttribute;
-      for (let i = 0; i + 2 < pos.count; i += 3) {
-        const x1 = pos.getX(i + 1) - pos.getX(i);
-        const y1 = pos.getY(i + 1) - pos.getY(i);
-        const z1 = pos.getZ(i + 1) - pos.getZ(i);
-        const x2 = pos.getX(i + 2) - pos.getX(i);
-        const y2 = pos.getY(i + 2) - pos.getY(i);
-        const z2 = pos.getZ(i + 2) - pos.getZ(i);
-        const cx = y1 * z2 - z1 * y2;
-        const cy = z1 * x2 - x1 * z2;
-        const cz = x1 * y2 - y1 * x2;
-        const area = 0.5 * Math.sqrt(cx * cx + cy * cy + cz * cz);
-        if (!Number.isFinite(area) || area <= 0) continue;
-        const tx = (pos.getX(i) + pos.getX(i + 1) + pos.getX(i + 2)) / 3;
-        const ty = (pos.getY(i) + pos.getY(i + 1) + pos.getY(i + 2)) / 3;
-        const tz = (pos.getZ(i) + pos.getZ(i + 1) + pos.getZ(i + 2)) / 3;
-        for (let ri = 0; ri < regions.length; ri++) {
-          const g = regions[ri];
-          if (tx >= g.minX && tx <= g.maxX && tz >= g.minZ && tz <= g.maxZ && ty <= g.maxY) roomBucketAreas[ri][bi] += area;
-        }
-      }
-    }
-    const roomAreaTotals = roomBucketAreas.map((row) => row.reduce((a, c) => a + c, 0));
-    const roomAreaSum = roomAreaTotals.reduce((a, c) => a + c, 0) || 1;
-    const roomBudget = Math.floor(pointBudget * 0.84);
-    const globalBudget = pointBudget - roomBudget;
-    for (let ri = 0; ri < rooms.length; ri++) {
-      const room = rooms[ri];
-      const wRoom = roomAreaTotals[ri];
-      if (wRoom <= 0) continue;
-      // Blend area share with an equal share so the smallest room still gets a dense cloud.
-      const share = 0.72 * (wRoom / roomAreaSum) + 0.28 / rooms.length;
-      const budget = roomBudget * share;
-      for (let bi = 0; bi < entries.length; bi++) {
-        const area = roomBucketAreas[ri][bi];
-        if (area <= 0) continue;
-        const [key, geo] = entries[bi];
-        const def = getBucketDef(key);
-        let count = Math.max(16, Math.round((budget * area) / wRoom));
-        if (key === 'ceiling') count = Math.max(12, Math.round(count * 0.45));
-        samples.push(sampleGeometryPoints(geo, count, def.pointColor, hashString(`${this.layout.seed}|room${room.id}|${key}`), 0.035, regions[ri]));
-      }
-    }
-    // Corridors and out-of-room geometry.
-    for (let bi = 0; bi < entries.length; bi++) {
-      const [key, geo] = entries[bi];
-      const def = getBucketDef(key);
-      if (def.samplePoints === false) continue;
-      let count = Math.round((globalBudget * areas[bi]) / totalArea);
-      if (count < 24) continue;
-      if (key === 'ceiling') count = Math.round(count * 0.45);
-      samples.push(sampleGeometryPoints(geo, count, def.pointColor, hashString(`${this.layout.seed}|global|${key}`)));
-    }
-    return { sample: mergePointSamples(samples), triangles: triTotal };
-  }
-
-  private rebuildPointCloud(pointBudget: number): void {
-    const { sample } = this.samplePointCloud(pointBudget);
-    this.scene.remove(this.lidar.points);
-    this.lidar.dispose();
-    this.pointSample = sample;
-    this.lidar = new LidarSystem(sample, this.lidarOpts(sample));
-    this.scene.add(this.lidar.points);
-    // A quality change must never erase survey memory: re-apply every surveyed room as permanent.
-    for (const [, rect] of this.surveyedRooms) this.lidar.surveyRect(rect.minX, rect.maxX, rect.minZ, rect.maxZ);
-    this.buildStats.points = sample.count;
-  }
-
-  /** Permanently survey a room: its cloud points never decay and survive quality changes. */
-  surveyRoom(roomId: number): { total: number; seen: number; persistent: number } {
-    const room = this.layout.rooms.find((r) => r.id === roomId);
-    if (!room) return { total: 0, seen: 0, persistent: 0 };
-    const rect = this.roomSurveyRect(room);
-    this.surveyedRooms.set(roomId, rect);
-    this.lidar.surveyRect(rect.minX, rect.maxX, rect.minZ, rect.maxZ);
-    return this.lidar.rectStats(rect.minX, rect.maxX, rect.minZ, rect.maxZ);
-  }
-
-  /** True when the scanner has permanently mapped this room. Single survey owner for HUD, map, labels and debug. */
+  /** True when the field pulse has permanently mapped this room. */
   isRoomSurveyed(roomId: number): boolean {
     return this.surveyedRooms.has(roomId);
   }
 
-  /** Number of rooms permanently mapped by the scanner. */
   surveyedCount(): number {
     return this.surveyedRooms.size;
   }
 
-  /** Sorted ids of rooms permanently mapped by the scanner. */
   surveyedRoomIds(): number[] {
     return [...this.surveyedRooms.keys()].sort((a, b) => a - b);
   }
 
-  /** Live measured point counts for a room's cloud box. */
-  roomPointStats(roomId: number): { total: number; seen: number; persistent: number; surveyed: boolean; rect: { minX: number; maxX: number; minZ: number; maxZ: number } | null } {
-    const room = this.layout.rooms.find((r) => r.id === roomId);
-    if (!room) return { total: 0, seen: 0, persistent: 0, surveyed: false, rect: null };
-    const rect = this.roomSurveyRect(room);
-    const stats = this.lidar.rectStats(rect.minX, rect.maxX, rect.minZ, rect.maxZ);
-    return { ...stats, surveyed: this.isRoomSurveyed(roomId), rect };
+  private roomMetrics(room: Room): { areaM2: number; tiles: number } {
+    let tiles = 0;
+    for (let z = room.z; z < room.z + room.h; z++) {
+      for (let x = room.x; x < room.x + room.w; x++) {
+        if (tileAt(this.layout.grid, x, z) === Tile.Room) tiles++;
+      }
+    }
+    return { areaM2: Math.round(tiles * TILE * TILE * 10) / 10, tiles };
   }
 
-  /** More points need less per-point energy: keep the surveyed/white-hot look readable at every tier. */
-  private lidarOpts(sample: PointSample): { seed: number; pointSize: number; gain: number } {
-    const gain = clamp(Math.sqrt(24000 / Math.max(1, sample.count)), 0.42, 1.15);
-    return { seed: this.layout.seedNum, gain, pointSize: 2.9 * (0.62 + 0.38 * gain) };
+  /** Permanently map a room with the field pulse. Returns its surveyed floor area. */
+  surveyRoom(roomId: number): { areaM2: number; surveyed: boolean } {
+    const room = this.layout.rooms.find((r) => r.id === roomId);
+    if (!room) return { areaM2: 0, surveyed: false };
+    const metric = this.roomMetrics(room);
+    this.surveyedRooms.set(roomId, metric);
+    return { areaM2: metric.areaM2, surveyed: true };
+  }
+
+  /** Survey state and measured floor area for a room (HUD, map, QA). */
+  roomSurveyStats(roomId: number): { areaM2: number; tiles: number; surveyed: boolean } {
+    const room = this.layout.rooms.find((r) => r.id === roomId);
+    if (!room) return { areaM2: 0, tiles: 0, surveyed: false };
+    const metric = this.roomMetrics(room);
+    return { ...metric, surveyed: this.isRoomSurveyed(roomId) };
+  }
+
+  private applyShadowTier(): void {
+    const want = this.tier === 'ultra' ? 2 : this.tier === 'high' ? 1 : 0;
+    this.spots.forEach(({ spot }, i) => {
+      const on = i < want;
+      if (spot.castShadow !== on) {
+        spot.castShadow = on;
+        spot.shadow.needsUpdate = true;
+      }
+      if (spot.shadow.mapSize.x !== 1024) {
+        spot.shadow.mapSize.set(1024, 1024);
+        if (spot.shadow.map) {
+          spot.shadow.map.dispose();
+          (spot.shadow as unknown as { map: null }).map = null;
+        }
+      }
+      if (!on) spot.intensity = 0;
+    });
+  }
+
+  /** Short physical light flash from the emitter: no overlay, no dots, just a bright bounce. */
+  triggerPulseFlash(origin: THREE.Vector3): void {
+    this.pulseLight.position.set(origin.x, origin.y + 0.35, origin.z);
+    this.pulseFlash = 1;
+  }
+
+  get pulseFlashLevel(): number {
+    return this.pulseFlash;
+  }
+
+  /** Debug helper: cancel the pulse flash immediately. */
+  resetPulseFlash(): void {
+    this.pulseFlash = 0;
+    this.pulseLight.intensity = 0;
   }
 
   private collectLampDefs(): LampDef[] {
@@ -815,12 +762,12 @@ export class World {
       }
       positions.forEach((p, idx) => {
         const isStart = room.id === this.layout.startRoomId;
-        // Every room keeps one dim practical lamp so its palette and props read in the dark;
-        // extra lamps are mostly dead, and non-start rooms get a heavier flicker on that first lamp.
+        // Every room keeps one practical lamp so its palette and props read; extra lamps are
+        // mostly dead, and non-start rooms get a heavier flicker on that first lamp.
         const rollWork = rng();
-        const working = isStart ? idx === 0 || rollWork < 0.7 : idx === 0 || rollWork < 0.52;
+        const working = isStart ? idx === 0 || rollWork < 0.7 : idx === 0 || rollWork < 0.56;
         const roll = rng();
-        const flicker = !working ? 0 : idx === 0 && !isStart ? (roll < 0.3 ? 2 : roll < 0.72 ? 1 : 0) : roll < 0.24 ? 2 : roll < 0.62 ? 1 : 0;
+        const flicker = !working ? 0 : idx === 0 && !isStart ? (roll < 0.26 ? 2 : roll < 0.68 ? 1 : 0) : roll < 0.22 ? 2 : roll < 0.6 ? 1 : 0;
         const maxW = room.w * TILE - 2.4;
         const maxD = room.h * TILE - 2.4;
         defs.push({
@@ -830,7 +777,7 @@ export class World {
           z: p.z,
           axis: p.axis,
           color: light.color,
-          intensity: light.intensity * 0.84 * (area >= 34 ? 0.78 : 1) * room.lampScale,
+          intensity: light.intensity * 0.86 * (area >= 34 ? 0.84 : 1) * room.lampScale,
           distance: light.distance,
           working,
           flicker: isStart && idx === 0 ? 0 : flicker,
@@ -849,22 +796,22 @@ export class World {
       }
     }
     const stride = Math.max(4, Math.floor(corridorCells.length / 9));
-    for (let i = 2; i < corridorCells.length && defs.length < 40; i += stride) {
+    for (let i = 2; i < corridorCells.length && defs.length < 42; i += stride) {
       const c = corridorCells[i];
       const p = cellCenter(c.x, c.z);
       const alongX = tileAt(this.layout.grid, c.x + 1, c.z) === Tile.Corridor || tileAt(this.layout.grid, c.x - 1, c.z) === Tile.Corridor;
-      const working = rng() < 0.46;
+      const working = rng() < 0.52;
       const roll = rng();
-      const flicker = !working ? 0 : roll < 0.34 ? 2 : roll < 0.72 ? 1 : 0;
+      const flicker = !working ? 0 : roll < 0.3 ? 2 : roll < 0.7 ? 1 : 0;
       defs.push({
         kind: 'corridor',
         x: p.x,
         y: CORRIDOR_H - 0.22,
         z: p.z,
         axis: alongX ? 'x' : 'z',
-        color: 0xffc98b,
-        intensity: 11,
-        distance: 10.5,
+        color: 0xffc48a,
+        intensity: 17,
+        distance: 12,
         working,
         flicker,
         phase: rng() * 20,
@@ -882,9 +829,9 @@ export class World {
     this.archiveUnlockTime = this.now;
     for (const d of this.doors) {
       d.open = true;
-      this.grid[d.cz * GRID + d.cx] = Tile.Room;
+      this.grid[d.cz * GRID + d.cx] = Tile.Corridor;
       d.ledMat.emissive.setHex(0x7be9ff);
-      d.ledMat.emissiveIntensity = 2.8;
+      d.ledMat.emissiveIntensity = 3.6;
     }
   }
 
@@ -909,7 +856,7 @@ export class World {
     const aura = this.echoAuras.find((a) => a.id === id);
     if (aura) {
       aura.visible = false;
-      aura.points.visible = false;
+      aura.group.visible = false;
     }
   }
 
@@ -921,7 +868,7 @@ export class World {
     }
   }
 
-  /** Cut every practical lamps for a moment. Beacons and the anomaly core keep burning. */
+  /** Cut every practical lamp for a moment. Beacons and the anomaly core keep burning. */
   blackout(now: number, duration = 2.2): void {
     this.blackoutUntil = Math.max(this.blackoutUntil, now + duration);
   }
@@ -944,13 +891,10 @@ export class World {
     }
   }
 
-  setQuality(tier: Quality, pointBudget?: number): void {
+  setQuality(tier: Quality): void {
     this.tier = tier;
     if (this.reflector) this.reflector.visible = tier === 'ultra' || tier === 'high';
-    if (pointBudget !== undefined && pointBudget !== this.pointBudget && this.pointGeos.length > 0) {
-      this.pointBudget = pointBudget;
-      this.rebuildPointCloud(pointBudget);
-    }
+    this.applyShadowTier();
   }
 
   update(dt: number, now: number, cameraPos: THREE.Vector3, state: WorldFrameState): void {
@@ -960,7 +904,14 @@ export class World {
     this.coreTaken = state.coreTaken;
     this.beaconStates = state.beaconsOn;
     const t = now;
-    const r = this.rng;
+
+    // Field pulse motion and its short light flash.
+    this.pulse.update(dt);
+    this.pulseFlash = Math.max(0, this.pulseFlash - dt * 2.7);
+    const flash = Math.pow(this.pulseFlash, 1.6);
+    this.pulseLight.intensity = flash * (state.lockdown ? 190 : 260);
+    this.pulseLight.color.setHex(state.lockdown ? 0xffc2aa : 0xd6e9ff);
+    this.pulseLight.visible = this.pulseFlash > 0.002;
 
     // Archive doors slide open when unlocked.
     for (const d of this.doors) {
@@ -995,8 +946,8 @@ export class World {
       } else {
         if (state.lockdown) {
           on = true;
-          colorHex = 0xff3f34;
-          intensity = lamp.baseIntensity * 0.88;
+          colorHex = 0xff4638;
+          intensity = lamp.baseIntensity * 0.92;
         }
         if (!on) mult = 0;
         else if (!state.reducedFlashes && now < lamp.flickerUntil) {
@@ -1004,8 +955,8 @@ export class World {
           mult = s > 0.1 ? 0.12 + 0.45 * Math.abs(Math.sin(t * 19 + lamp.phase)) : 1.08;
         } else if (!state.reducedFlashes && lamp.flicker > 0) {
           const n = Math.sin(t * 6.7 + lamp.phase) * Math.sin(t * 11.3 + lamp.phase * 1.7);
-          if (lamp.flicker > 1 ? n > 0.42 : n > 0.8) mult = 0.28;
-          else if (n > 0.3) mult = 0.72;
+          if (lamp.flicker > 1 ? n > 0.42 : n > 0.8) mult = 0.34;
+          else if (n > 0.3) mult = 0.76;
         }
         if (state.lockdown) {
           // Lockdown lamps breathe together.
@@ -1029,7 +980,7 @@ export class World {
         const ratio = clamp(lamp.effectiveIntensity / Math.max(1, lamp.baseIntensity), 0, 1.25);
         const gm = lamp.glowSprite.material as THREE.SpriteMaterial;
         gm.color.copy(lamp.effectiveColor);
-        gm.opacity = clamp(ratio * (lamp.kind === 'corridor' ? 0.34 : 0.46), 0, 0.6);
+        gm.opacity = clamp(ratio * (lamp.kind === 'corridor' ? 0.3 : 0.38), 0, 0.6);
         lamp.glowSprite.visible = ratio > 0.015;
         if (lamp.shaft && lamp.shaftMat) {
           lamp.shaft.visible = ratio > 0.02;
@@ -1039,15 +990,15 @@ export class World {
         }
       }
       if (lamp.kind === 'room' || lamp.kind === 'corridor') {
-        const e = on ? (lamp.working || state.lockdown ? 2.5 * mult : 0) : 0;
+        const e = on ? (lamp.working || state.lockdown ? 5.6 * mult : 0) : 0;
         lamp.glowMat.emissive.setHex(colorHex);
         lamp.glowMat.emissiveIntensity = e;
       } else if (lamp.kind === 'beacon') {
         const active = !!state.beaconsOn[lamp.index];
         lamp.glowMat.emissive.setHex(colorHex);
-        lamp.glowMat.emissiveIntensity = active ? 3.2 + 0.25 * Math.sin(t * 3.1 + lamp.phase) : state.lockdown ? 1.4 : 0.72;
+        lamp.glowMat.emissiveIntensity = active ? 4.2 + 0.3 * Math.sin(t * 3.1 + lamp.phase) : state.lockdown ? 2.2 : 1.1;
       } else if (lamp.kind === 'core') {
-        lamp.glowMat.emissiveIntensity = state.coreTaken ? 0 : 2.4 + 0.45 * Math.sin(t * 2.2);
+        lamp.glowMat.emissiveIntensity = state.coreTaken ? 0 : 4.2 + 0.7 * Math.sin(t * 2.2);
       }
       if (lamp.effectiveIntensity > 0.05) {
         const dx = lamp.x - cameraPos.x;
@@ -1058,6 +1009,33 @@ export class World {
       }
     }
     candidates.sort((a, b) => a.dist2 - b.dist2);
+
+    // Shadow-casting downlights take the nearest room/corridor practicals that can cast.
+    const spotLamp = new Map<Lamp, number>();
+    let spotIdx = 0;
+    for (const c of candidates) {
+      if (spotIdx >= this.spots.length) break;
+      if (!this.spots[spotIdx].spot.castShadow) break;
+      const l = c.lamp;
+      if (l.kind !== 'room' && l.kind !== 'corridor') continue;
+      const { spot, target } = this.spots[spotIdx];
+      spot.position.set(l.x, l.y - 0.18, l.z);
+      target.position.set(l.x, 0.0, l.z);
+      target.updateMatrixWorld();
+      spot.color.copy(l.effectiveColor);
+      spot.intensity = l.effectiveIntensity * 1.2;
+      spot.distance = l.distance * 1.2;
+      spot.angle = l.kind === 'room' ? 1.02 : 0.9;
+      spot.penumbra = 0.8;
+      spotLamp.set(l, spotIdx);
+      spotIdx++;
+    }
+    for (let i = spotIdx; i < this.spots.length; i++) {
+      this.spots[i].spot.intensity = 0;
+    }
+
+    // Point-light pool adds omni fill around the nearest practicals; sources with a shadow spot
+    // give up some of their omni energy so lamp + spot together equal one physical downlight.
     for (let i = 0; i < this.pointLights.length; i++) {
       const pl = this.pointLights[i];
       const c = candidates[i];
@@ -1066,9 +1044,10 @@ export class World {
         continue;
       }
       const l = c.lamp;
+      const hasSpot = spotLamp.has(l) && this.spots[spotLamp.get(l)!].spot.castShadow;
       pl.position.set(l.x, l.y - 0.15, l.z);
       pl.color.copy(l.effectiveColor);
-      pl.intensity = l.effectiveIntensity;
+      pl.intensity = l.effectiveIntensity * (hasSpot ? 0.4 : 1);
       pl.distance = l.distance;
       pl.decay = 2;
     }
@@ -1079,7 +1058,7 @@ export class World {
       b.mesh.visible = active;
       if (active) {
         b.mat.uniforms.uTime.value = t;
-        b.mat.uniforms.uPower.value = 0.82 + 0.18 * Math.sin(t * 3.1 + i * 2.1);
+        b.mat.uniforms.uPower.value = 0.86 + 0.16 * Math.sin(t * 3.1 + i * 2.1);
       }
     });
 
@@ -1093,31 +1072,41 @@ export class World {
       this.coreShell.position.y = this.coreOrb.position.y;
     }
 
-    // Echo residue drift.
+    // Echo residue drift: the wisp swells when the pulse wavefront passes it.
     for (const aura of this.echoAuras) {
       if (!aura.visible) continue;
-      const boost = state.pulseIntensity * 0.55 + 0.05;
-      aura.mat.opacity = 0.36 + 0.14 * Math.sin(t * 1.9 + aura.phase) + boost;
-      aura.points.rotation.y = t * 0.16 + aura.phase;
-      aura.points.position.y = 0.25 + Math.sin(t * 0.9 + aura.phase) * 0.04;
+      this.tmpVec.set(aura.group.position.x, 0.95, aura.group.position.z);
+      const wave = this.pulse.strengthAt(this.tmpVec, t);
+      const base = state.lockdown ? 0x9fd8ff : 0x86e8ff;
+      aura.coreMat.color.setHex(base);
+      aura.coreMat.opacity = clamp(0.42 + 0.1 * Math.sin(t * 1.9 + aura.phase) + wave * 0.4, 0, 1);
+      aura.group.position.y = 0.92 + Math.sin(t * 0.9 + aura.phase) * 0.055;
+      const sc = 1 + wave * 0.22 + Math.sin(t * 1.4 + aura.phase) * 0.04;
+      aura.group.scale.setScalar(sc);
+      aura.group.children.forEach((child, ci) => {
+        if (child.userData.spin !== undefined) {
+          child.rotation.z = t * (child.userData.spin as number) + aura.phase;
+          child.rotation.y = Math.sin(t * 0.7 + aura.phase) * 0.25;
+          const rm = aura.ringMats[ci - 2];
+          if (rm) rm.opacity = clamp(0.22 + 0.1 * Math.sin(t * 1.3 + aura.phase + ci) + wave * 0.5, 0, 0.9);
+        }
+      });
     }
 
     // Reflector uniforms.
     if (this.reflector) {
       const mat = this.reflector.material as THREE.ShaderMaterial;
       mat.uniforms.uTime.value = t;
-      mat.uniforms.uPulseRadius.value = state.pulseRadius;
-      mat.uniforms.uPulse.value = state.pulseIntensity;
       mat.uniforms.uLockdown.value = state.lockdown ? 1 : 0;
     }
 
     // Per-room atmosphere: fog colour and density blend as the camera crosses thresholds.
     const here = this.roomAt(cameraPos.x, cameraPos.z);
     if (here) {
-      this.fogDensityTarget = here.fogDensity * (state.lockdown ? 1.12 : 1);
+      this.fogDensityTarget = here.fogDensity * 0.82 * (state.lockdown ? 1.1 : 1);
       this.fogColorTarget.setHex(here.fogColor);
     } else {
-      this.fogDensityTarget = FOG_DEFAULT_DENSITY * (state.lockdown ? 1.12 : 1);
+      this.fogDensityTarget = FOG_DEFAULT_DENSITY * (state.lockdown ? 1.1 : 1);
       this.fogColorTarget.setHex(FOG_DEFAULT_COLOR);
     }
     const k = Math.min(1, dt * 1.7);
@@ -1127,21 +1116,28 @@ export class World {
       this.scene.fog.density = this.fogDensityCur;
       this.scene.fog.color.copy(this.fogColorCur);
     }
-    this.scene.background = this.fogColorCur.clone().multiplyScalar(0.45);
+    this.scene.background = this.fogColorCur.clone().multiplyScalar(0.5);
 
     // Keep the hemisphere low in lockdown for stronger red contrast.
-    this.hemisphere.intensity = state.lockdown ? 0.17 : 0.26;
-    void r;
+    this.hemisphere.intensity = state.lockdown ? 0.19 : 0.38;
+    this.scene.environmentIntensity = state.lockdown ? this.envIntensity * 0.7 : this.envIntensity;
   }
 
-  /** Current room atmosphere for post grade (null when in a corridor). */
+  /** Current room atmosphere for post grade (null in a corridor). */
   atmosphereAt(x: number, z: number): Room | null {
     return this.roomAt(x, z);
   }
 
-  /** Number of active point-light slots (for debug / bench). */
+  /** Number of active light slots (point + shadow spots) for debug / bench. */
   get activeLightCount(): number {
-    return this.pointLights.reduce((n, l) => n + (l.intensity > 0 ? 1 : 0), 0);
+    return (
+      this.pointLights.reduce((n, l) => n + (l.intensity > 0 ? 1 : 0), 0) +
+      this.spots.reduce((n, s) => n + (s.spot.intensity > 0.05 ? 1 : 0), 0)
+    );
+  }
+
+  get activeShadowCount(): number {
+    return this.spots.reduce((n, s) => n + (s.spot.castShadow ? 1 : 0), 0);
   }
 
   get frameState(): WorldFrameState | null {
@@ -1153,7 +1149,6 @@ export class World {
   }
 
   dispose(): void {
-    this.lidar.dispose();
     if (this.reflector) {
       this.reflector.dispose();
       this.scene.remove(this.reflector);
@@ -1167,8 +1162,6 @@ export class World {
   }
 }
 
-
-let cachedMote: THREE.CanvasTexture | null = null;
 let cachedLampGlow: THREE.CanvasTexture | null = null;
 
 /** Soft radial halo used by practical lamps; additive so it reads as light in wet air. */
@@ -1190,43 +1183,4 @@ function lampGlowTexture(): THREE.CanvasTexture {
   tex.colorSpace = THREE.SRGBColorSpace;
   cachedLampGlow = tex;
   return tex;
-}
-
-/** Soft radial glow sprite so additive point clusters read as light motes, not squares. */
-function moteTexture(): THREE.CanvasTexture {
-  if (cachedMote) return cachedMote;
-  const c = document.createElement('canvas');
-  c.width = 64;
-  c.height = 64;
-  const ctx = c.getContext('2d')!;
-  const g = ctx.createRadialGradient(32, 32, 0, 32, 32, 32);
-  g.addColorStop(0, 'rgba(255,255,255,1)');
-  g.addColorStop(0.22, 'rgba(255,255,255,0.92)');
-  g.addColorStop(0.5, 'rgba(255,255,255,0.32)');
-  g.addColorStop(1, 'rgba(255,255,255,0)');
-  ctx.fillStyle = g;
-  ctx.fillRect(0, 0, 64, 64);
-  const tex = new THREE.CanvasTexture(c);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  cachedMote = tex;
-  return tex;
-}
-
-function geometryArea(geo: THREE.BufferGeometry): number {
-  const pos = geo.getAttribute('position') as THREE.BufferAttribute | undefined;
-  if (!pos) return 0;
-  let area = 0;
-  for (let i = 0; i + 2 < pos.count; i += 3) {
-    const ax = pos.getX(i + 1) - pos.getX(i);
-    const ay = pos.getY(i + 1) - pos.getY(i);
-    const az = pos.getZ(i + 1) - pos.getZ(i);
-    const bx = pos.getX(i + 2) - pos.getX(i);
-    const by = pos.getY(i + 2) - pos.getY(i);
-    const bz = pos.getZ(i + 2) - pos.getZ(i);
-    const cx = ay * bz - az * by;
-    const cy = az * bx - ax * bz;
-    const cz = ax * by - ay * bx;
-    area += 0.5 * Math.sqrt(cx * cx + cy * cy + cz * cz);
-  }
-  return area;
 }

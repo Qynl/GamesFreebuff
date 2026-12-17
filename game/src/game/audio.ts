@@ -1,4 +1,4 @@
-/** Fully synthesized WebAudio soundscape: adaptive score, ambience, LiDAR, the Still, scares and UI. */
+/** Fully synthesized WebAudio soundscape: adaptive score, ambience, field pulse, the Still, scares and UI. */
 
 import { clamp } from './rng';
 
