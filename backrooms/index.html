@@ -1,0 +1,309 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>The Backrooms — Level 0: The Lobby | QYNL Games</title>
+  <meta name="description" content="A first-person descent into Level 0, The Lobby: an endless chunk-generated maze of yellow wallpaper, damp carpet and buzzing lights. Hold your gaze against Entity 8, the Hound, and find the flickering wall.">
+  <meta name="theme-color" content="#0a0805">
+  <meta property="og:title" content="The Backrooms — Level 0: The Lobby">
+  <meta property="og:description" content="A realistic, chunk-generated Backrooms Level 0 horror game. Entity 8 — the Hound — hunts by sight and sound. Built on the Backrooms Wiki.">
+  <meta property="og:image" content="./card.jpg">
+  <link rel="icon" type="image/svg+xml" href="./favicon.svg">
+  <script type="module" crossorigin src="./assets/index-Cmk0jTsr.js"></script>
+  <link rel="stylesheet" crossorigin href="./assets/index-Byp86HLG.css">
+</head>
+<body>
+<div id="app">
+  <canvas id="gl" aria-label="The Backrooms — Level 0 first-person view"></canvas>
+
+  <!-- Cinematic overlay: letterbox, camcorder label, captions and white flash -->
+  <div id="cine" class="hidden" aria-hidden="true">
+    <div class="cine-bars"><i></i><i></i></div>
+    <div class="cine-cam" id="cine-cam"></div>
+    <div class="cine-center">
+      <div class="cine-title" id="cine-title"></div>
+      <div class="cine-sub" id="cine-sub"></div>
+    </div>
+    <div class="cine-cap" id="cine-cap"></div>
+    <div class="cine-skip" id="cine-skip">CLICK OR PRESS [SPACE] TO SKIP</div>
+    <div class="cine-flash" id="cine-flash"></div>
+  </div>
+
+  <!-- =====================================================================
+       HUD
+       ===================================================================== -->
+  <div id="hud" class="hidden" aria-hidden="true">
+    <div class="hud-top">
+      <div class="hud-brand">
+        <span class="hud-qynl">QYNL</span>
+        <span class="hud-rule"></span>
+        <span>LEVEL 0 — THE LOBBY</span>
+        <span class="hud-seed" id="hud-seed">SEED 0000-0000</span>
+      </div>
+      <div class="hud-signal" id="hud-signal">
+        <div class="hud-lbl">EXIT SIGNAL</div>
+        <div class="signal-bars" id="signal-bars"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+        <div class="signal-text" id="signal-text">NO SIGNAL</div>
+      </div>
+      <div class="hud-rec"><span class="rec-dot"></span><span id="rec-time">00:00</span></div>
+    </div>
+
+    <div class="hud-crosshair" id="crosshair"></div>
+
+    <div class="hud-gaze hidden" id="hud-gaze">
+      <div class="gaze-label" id="gaze-label">HOLD YOUR GAZE</div>
+      <div class="gaze-bar"><i id="gaze-fill"></i></div>
+      <div class="gaze-sub" id="gaze-sub">EYE CONTACT SLOWS IT</div>
+    </div>
+
+    <div class="hud-spike hidden" id="hud-spike">
+      <div class="spike-warn" id="spike-warn"></div>
+      <div class="spike-bar"><i id="spike-fill"></i></div>
+      <div class="spike-sub" id="spike-sub"></div>
+    </div>
+
+    <div class="hud-ears hidden" id="hud-ears">EARS COVERED — HOLD [R]</div>
+
+    <div class="hud-breach hidden" id="hud-breach">
+      <div class="breach-label" id="breach-label">THROW YOURSELF THROUGH</div>
+      <div class="breach-bar"><i id="breach-fill"></i></div>
+    </div>
+
+    <div class="hud-prompt hidden" id="hud-prompt">
+      <kbd id="prompt-key">E</kbd><span id="prompt-text"></span>
+    </div>
+
+    <div class="hud-toasts" id="toasts"></div>
+
+    <div class="hud-bottom">
+      <div class="hud-vitals" id="hud-vitals">
+        <div class="vital-row top">
+          <div class="vital">
+            <div class="vital-head"><span>COMPOSURE</span><span id="sanity-val">100</span></div>
+            <div class="vital-bar"><i id="sanity-fill"></i></div>
+          </div>
+          <div class="vital vital-stamina">
+            <div class="vital-head"><span>BREATH</span><span id="stamina-val">100</span></div>
+            <div class="vital-bar"><i id="stamina-fill"></i></div>
+          </div>
+        </div>
+        <div class="chips">
+          <span class="chip" id="chip-water">ALMOND WATER ×1</span>
+          <span class="chip" id="chip-notes">FIELD LOG 0/8</span>
+          <span class="chip" id="chip-zone">THE LOBBY</span>
+          <span class="chip chip-dim" id="chip-light">LIGHT OFF</span>
+        </div>
+      </div>
+      <div class="hud-keys" id="hud-keys">
+        <span><kbd>WASD</kbd> MOVE</span>
+        <span><kbd>MOUSE</kbd> LOOK</span>
+        <span><kbd>SHIFT</kbd> RUN</span>
+        <span><kbd>C</kbd> CROUCH</span>
+        <span><kbd>F</kbd> LIGHT</span>
+        <span><kbd>E</kbd> USE</span>
+        <span><kbd>R</kbd> COVER EARS</span>
+        <span><kbd>Q</kbd> DRINK</span>
+        <span><kbd>TAB</kbd> FIELD LOG</span>
+        <span><kbd>ESC</kbd> PAUSE</span>
+      </div>
+    </div>
+
+    <div class="hud-frame" aria-hidden="true"></div>
+  </div>
+
+  <div id="lockhint" class="lockhint hidden"><span id="lockhint-text">CLICK TO GRAB THE MOUSE — ESC TO RELEASE</span></div>
+
+  <!-- =====================================================================
+       Boot / loading
+       ===================================================================== -->
+  <section id="boot" class="screen screen-boot">
+    <img class="boot-bg" src="./card.jpg" alt="" aria-hidden="true">
+    <div class="boot-inner">
+      <div class="boot-kicker">QYNL GAMES PRESENTS</div>
+      <h1 class="boot-logo">THE <span>BACKROOMS</span></h1>
+      <div class="boot-level">LEVEL 0 — THE LOBBY</div>
+      <div class="boot-bar"><i id="boot-fill"></i></div>
+      <div class="boot-step" id="boot-step">Waking up on the carpet…</div>
+      <div class="boot-credit">A fan-made descent built on the Backrooms Wiki</div>
+    </div>
+  </section>
+
+  <!-- =====================================================================
+       Title
+       ===================================================================== -->
+  <section id="title" class="screen screen-title hidden">
+    <div class="title-inner">
+      <header class="title-head">
+        <div class="title-kicker"><span>QYNL GAMES</span> · LEVEL 0 · THE LOBBY</div>
+        <h1 class="title-logo"><span>A DESCENT IN SIX ROOMS</span>THE <em>BACKROOMS</em></h1>
+        <div class="title-sub">THE LOBBY <em>/</em> “THE YELLOW HELL”</div>
+        <p class="title-quote">“If you're not careful and you noclip out of reality in the wrong areas, you'll end up in the Backrooms.”</p>
+      </header>
+
+      <div class="title-panel">
+        <button id="btn-continue" class="btn btn-ghost hidden">
+          <span>CONTINUE DESCENT</span><small id="continue-meta"></small>
+        </button>
+        <div class="seed-row">
+          <label for="seed-input">SEED</label>
+          <input id="seed-input" type="text" maxlength="12" spellcheck="false" autocomplete="off" autocapitalize="characters" aria-label="World seed">
+          <button id="btn-dice" class="btn btn-small" title="Pick a random seed">RANDOM</button>
+        </div>
+        <button id="btn-start" class="btn btn-primary">
+          <span>ENTER THE LOBBY</span><small>CLICK TO GRAB THE MOUSE</small>
+        </button>
+        <div class="title-opts">
+          <label class="opt">GRAPHICS
+            <select id="sel-quality" aria-label="Graphics quality">
+              <option value="high">HIGH</option>
+              <option value="low">LOW</option>
+            </select>
+          </label>
+          <label class="opt">MOUSE
+            <input id="rng-sens" type="range" min="0.4" max="2" step="0.05" value="1" aria-label="Mouse sensitivity">
+            <output id="out-sens">1.00</output>
+          </label>
+        </div>
+        <details class="title-brief">
+          <summary>HOW TO SURVIVE</summary>
+          <div class="brief-body">
+            <ul>
+              <li><b>Move:</b> WASD + mouse. <b>Shift</b> sprints (loud). <b>C</b> crouches (quiet). <b>F</b> switches the camcorder light. <b>E</b> reads, takes, and holds at the wall. <b>R</b> covers your ears. <b>Q</b> drinks Almond Water. <b>Tab</b> opens your field log. <b>Esc</b> pauses.</li>
+              <li><b>Light spikes:</b> when the lights start to shriek, hold <b>R</b> to cover your ears and keep moving. Bare ears burn composure fast.</li>
+              <li><b>Entity 8 — the Hound:</b> a hair-covered thing on four long legs with far too many teeth. It hunts by sight and by noise. Staring straight into its face <b>intimidates it</b>: it stops, rears, and backs off briefly. Break eye contact and it resumes. It cannot enter the Manila Room.</li>
+              <li><b>Side rooms:</b> the Manila Room is the only safe rest on Level 0 and saves your run. Red Rooms hurt. Flooded rooms drip and flicker, crate stores are dark, and dead-light rooms have no lamps at all — use the camcorder light [F]. Blackout halls are pitch dark too.</li>
+              <li><b>Broken walls:</b> some walls are smashed through. Squeeze through the ragged holes in the plaster; the Hound can follow you through them.</li>
+              <li><b>Escape:</b> follow the exit signal until the yellow peels into a flickering wall. Hold <b>E</b> there to throw yourself through to Level 1.</li>
+            </ul>
+            <p class="brief-credit">Adapted from the Backrooms Wiki entries for Level 0 (The Lobby / Threshold) and Entity 8 (Hound), with the archived Howlers page as background, under CC BY-SA 3.0. Fan-made tribute; not affiliated with the wiki, its authors, or the original creators. The Hound is not confirmed to live on Level 0 — its earliest footage only resembled it.</p>
+          </div>
+        </details>
+      </div>
+    </div>
+    <footer class="title-foot">
+      <span>HEADPHONES RECOMMENDED · CONTAINS FLASHING LIGHTS AND SUDDEN LOUD SOUNDS</span>
+      <span>LEVEL 0 OF A GROWING DESCENT · LEVEL 1 REGISTERED · UNMAPPED</span>
+    </footer>
+  </section>
+
+  <!-- =====================================================================
+       Pause
+       ===================================================================== -->
+  <section id="pause" class="screen screen-modal hidden" role="dialog" aria-modal="true" aria-label="Pause menu">
+    <div class="modal-card pause-card">
+      <div class="modal-kicker">SIGNAL PAUSED</div>
+      <h2>THE HUM CONTINUES</h2>
+      <p class="modal-quote">The lights do not care whether you stop. Nothing in the Lobby does — except one thing, and it only needs a sound.</p>
+      <div class="stat-grid" id="pause-stats"></div>
+      <div class="pause-actions">
+        <button id="btn-resume" class="btn btn-primary"><span>RESUME DESCENT</span><small>ESC · CLICK TO REGAIN MOUSE</small></button>
+        <button id="btn-pause-log" class="btn btn-ghost">FIELD LOG</button>
+        <button id="btn-pause-restart" class="btn btn-ghost">RESTART RUN</button>
+        <button id="btn-pause-title" class="btn btn-ghost">SAVE &amp; QUIT TO TITLE</button>
+      </div>
+      <div class="pause-opts">
+        <label class="opt">MOUSE
+          <input id="pause-sens" type="range" min="0.4" max="2" step="0.05" value="1" aria-label="Mouse sensitivity">
+          <output id="pause-sens-out">1.00</output>
+        </label>
+        <label class="opt">VOLUME
+          <input id="pause-vol" type="range" min="0" max="1" step="0.05" value="0.85" aria-label="Volume">
+          <output id="pause-vol-out">85%</output>
+        </label>
+        <label class="opt">GRAPHICS
+          <select id="pause-quality" aria-label="Graphics quality">
+            <option value="high">HIGH</option>
+            <option value="low">LOW</option>
+          </select>
+        </label>
+      </div>
+      <div class="pause-controls">
+        <span><b>WASD</b> move</span><span><b>MOUSE</b> look</span><span><b>SHIFT</b> sprint</span><span><b>C</b> crouch</span><span><b>F</b> camcorder light</span><span><b>E</b> read / take / hold at wall</span><span><b>R</b> cover ears</span><span><b>Q</b> drink Almond Water</span><span><b>TAB</b> field log</span><span><b>ESC</b> pause</span>
+      </div>
+      <p class="pause-credit" id="pause-credit">Runs save when you first enter the Manila Room, and after that on the rooms you have already cleared. Restart clears the save. Built on the Backrooms Wiki (CC BY-SA 3.0); see the title screen for full credit.</p>
+    </div>
+  </section>
+
+  <!-- =====================================================================
+       Field log
+       ===================================================================== -->
+  <section id="fieldlog" class="screen screen-modal hidden" role="dialog" aria-modal="true" aria-label="Field log">
+    <div class="modal-card log-card">
+      <button class="modal-close" id="btn-log-close">CLOSE [TAB]</button>
+      <div class="modal-kicker">SURVIVOR FIELD LOG</div>
+      <div class="log-head-row">
+        <h2>NOTES FROM LEVEL 0</h2>
+        <div class="log-meta">
+          <span id="log-progress">0 / 8 RECOVERED</span>
+          <span>SEED <span id="log-seed">0000-0000</span></span>
+        </div>
+      </div>
+      <div class="log-grid" id="log-grid"></div>
+      <div class="log-foot">The Lobby holds eight notes, spread across the route and its side rooms. They stay in your log after you wake at a mark. Reading them takes time you may not have.</div>
+    </div>
+  </section>
+
+  <!-- =====================================================================
+       Note reader
+       ===================================================================== -->
+  <section id="note" class="screen screen-note hidden" role="dialog" aria-modal="true" aria-label="Recovered note">
+    <article class="note-paper" id="note-paper" data-variant="0">
+      <div class="note-tag" id="note-tag"></div>
+      <h2 id="note-title"></h2>
+      <div class="note-body" id="note-body"></div>
+      <div class="note-sign" id="note-sign"></div>
+      <div class="note-foot">
+        <span id="note-progress"></span>
+        <span>PRESS <kbd>E</kbd> OR <kbd>ESC</kbd> TO FOLD IT AWAY</span>
+      </div>
+    </article>
+  </section>
+
+  <!-- =====================================================================
+       Death
+       ===================================================================== -->
+  <section id="death" class="screen screen-death hidden" role="dialog" aria-modal="true" aria-label="You were caught">
+    <div class="death-inner">
+      <div class="death-kicker" id="death-kicker">SIGNAL LOST</div>
+      <h2 id="death-title">IT FOUND YOU</h2>
+      <p class="death-text" id="death-text"></p>
+      <div class="stat-grid" id="death-stats"></div>
+      <div class="death-actions">
+        <button id="btn-respawn" class="btn btn-primary"><span>WAKE UP</span><small>ENTER</small></button>
+        <button id="btn-death-title" class="btn btn-ghost">TITLE</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- =====================================================================
+       Ending — Level 1 threshold
+       ===================================================================== -->
+  <section id="ending" class="screen screen-ending hidden" role="dialog" aria-modal="true" aria-label="Level 1 threshold">
+    <div class="ending-inner">
+      <div class="ending-kicker">THRESHOLD CROSSED · LEVEL 0 CLEARED</div>
+      <h1 class="ending-title">LEVEL <span>1</span></h1>
+      <div class="ending-name">THE HABITABLE ZONE</div>
+      <div class="ending-status">STATUS — UNMAPPED IN THIS BUILD</div>
+      <p class="ending-text">You threw yourself through the flickering wall, and the yellow let go. The air is colder here. Concrete, wet pipes, a light that does not buzz. Somewhere far behind you, claws stop at the threshold. The Lobby keeps its Hound. You keep your name.</p>
+      <div class="stat-grid" id="ending-stats"></div>
+      <div class="ending-registry" id="ending-registry" aria-label="Level registry"></div>
+      <div class="ending-actions">
+        <button id="btn-ending-new" class="btn btn-primary"><span>DESCEND AGAIN — NEW SEED</span><small>ENTER</small></button>
+        <button id="btn-ending-title" class="btn btn-ghost">BACK TO TITLE</button>
+      </div>
+      <p class="ending-credit"><b>Engine note:</b> this build is a multi-level engine. Level 1 has a registry slot, but no map module yet. <b>Credits:</b> Backrooms Wiki — Level 0 (The Lobby / Threshold), Entity 8 (Hound), archived Howlers. CC BY-SA 3.0. Fan-made; not affiliated with the wiki or its authors.</p>
+    </div>
+  </section>
+
+  <noscript>
+    <div class="screen screen-boot">
+      <div class="boot-inner">
+        <h1 class="boot-logo">THE <span>BACKROOMS</span></h1>
+        <div class="boot-step">This game needs JavaScript. Turn it on and reload.</div>
+      </div>
+    </div>
+  </noscript>
+</div>
+</body>
+</html>
