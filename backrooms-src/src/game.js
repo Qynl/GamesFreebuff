@@ -1,0 +1,2420 @@
+import * as THREE from 'three';
+import { createTextureLibrary } from './core/textures.js';
+import { AudioEngine } from './core/audio.js';
+import { PostFX } from './core/postfx.js';
+import { World } from './world/world.js';
+import { ItemManager } from './world/items.js';
+import { Hound } from './entities/hound.js';
+import { Cinematics } from './cinematics.js';
+import { createLevel, LEVELS, getLevelEntry } from './levels/registry.js';
+import { CELL, DIR_VEC } from './levels/level0.js';
+import { clamp, damp, dampAngle, formatSeed, parseSeed, smoothstep } from './core/utils.js';
+
+const SAVE_KEY = 'qynl_backrooms_save_v1';
+const SETTINGS_KEY = 'qynl_backrooms_settings_v1';
+const $ = (id) => document.getElementById(id);
+const lerp = (a, b, t) => a + (b - a) * t;
+
+const ZONE_LABELS = {
+  spawn: 'THE LOBBY',
+  normal: 'THE LOBBY',
+  arch: 'ARCH PASSAGE',
+  blackout: 'BLACKOUT',
+  red: 'RED ROOM',
+  manila: 'MANILA ROOM · SAFE',
+  exit: 'THE BREACH',
+  wet: 'FLOODED ROOM',
+  storage: 'CRATE STORE',
+  dark: 'DEAD-LIGHT ROOM',
+};
+
+const ZONE_TOASTS = {
+  arch: 'ARCH PASSAGE — PALE, QUIET, WRONG.',
+  blackout: 'BLACKOUT — THE LIGHTS ARE DEAD HERE. USE [F].',
+  red: 'RED ROOM — DO NOT STAY LONG.',
+  manila: 'THE MANILA ROOM — NOTHING FOLLOWS YOU IN HERE.',
+  exit: 'THE BREACH — THE WALL THAT FLICKERS. HOLD [E].',
+  wet: 'FLOODED ROOM — THE CEILING IS COMING DOWN. WATCH THE WATER.',
+  storage: 'CRATE STORE — BOXES WITH NO LABELS. LISTEN BEFORE YOU SWITCH ON A LIGHT.',
+  dark: 'DEAD-LIGHT ROOM — NO LAMPS. USE YOUR CAMCORDER LIGHT [F].',
+};
+
+const SIGHT_RANGE_KEY = 'qynl_backrooms_fields_v1';
+
+function formatTime(sec) {
+  const s = Math.max(0, Math.floor(sec));
+  const m = Math.floor(s / 60);
+  const r = s % 60;
+  return `${String(m).padStart(2, '0')}:${String(r).padStart(2, '0')}`;
+}
+
+function freshRun(seed) {
+  return {
+    seed: seed >>> 0,
+    notesRead: new Set(),
+    bottlesTaken: new Set(),
+    bottles: 1,
+    maxBottles: 3,
+    composure: 100,
+    checkpoint: null,
+    deaths: 0,
+    time: 0,
+    exitEntered: false,
+    visitedZones: new Set(['spawn']),
+    finished: false,
+    warned50: false,
+    warned25: false,
+    sightingSeen: false,
+  };
+}
+
+function loadSettings() {
+  const dpr = window.devicePixelRatio || 1;
+  const defaults = {
+    sensitivity: 1.0,
+    volume: 0.85,
+    quality: (navigator.hardwareConcurrency || 8) <= 4 || dpr > 2.2 ? 'low' : 'high',
+  };
+  try {
+    const raw = JSON.parse(localStorage.getItem(SETTINGS_KEY) || 'null');
+    if (raw && typeof raw === 'object') {
+      return {
+        sensitivity: clamp(Number(raw.sensitivity) || 1, 0.4, 2),
+        volume: clamp(Number.isFinite(raw.volume) ? raw.volume : 0.85, 0, 1),
+        quality: raw.quality === 'low' ? 'low' : 'high',
+      };
+    }
+  } catch { /* private mode or corrupt value */ }
+  return defaults;
+}
+
+function readSave() {
+  try {
+    const raw = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null');
+    if (!raw || raw.v !== 1 || typeof raw.seed !== 'number' || !raw.checkpoint) return null;
+    if (typeof raw.checkpoint.x !== 'number' || typeof raw.checkpoint.z !== 'number') return null;
+    return raw;
+  } catch {
+    return null;
+  }
+}
+
+export class Game {
+  constructor() {
+    this.canvas = $('gl');
+    this.settings = loadSettings();
+    this.audio = new AudioEngine();
+    this.textures = null;
+    this.postfx = null;
+    this.renderer = null;
+    this.camera = null;
+    this.scene = null;
+    this.world = null;
+    this.items = null;
+    this.hound = null;
+    this.layout = null;
+    this.spot = null;
+    this.cine = null;
+
+    this.state = 'boot';
+    this.busy = false;
+    this.time = 0;
+    this.last = 0;
+    this.run = null;
+    this.logReturn = 'playing';
+    this.openNoteData = null;
+
+    // Player state.
+    this.player = { x: 0, z: 0 };
+    this.yaw = 0;
+    this.pitch = 0;
+    this.vel = { x: 0, z: 0 };
+    this.keys = new Set();
+    this.crouch = false;
+    this.crouchBlend = 0;
+    this.ears = false;
+    this.sprinting = false;
+    this.stamina = 100;
+    this.exhausted = false;
+    this.staminaDelay = 0;
+    this.eyeH = 1.62;
+    this.bobPhase = 0;
+    this.moveK = 0;
+    this.footAccum = 0;
+    this.wasMoving = false;
+    this.lightOn = false;
+    this.shake = 0;
+    this.flash = 0;
+    this.flashColor = [1, 0.96, 0.86];
+    this.fadeValue = 0;
+    this.fadeColor = [0, 0, 0];
+
+    // Systems.
+    this.spike = { phase: 'idle', timer: 0, cooldown: 16 + Math.random() * 6, target: 0 };
+    this.buzzLevel = 0;
+    this.breach = { hold: 0, near: false };
+    this.houndTriggered = false;
+    this.houndCooldown = 0;
+    this.lastHoundState = 'dormant';
+    this.simZone = 'normal';
+    this.postDanger = 0;
+    this.eyelockGlow = 0;
+    this.zoneDamp = { red: 0, blackout: 0, manila: 0 };
+    this.dying = null;
+    this.endingOut = null;
+    this.saveTick = 0;
+    this.targetItem = null;
+    this.lastPromptSig = '';
+    this.gazeTaught = false;
+
+    // Input / pointer lock.
+    this.ptrLocked = false;
+    this.dragging = false;
+    this.canPointerLock = typeof this.canvas.requestPointerLock === 'function';
+    this.lockFailed = false;
+
+    // Scratch vectors.
+    this._fwd = new THREE.Vector3(0, 0, -1);
+    this._tmpV = new THREE.Vector3();
+    this._fh = { x: 0, z: 0 };
+
+    this._el = this._bindUi();
+    this._bindEvents();
+
+    this._frame = this._frame.bind(this);
+  }
+
+  _bindUi() {
+    const ids = [
+      'gl', 'boot', 'boot-fill', 'boot-step', 'title', 'btn-continue', 'continue-meta', 'seed-input',
+      'btn-dice', 'btn-start', 'sel-quality', 'rng-sens', 'out-sens', 'pause', 'btn-resume',
+      'btn-pause-log', 'btn-pause-restart', 'btn-pause-title', 'pause-stats', 'pause-sens',
+      'pause-sens-out', 'pause-vol', 'pause-vol-out', 'pause-quality', 'fieldlog', 'btn-log-close',
+      'log-grid', 'log-progress', 'log-seed', 'note', 'note-paper', 'note-tag', 'note-title',
+      'note-body', 'note-sign', 'note-progress', 'death', 'death-kicker', 'death-title', 'death-text',
+      'death-stats', 'btn-respawn', 'btn-death-title', 'ending', 'ending-stats', 'ending-registry',
+      'btn-ending-new', 'btn-ending-title', 'hud', 'hud-seed', 'hud-signal', 'signal-bars', 'signal-text',
+      'rec-time', 'crosshair', 'hud-gaze', 'gaze-label', 'gaze-fill', 'gaze-sub', 'hud-spike',
+      'spike-warn', 'spike-fill', 'spike-sub', 'hud-prompt', 'prompt-key', 'prompt-text',
+      'hud-breach', 'breach-fill', 'breach-label', 'hud-ears', 'toasts', 'sanity-val',
+      'sanity-fill', 'stamina-val', 'stamina-fill', 'chip-water', 'chip-notes', 'chip-zone',
+      'chip-light', 'hud-keys', 'lockhint', 'lockhint-text', 'hud-vitals', 'pause-credit',
+    ];
+    const el = {};
+    for (const id of ids) el[id] = $(id);
+    el.signalBars = el['signal-bars'] ? [...el['signal-bars'].children] : [];
+    return el;
+  }
+
+  // ---------------------------------------------------------------------------
+  // Boot & session lifecycle
+  // ---------------------------------------------------------------------------
+
+  async init() {
+    try {
+      this.renderer = new THREE.WebGLRenderer({
+        canvas: this.canvas,
+        antialias: false,
+        alpha: false,
+        stencil: false,
+        powerPreference: 'high-performance',
+      });
+    } catch (err) {
+      this._bootFail('WebGL could not start in this browser. Try a desktop browser with hardware acceleration on.');
+      return;
+    }
+    this.renderer.outputColorSpace = THREE.SRGBColorSpace;
+    this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    this.renderer.toneMappingExposure = 1.0;
+    this.renderer.setClearColor(0x050403, 1);
+
+    this.camera = new THREE.PerspectiveCamera(72, window.innerWidth / window.innerHeight, 0.045, 120);
+    this.camera.rotation.order = 'YXZ';
+    this.scene = new THREE.Scene();
+    this.camera.position.set(2, 1.6, 2.35);
+    this.scene.add(this.camera);
+
+    // Camcorder light rig, attached to the camera for every session.
+    this.spot = new THREE.SpotLight(0xffeccb, 0, 19, 0.5, 0.68, 1.45);
+    this.spot.position.set(0.16, -0.12, 0.05);
+    this.spot.target.position.set(0, -0.04, -1.0);
+    this.camera.add(this.spot);
+    this.camera.add(this.spot.target);
+
+    this.applyResolution();
+    window.addEventListener('resize', () => this.onResize());
+
+    this.setBoot(0.02, 'Waking up on the carpet…');
+    const tick = () => new Promise((r) => setTimeout(r, 0));
+
+    // 1. Procedural textures.
+    let texStep = 0;
+    this.textures = await createTextureLibrary(this._aniso(), (label) => {
+      texStep++;
+      this.setBoot(0.04 + Math.min(texStep, 9) * 0.05, label);
+    });
+    await tick();
+
+    // 2. Procedural audio buffers (context stays suspended until the first click).
+    let audStep = 0;
+    await this.audio.prepare((label) => {
+      audStep++;
+      this.setBoot(0.5 + Math.min(audStep, 8) * 0.022, label);
+    });
+    await tick();
+
+    // 3. Initial seed: URL ?seed= wins, else a fresh random seed, else the saved run's seed.
+    const params = new URLSearchParams(window.location.search);
+    const urlSeed = params.get('seed');
+    const saved = readSave();
+    let initialSeed;
+    if (urlSeed) initialSeed = parseSeed(urlSeed);
+    else if (saved) initialSeed = saved.seed >>> 0;
+    else initialSeed = parseSeed('');
+    this._el['seed-input'].value = formatSeed(initialSeed);
+    this._syncSettingsUi();
+
+    // 4. Build the title-scene world for that seed.
+    await this.buildSession(initialSeed, (frac, label) => this.setBoot(0.72 + frac * 0.28, label));
+    this.postfx = new PostFX(this.renderer, this.scene, this.camera, { quality: this.settings.quality });
+    this.cine = new Cinematics(this);
+    this.applyResolution();
+
+    // 5. Title.
+    this.hideBoot();
+    this._el.title.classList.remove('hidden');
+    this.state = 'title';
+    this.resetTitleCamera();
+    this.updateContinueButton();
+    if (this.audio.volume !== this.settings.volume) this.audio.setVolume(this.settings.volume);
+    this.last = performance.now();
+    requestAnimationFrame(this._frame);
+  }
+
+  _bootFail(msg) {
+    const step = this._el ? this._el['boot-step'] : $('boot-step');
+    if (step) step.textContent = msg;
+  }
+
+  _aniso() {
+    try {
+      return Math.min(8, this.renderer.capabilities.getMaxAnisotropy());
+    } catch {
+      return 4;
+    }
+  }
+
+  computePixelRatio() {
+    const dpr = window.devicePixelRatio || 1;
+    return this.settings.quality === 'low' ? Math.min(dpr, 1) : Math.min(dpr, 1.5);
+  }
+
+  applyResolution() {
+    const w = window.innerWidth;
+    const h = window.innerHeight;
+    const pr = this.computePixelRatio();
+    if (this.renderer) {
+      this.renderer.setPixelRatio(pr);
+      this.renderer.setSize(w, h, false);
+    }
+    if (this.camera) {
+      this.camera.aspect = w / Math.max(1, h);
+      this.camera.updateProjectionMatrix();
+    }
+    if (this.postfx) this.postfx.setSize(w, h, pr);
+    if (this.cine) this.cine.resize(w, h);
+  }
+
+  onResize() {
+    this.applyResolution();
+  }
+
+  async buildSession(seed, onProgress = () => {}) {
+    const entry = getLevelEntry('level0');
+    if (!entry || !entry.available) throw new Error('Level registry has no playable Level 0 entry.');
+    const layout = createLevel('level0', seed);
+    if (!layout) throw new Error('Could not create Level 0 layout.');
+
+    this.disposeSession();
+    const scene = new THREE.Scene();
+    const quality = this.settings.quality;
+    const world = new World(scene, layout, this.textures, {
+      chunkRadius: quality === 'low' ? 2 : 3,
+      quality,
+    });
+    const items = new ItemManager(scene, layout, this.textures);
+    const hound = new Hound({
+      scene, world, layout, textures: this.textures,
+      onEvent: (type, data) => this.onHoundEvent(type, data),
+    });
+    scene.add(this.camera);
+    this.spot.intensity = 0;
+
+    this.scene = scene;
+    this.world = world;
+    this.items = items;
+    this.hound = hound;
+    this.layout = layout;
+
+    const sx = layout.spawn.x;
+    const sz = layout.spawn.z;
+    onProgress(0, 'Streaming chunks around the Lobby…');
+    await world.preload(sx, sz, (p) => onProgress(p, 'Streaming chunks around the Lobby…'));
+    this.simZone = 'spawn';
+    this.lastHoundState = 'dormant';
+    if (this.postfx) {
+      this.postfx.setScene(scene, this.camera);
+      this.postfx.setQuality(quality);
+    }
+  }
+
+  disposeSession() {
+    if (this.hound) {
+      try { this.hound.deactivate(); } catch { /* ignore */ }
+    }
+    if (this.scene) {
+      this.scene.remove(this.camera);
+      this.scene.traverse((obj) => {
+        if ((obj.isMesh || obj.isPoints) && obj.geometry) obj.geometry.dispose();
+      });
+    }
+    this.scene = null;
+    this.world = null;
+    this.items = null;
+    this.hound = null;
+    this.layout = null;
+  }
+
+  // ---------------------------------------------------------------------------
+  // Small UI helpers
+  // ---------------------------------------------------------------------------
+
+  setBoot(frac, label) {
+    const el = this._el || {};
+    const fill = el['boot-fill'] || $('boot-fill');
+    const step = el['boot-step'] || $('boot-step');
+    if (fill) fill.style.width = `${Math.round(clamp(frac, 0, 1) * 100)}%`;
+    if (step && label) step.textContent = label;
+  }
+
+  showBoot(label) {
+    const el = this._el;
+    el.title.classList.add('hidden');
+    el.pause.classList.add('hidden');
+    el.fieldlog.classList.add('hidden');
+    el.note.classList.add('hidden');
+    el.death.classList.add('hidden');
+    el.ending.classList.add('hidden');
+    el.hud.classList.add('hidden');
+    el.lockhint.classList.add('hidden');
+    el.boot.classList.remove('hidden');
+    this.setBoot(0.03, label || 'Working…');
+  }
+
+  hideBoot() {
+    this._el.boot.classList.add('hidden');
+  }
+
+  toast(text, { kind = 'info', duration = 4200 } = {}) {
+    const wrap = this._el.toasts;
+    if (!wrap) return;
+    const div = document.createElement('div');
+    div.className = `toast toast-${kind}`;
+    div.textContent = text;
+    wrap.appendChild(div);
+    while (wrap.children.length > 4) wrap.removeChild(wrap.firstChild);
+    window.setTimeout(() => {
+      if (div.parentNode === wrap) div.classList.add('out');
+      window.setTimeout(() => { if (div.parentNode === wrap) wrap.removeChild(div); }, 420);
+    }, duration);
+  }
+
+  _syncSettingsUi() {
+    const el = this._el;
+    if (el['sel-quality']) el['sel-quality'].value = this.settings.quality;
+    if (el['rng-sens']) el['rng-sens'].value = String(this.settings.sensitivity);
+    if (el['out-sens']) el['out-sens'].textContent = Number(this.settings.sensitivity).toFixed(2);
+    if (el['pause-sens']) el['pause-sens'].value = String(this.settings.sensitivity);
+    if (el['pause-sens-out']) el['pause-sens-out'].textContent = Number(this.settings.sensitivity).toFixed(2);
+    if (el['pause-vol']) el['pause-vol'].value = String(this.settings.volume);
+    if (el['pause-vol-out']) el['pause-vol-out'].textContent = `${Math.round(this.settings.volume * 100)}%`;
+    if (el['pause-quality']) el['pause-quality'].value = this.settings.quality;
+  }
+
+  saveSettings() {
+    try { localStorage.setItem(SETTINGS_KEY, JSON.stringify(this.settings)); } catch { /* ignore */ }
+  }
+
+  updateLockHint() {
+    const el = this._el.lockhint;
+    if (!el) return;
+    const show = this.state === 'playing' && !this.ptrLocked;
+    el.classList.toggle('hidden', !show);
+    if (show) {
+      const txt = this.lockFailed || !this.canPointerLock
+        ? 'DRAG TO LOOK AROUND — WASD TO MOVE — ESC TO PAUSE'
+        : 'CLICK TO GRAB THE MOUSE — ESC TO RELEASE';
+      const label = this._el['lockhint-text'];
+      if (label && label.textContent !== txt) label.textContent = txt;
+    }
+  }
+
+  requestLock() {
+    if (!this.canPointerLock || this.ptrLocked) { this.updateLockHint(); return; }
+    try {
+      const p = this.canvas.requestPointerLock();
+      if (p && typeof p.catch === 'function') {
+        p.catch(() => { this.lockFailed = true; this.ptrLocked = false; this.updateLockHint(); });
+      }
+    } catch {
+      this.lockFailed = true;
+      this.updateLockHint();
+    }
+  }
+
+  exitLock() {
+    if (document.pointerLockElement === this.canvas) {
+      try { document.exitPointerLock(); } catch { /* ignore */ }
+    }
+    this.ptrLocked = false;
+  }
+
+  // ---------------------------------------------------------------------------
+  // Input wiring
+  // ---------------------------------------------------------------------------
+
+  _bindEvents() {
+    const el = this._el;
+    el['btn-start'].addEventListener('click', () => this.onStartClick());
+    el['btn-continue'].addEventListener('click', () => this.onContinueClick());
+    el['btn-dice'].addEventListener('click', () => {
+      el['seed-input'].value = formatSeed(parseSeed(''));
+      this.audio.start().catch(() => {});
+      this.audio.uiClick();
+    });
+    el['seed-input'].addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') { e.preventDefault(); el['seed-input'].blur(); this.onStartClick(); }
+      e.stopPropagation();
+    });
+    el['seed-input'].addEventListener('blur', () => {
+      el['seed-input'].value = formatSeed(parseSeed(el['seed-input'].value));
+    });
+    el['sel-quality'].addEventListener('change', (e) => this.setQualitySetting(e.target.value));
+    el['rng-sens'].addEventListener('input', (e) => this.setSensitivity(e.target.value));
+
+    el['btn-resume'].addEventListener('click', () => this.resumeGame());
+    el['btn-pause-log'].addEventListener('click', () => this.openLogFromPause());
+    el['btn-pause-restart'].addEventListener('click', () => this.restartRun());
+    el['btn-pause-title'].addEventListener('click', () => this.quitToTitle());
+    el['pause-sens'].addEventListener('input', (e) => this.setSensitivity(e.target.value));
+    el['pause-vol'].addEventListener('input', (e) => this.setVolume(e.target.value));
+    el['pause-quality'].addEventListener('change', (e) => this.setQualitySetting(e.target.value));
+
+    el['btn-log-close'].addEventListener('click', () => this.closeLog());
+    el.note.addEventListener('click', () => this.closeNote());
+    el['btn-respawn'].addEventListener('click', () => this.respawnFromDeath());
+    el['btn-death-title'].addEventListener('click', () => this.quitToTitle());
+    el['btn-ending-new'].addEventListener('click', () => this.newSeedFromEnding());
+    el['btn-ending-title'].addEventListener('click', () => this.quitToTitle());
+
+    // Keyboard.
+    window.addEventListener('keydown', (e) => this.onKeyDown(e));
+    window.addEventListener('keyup', (e) => { this.keys.delete(e.code); });
+    window.addEventListener('blur', () => { this.keys.clear(); this.dragging = false; });
+
+    // Mouse look.
+    window.addEventListener('mousemove', (e) => {
+      if (this.state !== 'playing' || !(this.ptrLocked || this.dragging)) return;
+      const mx = e.movementX || 0;
+      const my = e.movementY || 0;
+      if (Math.abs(mx) > 320 || Math.abs(my) > 320) return;
+      const k = this.settings.sensitivity * 0.0022;
+      this.yaw -= mx * k;
+      this.pitch = clamp(this.pitch - my * k, -1.45, 1.45);
+    });
+    window.addEventListener('mouseup', () => { this.dragging = false; });
+    this.canvas.addEventListener('mousedown', (e) => {
+      if (e.button !== 0) return;
+      this.audio.start().catch(() => {});
+      if (this.state === 'cutscene') { if (this.cine) this.cine.skip(); return; }
+      if (this.state === 'endingOut') { this.skipEnding(); return; }
+      if (this.state !== 'playing') return;
+      if (!this.ptrLocked) {
+        this.dragging = true;
+        if (!this.lockFailed) this.requestLock();
+      }
+    });
+    this.canvas.addEventListener('contextmenu', (e) => e.preventDefault());
+
+    // Pointer lock lifecycle.
+    document.addEventListener('pointerlockchange', () => {
+      const locked = document.pointerLockElement === this.canvas;
+      this.ptrLocked = locked;
+      if (locked) {
+        this.lockFailed = false;
+      } else if (this.state === 'playing') {
+        this.dragging = false;
+        this.keys.clear();
+        this.pauseGame();
+      }
+      this.updateLockHint();
+    });
+    document.addEventListener('pointerlockerror', () => {
+      this.lockFailed = true;
+      this.ptrLocked = false;
+      this.updateLockHint();
+    });
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden) {
+        this.keys.clear();
+        if (this.state === 'playing') this.pauseGame();
+        if (this.run && this.run.checkpoint) this.persistRun();
+      }
+    });
+  }
+
+  onKeyDown(e) {
+    const st = this.state;
+    if (st === 'cutscene') {
+      if (['Space', 'Enter', 'Escape'].includes(e.code)) {
+        e.preventDefault();
+        if (this.cine) this.cine.skip();
+      }
+      return;
+    }
+    if (st === 'endingOut') {
+      if (['Space', 'Enter', 'Escape'].includes(e.code)) {
+        e.preventDefault();
+        this.skipEnding();
+      }
+      return;
+    }
+    if (e.code === 'Tab') {
+      if (st === 'playing') { e.preventDefault(); this.openLog(); return; }
+      if (st === 'log') { e.preventDefault(); this.closeLog(); return; }
+    }
+    if (st === 'playing') {
+      if (['KeyW', 'KeyA', 'KeyS', 'KeyD', 'KeyE', 'KeyR', 'ShiftLeft', 'ShiftRight'].includes(e.code)) {
+        this.keys.add(e.code);
+      }
+      if (e.repeat) return;
+      switch (e.code) {
+        case 'KeyE': e.preventDefault(); this.tryInteract(); break;
+        case 'KeyC': this.crouch = !this.crouch; break;
+        case 'KeyF': this.toggleLight(); break;
+        case 'KeyQ': this.drinkWater(); break;
+        case 'Escape': e.preventDefault(); this.pauseGame(); break;
+        default: break;
+      }
+      return;
+    }
+    if (st === 'note') {
+      if (['KeyE', 'Escape', 'Space', 'Enter'].includes(e.code)) {
+        if (!e.repeat) { e.preventDefault(); this.closeNote(); }
+      }
+      return;
+    }
+    if (st === 'log') {
+      if (e.code === 'Escape') { e.preventDefault(); this.closeLog(); }
+      return;
+    }
+    if (st === 'paused') {
+      if (e.code === 'Escape') { e.preventDefault(); this.resumeGame(); }
+      return;
+    }
+    if (st === 'title') {
+      if (e.code === 'Enter' && document.activeElement !== this._el['seed-input']) {
+        e.preventDefault();
+        this.onStartClick();
+      }
+      return;
+    }
+    if (st === 'dead' && e.code === 'Enter') { e.preventDefault(); this.respawnFromDeath(); }
+    if (st === 'ending' && e.code === 'Enter') { e.preventDefault(); this.newSeedFromEnding(); }
+  }
+
+  // ---------------------------------------------------------------------------
+  // Title, settings, start & save flows
+  // ---------------------------------------------------------------------------
+
+  updateContinueButton() {
+    const el = this._el;
+    const saved = readSave();
+    if (saved && saved.checkpoint) {
+      el['btn-continue'].classList.remove('hidden');
+      const notes = Array.isArray(saved.notesRead) ? saved.notesRead.length : 0;
+      el['continue-meta'].textContent = `SEED ${formatSeed(saved.seed)} · ${notes} NOTES · ${formatTime(saved.time || 0)}`;
+    } else {
+      el['btn-continue'].classList.add('hidden');
+    }
+  }
+
+  setQualitySetting(q) {
+    this.settings.quality = q === 'low' ? 'low' : 'high';
+    this.saveSettings();
+    this._syncSettingsUi();
+    if (this.postfx) this.postfx.setQuality(this.settings.quality);
+    if (this.world) this.world.quality = this.settings.quality;
+    this.applyResolution();
+  }
+
+  setSensitivity(v) {
+    this.settings.sensitivity = clamp(Number(v) || 1, 0.4, 2);
+    this.saveSettings();
+    this._syncSettingsUi();
+  }
+
+  setVolume(v) {
+    this.settings.volume = clamp(Number(v), 0, 1);
+    this.audio.setVolume(this.settings.volume);
+    this.saveSettings();
+    this._syncSettingsUi();
+  }
+
+  async reshape(seed, label) {
+    this.showBoot(label || 'Reshaping the Lobby…');
+    this.state = 'boot';
+    await this.buildSession(seed, (frac, step) => this.setBoot(0.05 + frac * 0.95, step));
+  }
+
+  async onStartClick() {
+    if (this.busy || this.state !== 'title') return;
+    this.audio.start().catch(() => {});
+    this.audio.uiClick();
+    const seed = parseSeed(this._el['seed-input'].value);
+    this._el['seed-input'].value = formatSeed(seed);
+    this.busy = true;
+    try {
+      if (!this.layout || this.layout.seed !== seed) {
+        await this.reshape(seed, 'Reshaping the Lobby for this seed…');
+      }
+      this.hideBoot();
+      this.startNewRun(seed);
+    } catch (err) {
+      console.error(err);
+      this._bootFail('The Lobby failed to build. Reload the page and try again.');
+    }
+    this.busy = false;
+  }
+
+  async onContinueClick() {
+    if (this.busy || this.state !== 'title') return;
+    const saved = readSave();
+    if (!saved) { this.updateContinueButton(); return; }
+    this.audio.start().catch(() => {});
+    this.audio.uiClick();
+    this.busy = true;
+    try {
+      if (!this.layout || this.layout.seed !== saved.seed) {
+        this._el['seed-input'].value = formatSeed(saved.seed);
+        await this.reshape(saved.seed, 'Resuming your descent…');
+      }
+      this.hideBoot();
+      this.applySaveRun(saved);
+    } catch (err) {
+      console.error(err);
+      this._bootFail('Could not resume the save. Reload and start a new descent.');
+    }
+    this.busy = false;
+  }
+
+  resetSystems() {
+    this.keys.clear();
+    this.vel.x = 0; this.vel.z = 0;
+    this.crouch = false; this.crouchBlend = 0; this.ears = false; this.sprinting = false;
+    this.stamina = 100; this.exhausted = false; this.staminaDelay = 0;
+    this.eyeH = 1.62; this.bobPhase = 0; this.moveK = 0; this.footAccum = 0; this.wasMoving = false;
+    this.lightOn = false;
+    this.shake = 0; this.flash = 0; this.fadeValue = 0; this.flashColor = [1, 0.96, 0.86]; this.fadeColor = [0, 0, 0];
+    this.spike = { phase: 'idle', timer: 0, cooldown: 15 + Math.random() * 6, target: 0 };
+    this.buzzLevel = 0;
+    this.breach = { hold: 0, near: false };
+    this.houndTriggered = false; this.houndCooldown = 0; this.lastHoundState = 'dormant';
+    this.simZone = 'normal'; this.postDanger = 0; this.eyelockGlow = 0;
+    this.zoneDamp = { red: 0, blackout: 0, manila: 0 };
+    this.dying = null; this.endingOut = null; this.saveTick = 0;
+    this.targetItem = null; this.lastPromptSig = '';
+    this.dragging = false;
+    this.gazeTaught = false;
+    this._endingFlash = 0;
+    if (this.spot) this.spot.intensity = 0;
+    if (this.hound) { this.hound.deactivate(); }
+  }
+
+  startNewRun(seed, opts = {}) {
+    this.run = freshRun(seed);
+    this.resetSystems();
+    this.items.resetState();
+    this._el['note'].classList.add('hidden');
+    this._el['toasts'].textContent = '';
+    this.clearSave();
+
+    const s = this.layout.spawn;
+    this.player.x = s.x; this.player.z = s.z;
+    this.yaw = s.yaw ?? 0; this.pitch = 0.015;
+    this.syncCameraImmediate();
+
+    this._el.title.classList.add('hidden');
+    this._el.boot.classList.add('hidden');
+    this._el.pause.classList.add('hidden');
+    this._el.fieldlog.classList.add('hidden');
+    this._el.death.classList.add('hidden');
+    this._el.ending.classList.add('hidden');
+    this._el['hud-seed'].textContent = `SEED ${formatSeed(seed)}`;
+
+    // New descents open with the short "fall out of reality" cinematic. Debug
+    // starts, restarts and respawns skip it. Click / Space / Esc skips it too.
+    if (opts.intro !== false && this.cine) {
+      this._el.hud.classList.add('hidden');
+      this.state = 'cutscene';
+      this.fadeValue = 0;
+      this.flash = 0;
+      this.shake = 0;
+      this.last = performance.now();
+      this.requestLock();
+      this.updateLockHint();
+      this.cine.startIntro();
+      return;
+    }
+    if (this.cine) this.cine.clear();
+    this._el.hud.classList.remove('hidden');
+    this.state = 'playing';
+    this.fadeValue = 1;
+    this.last = performance.now();
+    this.requestLock();
+    this.updateLockHint();
+    this.toast('LEVEL 0 — THE LOBBY. FIND THE FLICKERING WALL.', { duration: 5200 });
+    this.updateHud(0.016, true);
+  }
+
+  // Called by the intro cinematic when the fall has ended (or was skipped).
+  enterFromIntro(skipped) {
+    if (!this.run || !this.layout) return;
+    const s = this.layout.spawn;
+    this.player.x = s.x; this.player.z = s.z;
+    this.yaw = s.yaw ?? 0;
+    this.pitch = 0.015;
+    this.vel.x = 0; this.vel.z = 0;
+    this.syncCameraImmediate();
+    this.world.refreshPool(this.player);
+    this.camera.fov = 72;
+    this.camera.updateProjectionMatrix();
+    this._el.hud.classList.remove('hidden');
+    this.state = 'playing';
+    this.fadeColor = [0, 0, 0];
+    this.fadeValue = skipped ? 1 : 0;
+    this.flash = 0;
+    this.shake = skipped ? 0 : 0.15;
+    this.last = performance.now();
+    this.requestLock();
+    this.updateLockHint();
+    this.toast('LEVEL 0 — THE LOBBY. FIND THE FLICKERING WALL.', { duration: 5200 });
+    this.updateHud(0.016, true);
+  }
+
+  applySaveRun(saved) {
+    const run = freshRun(saved.seed);
+    run.notesRead = new Set(Array.isArray(saved.notesRead) ? saved.notesRead : []);
+    run.bottlesTaken = new Set(Array.isArray(saved.bottlesTaken) ? saved.bottlesTaken : []);
+    run.bottles = clamp(Number(saved.bottles) || 0, 0, run.maxBottles);
+    run.composure = clamp(Number(saved.composure) || 82, 25, 100);
+    run.deaths = Number(saved.deaths) || 0;
+    run.time = Number(saved.time) || 0;
+    run.checkpoint = { ...saved.checkpoint };
+    run.visitedZones = new Set(['spawn', 'arch', 'manila']);
+    this.run = run;
+    this.resetSystems();
+    this.items.syncFromRun(run);
+    this._el['toasts'].textContent = '';
+
+    const cp = run.checkpoint;
+    this._placePlayerAt(cp.x, cp.z, cp.yaw ?? 0);
+    this.houndTriggered = true;
+    this.houndCooldown = 6.5;
+
+    if (this.cine) this.cine.clear();
+    this._el.title.classList.add('hidden');
+    this._el.boot.classList.add('hidden');
+    this._el.hud.classList.remove('hidden');
+    this._el['hud-seed'].textContent = `SEED ${formatSeed(run.seed)}`;
+    this.state = 'playing';
+    this.fadeValue = 1;
+    this.last = performance.now();
+    this.requestLock();
+    this.updateLockHint();
+    this.toast('YOU WAKE IN THE MANILA ROOM. IT IS STILL OUT THERE.', { duration: 5200 });
+    this.updateHud(0.016, true);
+  }
+
+  _placePlayerAt(x, z, yaw) {
+    this.player.x = x; this.player.z = z;
+    this.yaw = yaw; this.pitch = 0.01;
+    this.vel.x = 0; this.vel.z = 0;
+    this.world.resolveCircle(this.player, 0.3);
+    this.syncCameraImmediate();
+    this.world.refreshPool(this.player);
+  }
+
+  syncCameraImmediate() {
+    this.camera.position.set(this.player.x, 1.62, this.player.z);
+    this.camera.rotation.set(this.pitch, this.yaw, 0);
+    this.eyeH = 1.62;
+    this._updateForwardVec();
+  }
+
+  _updateForwardVec() {
+    const cp = Math.cos(this.pitch);
+    this._fwd.set(-Math.sin(this.yaw) * cp, Math.sin(this.pitch), -Math.cos(this.yaw) * cp);
+  }
+
+  _updateForwardHorizontal() {
+    this._fh.x = -Math.sin(this.yaw);
+    this._fh.z = -Math.cos(this.yaw);
+    return this._fh;
+  }
+
+  // ---- persistence ---------------------------------------------------------
+
+  persistRun() {
+    const run = this.run;
+    if (!run || !run.checkpoint || run.finished) return;
+    const data = {
+      v: 1,
+      seed: run.seed,
+      notesRead: [...run.notesRead],
+      bottlesTaken: [...run.bottlesTaken],
+      bottles: run.bottles,
+      composure: Math.round(clamp(Math.max(run.composure, 80), 0, 100)),
+      deaths: run.deaths,
+      time: Math.round(run.time),
+      checkpoint: { ...run.checkpoint },
+      savedAt: Date.now(),
+    };
+    try { localStorage.setItem(SAVE_KEY, JSON.stringify(data)); } catch { /* ignore */ }
+  }
+
+  clearSave() {
+    try { localStorage.removeItem(SAVE_KEY); } catch { /* ignore */ }
+  }
+
+  resetTitleCamera() {
+    if (!this.layout) return;
+    const s = this.layout.spawn;
+    this.camera.position.set(s.x, 1.6, s.z + 0.15);
+    this.camera.rotation.set(0.018, 0, 0);
+    if (this.spot) this.spot.intensity = 0;
+  }
+
+  updateTitleCamera(dt) {
+    const t = this.time;
+    const s = this.layout.spawn;
+    this.camera.position.set(s.x + Math.sin(t * 0.11) * 0.04, 1.6 + Math.sin(t * 0.5) * 0.012, s.z + 0.15);
+    this.camera.rotation.set(0.018 + Math.sin(t * 0.33) * 0.006, Math.sin(t * 0.2) * 0.035, Math.sin(t * 0.17) * 0.004);
+  }
+
+  // ---------------------------------------------------------------------------
+  // Pause, field log, notes & interactions
+  // ---------------------------------------------------------------------------
+
+  pauseGame() {
+    if (this.state !== 'playing') return;
+    this.state = 'paused';
+    this.keys.clear();
+    this.dragging = false;
+    this.ears = false;
+    this.exitLock();
+    this.populatePause();
+    this._el.pause.classList.remove('hidden');
+    this._el.fieldlog.classList.add('hidden');
+    this.updateLockHint();
+  }
+
+  populatePause() {
+    const run = this.run;
+    if (!run) return;
+    const mark = run.checkpoint ? 'MANILA ROOM' : 'NONE — BACK TO THE CARPET';
+    this._el['pause-stats'].innerHTML =
+      `<div><span>SEED</span><b>${formatSeed(run.seed)}</b></div>` +
+      `<div><span>TIME IN THE LOBBY</span><b>${formatTime(run.time)}</b></div>` +
+      `<div><span>COMPOSURE</span><b>${Math.round(run.composure)}%</b></div>` +
+      `<div><span>FIELD LOG</span><b>${run.notesRead.size} / ${this.layout.noteCount}</b></div>` +
+      `<div><span>ALMOND WATER</span><b>× ${run.bottles}</b></div>` +
+      `<div><span>LAST MARK</span><b>${mark}</b></div>`;
+  }
+
+  resumeGame() {
+    if (this.state !== 'paused') return;
+    this.audio.start().catch(() => {});
+    this.audio.uiClick();
+    this._el.pause.classList.add('hidden');
+    this.state = 'playing';
+    this.keys.clear();
+    this.last = performance.now();
+    this.requestLock();
+    this.updateLockHint();
+  }
+
+  openLogFromPause() {
+    if (this.state !== 'paused') return;
+    this.audio.uiClick();
+    this.logReturn = 'paused';
+    this._el.pause.classList.add('hidden');
+    this.buildLogGrid();
+    this._el.fieldlog.classList.remove('hidden');
+    this.state = 'log';
+    this.updateLockHint();
+  }
+
+  openLog() {
+    if (this.state !== 'playing') return;
+    this.audio.playPaper();
+    this.logReturn = 'playing';
+    this.state = 'log';
+    this.keys.clear();
+    this.dragging = false;
+    this.ears = false;
+    this.exitLock();
+    this.buildLogGrid();
+    this._el.fieldlog.classList.remove('hidden');
+    this.updateLockHint();
+  }
+
+  closeLog() {
+    if (this.state !== 'log') return;
+    this.audio.uiClick();
+    this._el.fieldlog.classList.add('hidden');
+    if (this.logReturn === 'paused') {
+      this.state = 'paused';
+      this.populatePause();
+      this._el.pause.classList.remove('hidden');
+    } else {
+      this.state = 'playing';
+      this.last = performance.now();
+      this.requestLock();
+    }
+    this.updateLockHint();
+  }
+
+  buildLogGrid() {
+    const el = this._el;
+    const run = this.run;
+    if (!run) return;
+    const grid = el['log-grid'];
+    grid.textContent = '';
+    const notes = this.layout.notes;
+    notes.forEach((note, i) => {
+      const found = run.notesRead.has(note.id);
+      const card = document.createElement('article');
+      card.className = `log-note ${found ? 'found' : 'locked'}`;
+      if (found) {
+        const tag = document.createElement('div'); tag.className = 'log-tag'; tag.textContent = `NOTE 0${i + 1} · ${note.tag}`;
+        const h = document.createElement('h3'); h.textContent = note.title;
+        const body = document.createElement('p'); body.textContent = note.body;
+        const sign = document.createElement('footer'); sign.textContent = note.sign;
+        card.append(tag, h, body, sign);
+      } else {
+        const tag = document.createElement('div'); tag.className = 'log-tag'; tag.textContent = `NOTE 0${i + 1} · NOT RECOVERED`;
+        const h = document.createElement('h3'); h.textContent = '— ? ? ? —';
+        const body = document.createElement('p'); body.textContent = 'Still out there on the carpet, or on a table in one of the side rooms. Search the blind corners and the red ones.';
+        card.append(tag, h, body);
+      }
+      grid.appendChild(card);
+    });
+    el['log-progress'].textContent = `${run.notesRead.size} / ${notes.length} RECOVERED`;
+    el['log-seed'].textContent = formatSeed(run.seed);
+  }
+
+  openNote(result) {
+    if (!result || !result.note) return;
+    const el = this._el;
+    const note = result.note;
+    el['note-tag'].textContent = note.tag;
+    el['note-title'].textContent = note.title;
+    el['note-body'].textContent = note.body;
+    el['note-sign'].textContent = note.sign;
+    el['note-paper'].dataset.variant = String(note.variant ?? 0);
+    el['note-progress'].textContent = result.first
+      ? `LOGGED — ${this.run.notesRead.size} / ${this.layout.noteCount} NOTES RECOVERED · NEW`
+      : `ALREADY IN YOUR FIELD LOG — ${this.run.notesRead.size} / ${this.layout.noteCount}`;
+    this.openNoteData = result;
+    this.state = 'note';
+    this.keys.clear();
+    this.dragging = false;
+    this.ears = false;
+    this.exitLock();
+    el.note.classList.remove('hidden');
+    this.updateLockHint();
+  }
+
+  closeNote() {
+    if (this.state !== 'note') return;
+    this.audio.uiClick();
+    this._el.note.classList.add('hidden');
+    this.openNoteData = null;
+    this.state = 'playing';
+    this.last = performance.now();
+    this.requestLock();
+    this.updateLockHint();
+  }
+
+  toggleLight() {
+    if (this.state !== 'playing') return;
+    this.lightOn = !this.lightOn;
+    this.audio.uiClick();
+    this.toast(this.lightOn ? 'CAMCORDER LIGHT — ON' : 'CAMCORDER LIGHT — OFF', { duration: 1500 });
+  }
+
+  drinkWater() {
+    if (this.state !== 'playing') return;
+    const run = this.run;
+    if (run.bottles <= 0) {
+      this.toast('NO ALMOND WATER LEFT. SEARCH THE ROOMS.', { kind: 'warn', duration: 2600 });
+      return;
+    }
+    if (run.composure >= 98.5) {
+      this.toast('YOU ARE STEADY ENOUGH. SAVE IT.', { duration: 2400 });
+      return;
+    }
+    run.bottles -= 1;
+    run.composure = Math.min(100, run.composure + 46);
+    if (run.composure >= 60) run.warned50 = false;
+    if (run.composure >= 35) run.warned25 = false;
+    this.audio.playDrink();
+    this.audio.uiClick();
+    if (this.hound) this.hound.onNoise(this.player.x, this.player.z, 0.3, this.player);
+    this.toast('ALMOND WATER — COMPOSURE RESTORED.', { kind: 'good', duration: 2600 });
+    if (run.checkpoint) this.persistRun();
+  }
+
+  tryInteract() {
+    if (this.state !== 'playing' || !this.items || !this.run) return;
+    const fh = this._updateForwardHorizontal();
+    const target = this.items.update(this.player, fh);
+    this.targetItem = target;
+    if (!target) return;
+    const res = this.items.interact(target, this.run);
+    if (!res) return;
+    if (res.type === 'note') {
+      this.audio.playPaper();
+      if (this.hound) this.hound.onNoise(this.player.x, this.player.z, 0.22, this.player);
+      if (this.run.checkpoint) this.persistRun();
+      this.openNote(res);
+    } else if (res.type === 'bottle') {
+      this.audio.playPickup();
+      if (this.hound) this.hound.onNoise(this.player.x, this.player.z, 0.34, this.player);
+      this.toast(`ALMOND WATER +1 · [Q] TO DRINK · CARRYING ${this.run.bottles}/${this.run.maxBottles}`, { kind: 'good', duration: 3000 });
+      if (this.run.checkpoint) this.persistRun();
+    } else if (res.type === 'full') {
+      this.toast(`YOU CAN ONLY CARRY ${this.run.maxBottles} BOTTLES.`, { kind: 'warn', duration: 2600 });
+    }
+  }
+
+  onHoundEvent(type, data) {
+    if (!this.audio) return;
+    const pos = data && typeof data.x === 'number' ? { x: data.x, y: 1.3, z: data.z } : null;
+    switch (type) {
+      case 'howl': this.audio.playHound('howl', pos, { gain: data && data.reason === 'retreat' ? 0.75 : 0.95 }); break;
+      case 'finalHowl': this.audio.playHound('finalHowl', pos); break;
+      case 'shriek': this.audio.playHound('shriek', pos); this.shake = Math.max(this.shake, 0.4); break;
+      case 'snarl': this.audio.playHound('snarl', pos); break;
+      case 'growl': this.audio.playHound('growl', pos, { state: data && data.state, soft: data && data.soft }); break;
+      case 'attack': this.audio.playHound('attack', null); this.shake = 1; break;
+      case 'step': this.audio.playHound('step', pos, { speed: (data && data.speed) || 0 }); break;
+      default: break;
+    }
+  }
+
+  // ---------------------------------------------------------------------------
+  // Death, respawn & ending
+  // ---------------------------------------------------------------------------
+
+  die(cause) {
+    if (this.state !== 'playing') return;
+    this.state = 'dying';
+    this.dying = { t: 0, cause };
+    this.keys.clear();
+    this.ears = false;
+    this.dragging = false;
+    this.vel.x = 0; this.vel.z = 0;
+    this.breach.hold = 0;
+    this.exitLock();
+    this.updateLockHint();
+    if (cause === 'hound') {
+      this.flash = 0.85;
+      this.flashColor = [0.72, 0.04, 0.02];
+      this.shake = 1;
+    } else {
+      this.flash = 0.35;
+      this.flashColor = [0.92, 0.88, 0.74];
+      this.shake = 0.45;
+    }
+  }
+
+  showDeath(cause) {
+    this.state = 'dead';
+    const run = this.run;
+    run.deaths += 1;
+    const hasCp = !!run.checkpoint;
+    const el = this._el;
+    if (cause === 'hound') {
+      el['death-kicker'].textContent = 'SIGNAL LOST — ENTITY 8';
+      el['death-title'].textContent = 'IT FOUND YOU';
+      el['death-text'].textContent = 'It had your eyes for a moment, then it had the rest of you. The rooms do not remember this. You will wake at your last mark, if you made one.';
+    } else if (cause === 'buzz') {
+      el['death-kicker'].textContent = 'SIGNAL LOST — SENSORY OVERLOAD';
+      el['death-title'].textContent = 'THE BUZZ FILLED EVERYTHING';
+      el['death-text'].textContent = 'The light spike drove everything else out of your head. Next time: hold [R] and cover your ears until the lights settle.';
+    } else {
+      el['death-kicker'].textContent = 'SIGNAL LOST — THE LOBBY WON';
+      el['death-title'].textContent = 'YOU CAME APART QUIETLY';
+      el['death-text'].textContent = 'Too long in the dark, or too long in the red. Your composure ran out before the rooms did. Drink almond water sooner.';
+    }
+    el['btn-respawn'].textContent = hasCp ? 'WAKE UP IN THE MANILA ROOM' : 'WAKE UP ON THE CARPET';
+    el['death-stats'].innerHTML =
+      `<div><span>TIME IN THE LOBBY</span><b>${formatTime(run.time)}</b></div>` +
+      `<div><span>NOTES RECOVERED</span><b>${run.notesRead.size} / ${this.layout.noteCount}</b></div>` +
+      `<div><span>TIMES CAUGHT</span><b>${run.deaths}</b></div>` +
+      `<div><span>LAST MARK</span><b>${hasCp ? 'MANILA ROOM' : 'NONE'}</b></div>`;
+    el.hud.classList.add('hidden');
+    el.death.classList.remove('hidden');
+    this.fadeValue = 0;
+    this.flash = 0;
+    this.updateLockHint();
+    if (hasCp) this.persistRun();
+  }
+
+  respawnFromDeath() {
+    if (this.state !== 'dead') return;
+    this.audio.start().catch(() => {});
+    this.audio.uiClick();
+    const el = this._el;
+    const run = this.run;
+    const hasCp = !!run.checkpoint;
+    el.death.classList.add('hidden');
+    if (hasCp) {
+      const cp = run.checkpoint;
+      this._placePlayerAt(cp.x, cp.z, cp.yaw ?? 0);
+      run.composure = Math.max(run.composure, 84);
+    } else {
+      const s = this.layout.spawn;
+      this._placePlayerAt(s.x, s.z, s.yaw ?? 0);
+      run.composure = 100;
+    }
+    run.exitEntered = false;
+    run.warned50 = false;
+    run.warned25 = false;
+    this.keys.clear();
+    this.crouch = false; this.crouchBlend = 0; this.ears = false; this.sprinting = false;
+    this.stamina = 100; this.exhausted = false; this.staminaDelay = 0;
+    this.breach.hold = 0;
+    this.spike = { phase: 'idle', timer: 0, cooldown: 9 + Math.random() * 4, target: 0 };
+    this.buzzLevel = 0;
+    if (this.hound) this.hound.deactivate();
+    this.lastHoundState = 'dormant';
+    this.houndTriggered = true;
+    this.houndCooldown = 11;
+    this.dying = null;
+    this.endingOut = null;
+    this.shake = 0; this.flash = 0;
+    this.zoneDamp = { red: 0, blackout: 0, manila: 0 };
+    this.fadeValue = 1;
+    el.hud.classList.remove('hidden');
+    this.state = 'playing';
+    this.last = performance.now();
+    this.requestLock();
+    this.updateLockHint();
+    this.toast(hasCp ? 'YOU WAKE IN THE MANILA ROOM. YOUR EARS ARE RINGING.' : 'YOU WAKE ON THE CARPET. NO DOORS. NO CLOCKS.', { kind: 'warn', duration: 4600 });
+    if (hasCp) this.persistRun();
+  }
+
+  finishLevel() {
+    if (this.state !== 'playing') return;
+    this.state = 'endingOut';
+    this.endingOut = { t: 0, ev: new Set() };
+    this.keys.clear();
+    this.ears = false;
+    this.dragging = false;
+    this.exitLock();
+    this.updateLockHint();
+    this.breach.hold = 1;
+    this.flash = 0.85;
+    this.flashColor = [1, 0.97, 0.9];
+    this.fadeValue = 0;
+    this.fadeColor = [0.008, 0.01, 0.016];
+    this.shake = 0.2;
+    if (this.hound) this.hound.deactivate();
+    this._el.hud.classList.add('hidden');
+    this._el.lockhint.classList.add('hidden');
+    if (this.cine) this.cine.setOverlay({ cam: 'REC · THE BREACH', cap: 'THROW YOURSELF THROUGH.', skip: true });
+    this.audio.playWhoosh(0.8);
+  }
+
+  skipEnding() {
+    if (this.state !== 'endingOut') return;
+    this.showEnding();
+  }
+
+  showEnding() {
+    this.state = 'ending';
+    this.endingOut = null;
+    const run = this.run;
+    run.finished = true;
+    this.clearSave();
+    this.exitLock();
+    const el = this._el;
+    el.hud.classList.add('hidden');
+    el['ending-stats'].innerHTML =
+      `<div><span>TIME IN THE LOBBY</span><b>${formatTime(run.time)}</b></div>` +
+      `<div><span>NOTES RECOVERED</span><b>${run.notesRead.size} / ${this.layout.noteCount}</b></div>` +
+      `<div><span>ALMOND WATER CARRIED</span><b>× ${run.bottles}</b></div>` +
+      `<div><span>TIMES CAUGHT</span><b>${run.deaths}</b></div>` +
+      `<div><span>SEED</span><b>${formatSeed(run.seed)}</b></div>`;
+    const reg = el['ending-registry'];
+    reg.textContent = '';
+    for (const lvl of LEVELS) {
+      const row = document.createElement('div');
+      row.className = `reg-row ${lvl.id === 'level0' ? 'reg-done' : 'reg-next'}`;
+      const num = document.createElement('span');
+      num.textContent = `LEVEL ${lvl.number}`;
+      const name = document.createElement('b');
+      name.textContent = lvl.name.toUpperCase();
+      const st = document.createElement('em');
+      st.textContent = lvl.id === 'level0' ? 'CLEARED — THRESHOLD CROSSED' : lvl.available ? 'READY' : 'REGISTERED — NOT YET MAPPED';
+      row.append(num, name, st);
+      reg.appendChild(row);
+    }
+    el.ending.classList.remove('hidden');
+    this.fadeValue = 0;
+    this.flash = 0;
+    // White fluorescent flash from Level 1 fades off the ending screen.
+    this._endingFlash = 0.92;
+    if (this.cine) this.cine.setOverlay({ show: true, cam: '', cap: '', title: '', sub: '', skip: false, flash: 0.92 });
+    this.updateLockHint();
+  }
+
+  async newSeedFromEnding() {
+    if (this.busy || this.state !== 'ending') return;
+    this.busy = true;
+    this.audio.start().catch(() => {});
+    this.audio.uiClick();
+    let seed = parseSeed('');
+    if (this.layout && seed === this.layout.seed) seed = (seed + 0x9e3779b9) >>> 0;
+    this._el['seed-input'].value = formatSeed(seed);
+    try {
+      await this.reshape(seed, 'Descending with a new seed…');
+      this.hideBoot();
+      this.startNewRun(seed);
+    } catch (err) {
+      console.error(err);
+      this._bootFail('Could not build the new seed. Reload and try again.');
+    }
+    this.busy = false;
+  }
+
+  restartRun() {
+    if (this.state !== 'paused') return;
+    this.audio.start().catch(() => {});
+    this.audio.uiClick();
+    this._el.pause.classList.add('hidden');
+    this.startNewRun(this.layout.seed, { intro: false });
+    this.toast('THE TAPE REWINDS. SAME ROOMS, SAME SEED.', { duration: 4200 });
+  }
+
+  async quitToTitle() {
+    if (this.busy) return;
+    if (!['paused', 'dead', 'log', 'note', 'ending'].includes(this.state)) return;
+    this.audio.uiClick();
+    if (this.run && this.run.checkpoint && !this.run.finished) this.persistRun();
+    await this.goTitle();
+  }
+
+  async goTitle() {
+    if (this.busy) return;
+    this.busy = true;
+    this.exitLock();
+    this.keys.clear();
+    this.dragging = false;
+    this.ears = false;
+    if (this.hound) this.hound.deactivate();
+    this.lastHoundState = 'dormant';
+    if (this.run && !this.run.finished) this.run.exitEntered = false;
+    this.state = 'boot';
+    this.showBoot('Rewinding the tape…');
+    try {
+      if (this.world && this.layout) {
+        this.resetTitleCamera();
+        await this.world.preload(this.camera.position.x, this.camera.position.z, (p) => this.setBoot(0.08 + p * 0.9, 'Rewinding the tape…'));
+      }
+    } catch (err) {
+      console.error(err);
+    }
+    this.hideBoot();
+    this._el.title.classList.remove('hidden');
+    this._el.hud.classList.add('hidden');
+    this.state = 'title';
+    this.resetTitleCamera();
+    this.simZone = 'spawn';
+    this.zoneDamp = { red: 0, blackout: 0, manila: 0 };
+    this.buzzLevel = 0;
+    this.postDanger = 0;
+    this.shake = 0; this.flash = 0; this.fadeValue = 0;
+    this.updateContinueButton();
+    this.updateLockHint();
+    this.last = performance.now();
+    this.busy = false;
+  }
+
+  // ---------------------------------------------------------------------------
+  // Frame loop & simulation
+  // ---------------------------------------------------------------------------
+
+  _frame(now) {
+    requestAnimationFrame(this._frame);
+    if (!this.last) this.last = now;
+    let dt = (now - this.last) / 1000;
+    this.last = now;
+    if (!(dt > 0)) dt = 0.016;
+    if (dt > 0.05) dt = 0.05;
+    this.tick(dt);
+  }
+
+  tick(dt) {
+    if (this.state === 'boot' || !this.renderer || !this.postfx) return;
+    this.time += dt;
+
+    if (this.state === 'cutscene' && this.cine) {
+      this.cine.update(dt, this.time);
+    } else if (this.state === 'playing' && !this.debugNoSim) this.simulate(dt);
+    else if (this.state === 'dying') this.simulateDying(dt);
+    else if (this.state === 'endingOut') this.simulateEndingOut(dt);
+
+    let zoneForFx = 'normal';
+    if (this.world) {
+      if (this.state === 'title') this.updateTitleCamera(dt);
+      const ownScene = !!(this.cine && this.cine.ownScene);
+      const activeCam = ownScene ? this.cine.camera : this.camera;
+      const streaming = ['title', 'playing', 'dying', 'endingOut'].includes(this.state);
+      const buzzOut = this.state === 'playing' || this.state === 'dying' ? this.buzzLevel : 0;
+      const surge = this.state === 'endingOut' && this.endingOut ? clamp(this.endingOut.t / 1.05, 0, 1) : 0;
+      // While the intro's real-world room is on screen, keep the Lobby streaming
+      // around the spawn point instead of the office camera coordinates.
+      const focus = this.state === 'cutscene' && ownScene ? this.player : activeCam.position;
+      const res = this.world.update(dt, this.time, focus, { stream: streaming, buzz: buzzOut, surge });
+      if (this.state === 'cutscene' || this.state === 'endingOut') {
+        this.simZone = res.zone;
+        if (this.state === 'cutscene') zoneForFx = res.zone;
+      } else if (this.run && ['playing', 'dying', 'paused', 'note', 'log', 'dead'].includes(this.state)) {
+        zoneForFx = res.zone;
+        this.simZone = zoneForFx;
+      } else if (this.state === 'title') {
+        zoneForFx = 'normal';
+        this.simZone = 'normal';
+      }
+    }
+
+    const liveGrade = this.run && ['playing', 'dying', 'endingOut', 'paused', 'note', 'log', 'dead'].includes(this.state);
+    this.zoneDamp.red = damp(this.zoneDamp.red, liveGrade && zoneForFx === 'red' ? 1 : 0, 2.6, dt);
+    this.zoneDamp.blackout = damp(this.zoneDamp.blackout, liveGrade && zoneForFx === 'blackout' ? 1 : 0, 2.4, dt);
+    this.zoneDamp.manila = damp(this.zoneDamp.manila, liveGrade && zoneForFx === 'manila' ? 1 : 0, 2.2, dt);
+
+    // Camcorder light beam.
+    if (this.spot) {
+      const lit = !!(this.run && this.lightOn && ['playing', 'paused', 'note', 'log'].includes(this.state));
+      let target = lit ? 26 : 0;
+      if (lit) target *= 0.94 + 0.06 * Math.sin(this.time * 37 + Math.sin(this.time * 3.1) * 2);
+      if (lit && this.buzzLevel > 0.2) target *= 1 - 0.18 * this.buzzLevel * (0.5 + 0.5 * Math.sin(this.time * 61));
+      this.spot.intensity = damp(this.spot.intensity, target, 14, dt);
+    }
+
+    // Danger, eyelock glow, fade and shake.
+    if (this.run) {
+      const dangerNow = this.state === 'cutscene' ? 0 : this.computeDanger();
+      this.postDanger = damp(this.postDanger, dangerNow, this.state === 'dying' ? 12 : 5, dt);
+      const h = this.hound;
+      let eyeT = 0;
+      if (this.state === 'playing' && h && h.active && zoneForFx !== 'manila') {
+        if (h.state === 'eyelock') eyeT = clamp(0.5 + 0.5 * h.gaze, 0, 1);
+        else if (h.gazing && (h.state === 'chase' || h.state === 'stalk' || h.state === 'investigate')) eyeT = h.gaze * 0.6;
+      }
+      this.eyelockGlow = damp(this.eyelockGlow, eyeT, 6, dt);
+      if (this.state === 'playing') this.fadeValue = damp(this.fadeValue, 0, 2.8, dt);
+    } else {
+      this.postDanger = 0;
+      this.eyelockGlow = 0;
+    }
+    this.shake = Math.max(0, this.shake - dt * 2.2) * Math.exp(-dt * 2.0);
+    this.flash = Math.max(0, this.flash - dt * (this.state === 'endingOut' ? 0.35 : 1.7));
+
+    if (this.state === 'ending' && this._endingFlash > 0) {
+      this._endingFlash = Math.max(0, this._endingFlash - dt * 1.5);
+      if (this.cine) this.cine.setOverlay({ show: this._endingFlash > 0.012, flash: this._endingFlash });
+    }
+    if (this.state === 'playing' || this.state === 'dying') this.updateHud(dt);
+    if (this.run && this.state === 'playing') {
+      this.saveTick += dt;
+      if (this.saveTick > 8) {
+        this.saveTick = 0;
+        if (this.run.checkpoint) this.persistRun();
+      }
+    }
+    this.updateAudio(dt);
+    this.renderFrame(dt);
+  }
+
+  updateAudio(dt) {
+    if (!this.audio) return;
+    const inCine = this.state === 'cutscene';
+    const inGame = !!(this.run && ['playing', 'paused', 'note', 'log', 'dying', 'cutscene'].includes(this.state));
+    const activeCam = this.cine && this.cine.ownScene ? this.cine.camera : this.camera;
+    const fwd = this._tmpV.set(0, 0, -1).applyQuaternion(activeCam.quaternion);
+    this.audio.update(dt, {
+      active: this.state === 'playing' || inCine,
+      paused: this.state !== 'playing' && this.state !== 'dying' && !inCine,
+      zone: inGame ? (inCine ? 'normal' : this.simZone) : 'normal',
+      buzz: this.state === 'playing' || this.state === 'dying' ? this.buzzLevel : 0,
+      earsCovered: this.ears && this.state === 'playing',
+      danger: inGame && !inCine ? this.postDanger : 0,
+      sanity: inGame && this.run ? this.run.composure : 100,
+      listenerPos: activeCam.position,
+      listenerForward: { x: fwd.x, y: fwd.y, z: fwd.z },
+    });
+  }
+
+  renderFrame(dt) {
+    let fear = 0.07;
+    let exhaust = 0;
+    if (this.run && ['playing', 'paused', 'note', 'log', 'dying', 'dead', 'endingOut'].includes(this.state)) {
+      fear = clamp(1 - this.run.composure / 100, 0, 1);
+      exhaust = clamp(1 - this.stamina / 100, 0, 1) * (this.stamina < 40 ? 1 : 0.35);
+    }
+    if (this.state === 'title') { fear = 0.08; exhaust = 0; }
+    if (this.state === 'ending') { fear = 0; exhaust = 0; }
+    if (this.state === 'cutscene') { fear = 0.045; exhaust = 0; }
+    let damage = 0;
+    if (this.state === 'dying' && this.dying) damage = smoothstep(0.02, 0.55, this.dying.t) * 0.9;
+    let buzzFx = this.state === 'playing' || this.state === 'dying' ? this.buzzLevel : 0;
+    if (this.ears && this.state === 'playing') buzzFx *= 0.35;
+    let danger = this.state === 'title' ? 0 : this.postDanger;
+    if (this.state === 'cutscene' && this.cine) {
+      if (this.cine.mode === 'sighting') danger = 0.2 + 0.4 * smoothstep(1.3, 1.9, this.cine.t);
+      else danger = 0;
+    }
+    // Render the right scene through the shared post chain.
+    if (this.cine) {
+      if (this.cine.ownScene && this.cine.scene) this.postfx.setScene(this.cine.scene, this.cine.camera);
+      else this.postfx.setScene(this.scene, this.camera);
+    }
+    const p = {
+      fear,
+      danger,
+      eyelock: this.state === 'title' ? 0 : this.eyelockGlow,
+      buzz: buzzFx,
+      red: this.zoneDamp.red,
+      blackout: this.zoneDamp.blackout,
+      exhaust,
+      damage,
+      flash: this.flash,
+      flashColor: this.flashColor,
+      fade: this.fadeValue,
+      fadeColor: this.fadeColor,
+    };
+    this.postfx.render(this.time, p);
+  }
+
+  simulate(dt) {
+    const run = this.run;
+    if (!run || !this.layout || !this.hound || !this.world) return;
+    run.time += dt;
+
+    const cx = Math.floor(this.player.x / CELL);
+    const cz = Math.floor(this.player.z / CELL);
+    const zone = this.layout.cellType(cx, cz);
+
+    if (!run.visitedZones.has(zone)) {
+      run.visitedZones.add(zone);
+      if (ZONE_TOASTS[zone]) {
+        this.toast(ZONE_TOASTS[zone], { kind: zone === 'red' ? 'danger' : 'info', duration: 4600 });
+      }
+    }
+
+    this.checkManilaCheckpoint(zone);
+
+    // ---- Movement ----
+    const k = this.keys;
+    const moveF = (k.has('KeyW') ? 1 : 0) - (k.has('KeyS') ? 1 : 0);
+    const moveR = (k.has('KeyD') ? 1 : 0) - (k.has('KeyA') ? 1 : 0);
+    this.ears = k.has('KeyR');
+    const shift = k.has('ShiftLeft') || k.has('ShiftRight');
+    const fh = this._updateForwardHorizontal();
+    const target = this.items.update(this.player, fh);
+    this.targetItem = target;
+
+    const ex = this.layout.exit;
+    let breachNear = false;
+    if (ex) {
+      const bd = Math.hypot(this.player.x - ex.breach.x, this.player.z - ex.breach.z);
+      breachNear = bd < 2.85 && zone === 'exit';
+    }
+    this.breach.near = breachNear;
+    const holdingBreach = breachNear && !target && k.has('KeyE');
+    if (holdingBreach) {
+      this.breach.hold = clamp(this.breach.hold + dt / 1.85, 0, 1);
+      this.shake = Math.max(this.shake, 0.03);
+      if (this.breach.hold >= 1) { this.finishLevel(); return; }
+    } else {
+      this.breach.hold = Math.max(0, this.breach.hold - dt * 1.5);
+    }
+
+    const moving = (moveF !== 0 || moveR !== 0) && !holdingBreach;
+    this.sprinting = shift && moving && !this.crouch && !this.ears && this.stamina > 0 && !this.exhausted;
+    let speed = 2.35;
+    if (this.crouch) speed = 1.45;
+    else if (this.ears) speed = 1.6;
+    else if (this.sprinting) speed = 4.35;
+    if (!moving) speed = 0;
+
+    let dx = -Math.sin(this.yaw) * moveF + Math.cos(this.yaw) * moveR;
+    let dz = -Math.cos(this.yaw) * moveF - Math.sin(this.yaw) * moveR;
+    const dl = Math.hypot(dx, dz);
+    if (dl > 1e-4) { dx /= dl; dz /= dl; } else { dx = 0; dz = 0; }
+    this.vel.x = damp(this.vel.x, dx * speed, moving ? 13 : 17, dt);
+    this.vel.z = damp(this.vel.z, dz * speed, moving ? 13 : 17, dt);
+    if (Math.abs(this.vel.x) < 0.002) this.vel.x = 0;
+    if (Math.abs(this.vel.z) < 0.002) this.vel.z = 0;
+    const stepX = this.vel.x * dt;
+    const stepZ = this.vel.z * dt;
+    this.player.x += stepX;
+    this.player.z += stepZ;
+    this.world.resolveCircle(this.player, 0.3);
+    const realSp = Math.hypot(this.vel.x, this.vel.z);
+    const movedDist = Math.hypot(stepX, stepZ);
+
+    // Stamina.
+    if (this.sprinting && moving) {
+      this.stamina = Math.max(0, this.stamina - 14.5 * dt);
+      this.staminaDelay = 0.9;
+      if (this.stamina <= 0) {
+        this.exhausted = true;
+        this.sprinting = false;
+        this.toast('OUT OF BREATH — SLOW DOWN.', { kind: 'warn', duration: 2200 });
+      }
+    } else {
+      this.staminaDelay -= dt;
+      if (this.staminaDelay <= 0) this.stamina = Math.min(100, this.stamina + (this.crouch ? 22 : 16) * dt);
+      if (this.exhausted && this.stamina > 28) this.exhausted = false;
+    }
+
+    // Footsteps, bob & noise.
+    const kind = this.sprinting ? 'sprint' : this.crouch ? 'crouch' : 'walk';
+    const strideLen = this.sprinting ? 0.98 : this.crouch ? 0.62 : 0.78;
+    if (movedDist > 0.0002 && realSp > 0.35) {
+      this.footAccum += movedDist;
+      if (this.footAccum >= strideLen) {
+        this.footAccum -= strideLen;
+        const wet = zone === 'red' || zone === 'blackout' ? Math.random() < 0.45 : Math.random() < 0.2;
+        this.audio.playStep(kind, wet);
+        let loud = this.sprinting ? 0.95 : this.crouch ? 0.14 : 0.42;
+        if (this.ears) loud *= 0.22;
+        this.hound.onNoise(this.player.x, this.player.z, clamp(loud, 0, 1), this.player);
+      }
+    } else {
+      this.footAccum = Math.min(this.footAccum, strideLen * 0.6);
+    }
+    const bobRate = this.crouch ? 5.4 : this.sprinting ? 11.4 : 8.1;
+    this.moveK = damp(this.moveK, realSp > 0.3 ? clamp(realSp / 2.35, 0, 1.55) : 0, 9, dt);
+    this.bobPhase += dt * bobRate * clamp(realSp / 2.35, 0, 1.5);
+    this.crouchBlend = damp(this.crouchBlend, this.crouch ? 1 : 0, 10, dt);
+
+    this.updateCamera(dt);
+    this.updateSpike(dt, zone, run);
+    this.updateComposure(dt, zone, run);
+    if (this.state !== 'playing') return;
+    this.updateHound(dt, zone, run);
+  }
+
+  updateCamera(dt) {
+    const speedK = this.moveK;
+    const sprintMul = this.sprinting ? 1.45 : 1;
+    const bobY = Math.sin(this.bobPhase * 2) * 0.026 * speedK * sprintMul * (1 - 0.45 * this.crouchBlend);
+    const sway = Math.sin(this.bobPhase) * 0.016 * speedK * (1 - 0.3 * this.crouchBlend);
+    const eyeTarget = lerp(1.62, 1.04, this.crouchBlend) - (this.sprinting ? 0.02 : 0);
+    this.eyeH = damp(this.eyeH, eyeTarget, 12, dt);
+    const rightX = Math.cos(this.yaw);
+    const rightZ = -Math.sin(this.yaw);
+    let py = this.eyeH + bobY;
+    const fear = this.run ? clamp(1 - this.run.composure / 100, 0, 1) : 0;
+    const buzzShake = (this.ears ? 0 : this.buzzLevel) * 0.0045;
+    const camYaw = this.yaw + Math.sin(this.time * 0.9) * 0.006 * fear + this.shake * 0.02 * Math.sin(this.time * 61);
+    const camPitch = this.pitch + Math.cos(this.bobPhase * 2) * 0.006 * speedK + Math.sin(this.time * 1.3) * 0.005 * fear +
+      this.shake * 0.02 * Math.sin(this.time * 73) + Math.sin(this.time * 37) * buzzShake;
+    let roll = Math.sin(this.bobPhase) * 0.008 * speedK * (this.sprinting ? 1.3 : 1) + Math.sin(this.time * 0.7) * 0.008 * fear +
+      this.shake * 0.035 * Math.sin(this.time * 47) + Math.sin(this.time * 29) * buzzShake * 1.8;
+    // Leaning into the breach while holding E.
+    if (this.breach.hold > 0.01 && this.breach.near) {
+      const h = this.breach.hold;
+      py += Math.sin(this.time * 9) * 0.007 * h;
+      roll += Math.sin(this.time * 13) * 0.018 * h;
+    }
+    this.camera.position.set(this.player.x + rightX * sway, py, this.player.z + rightZ * sway);
+    this.camera.rotation.set(camPitch, camYaw, roll);
+    this._updateForwardVec();
+  }
+
+  updateSpike(dt, zone, run) {
+    const sp = this.spike;
+    const safe = zone === 'manila' || zone === 'blackout' || zone === 'dark';
+    if ((sp.phase === 'warn' || sp.phase === 'peak') && safe) {
+      sp.phase = 'fade';
+      sp.timer = Math.min(sp.timer, 0.9);
+      sp.cooldown = 5.5;
+    }
+    switch (sp.phase) {
+      case 'idle':
+        sp.target = 0;
+        if (safe) {
+          sp.cooldown = Math.max(sp.cooldown, 4.0);
+        } else {
+          sp.cooldown -= dt;
+          if (sp.cooldown <= 0) {
+            sp.phase = 'warn';
+            sp.timer = 2.6;
+            this.toast('LIGHT SPIKE INCOMING — HOLD [R] TO COVER YOUR EARS', { kind: 'warn', duration: 3400 });
+          }
+        }
+        break;
+      case 'warn':
+        sp.timer -= dt;
+        sp.target = 0.04 + 0.42 * clamp(1 - sp.timer / 2.6, 0, 1);
+        if (sp.timer <= 0) { sp.phase = 'peak'; sp.timer = 5.2; }
+        break;
+      case 'peak':
+        sp.timer -= dt;
+        sp.target = clamp(0.8 + 0.14 * Math.sin(this.time * 17.3) + 0.07 * Math.sin(this.time * 43.1), 0.5, 1);
+        if (sp.timer <= 0) { sp.phase = 'fade'; sp.timer = 1.5; }
+        break;
+      case 'fade':
+        sp.timer -= dt;
+        sp.target = 0.78 * Math.max(0, sp.timer / 1.5);
+        if (sp.timer <= 0) {
+          sp.phase = 'idle';
+          sp.timer = 0;
+          sp.target = 0;
+          sp.cooldown = 21 + Math.random() * 11;
+        }
+        break;
+      default:
+        sp.phase = 'idle';
+        sp.target = 0;
+    }
+    this.buzzLevel = damp(this.buzzLevel, sp.target, sp.phase === 'peak' ? 18 : 9, dt);
+    if (sp.target === 0 && this.buzzLevel < 0.002) this.buzzLevel = 0;
+
+    if (sp.phase === 'peak' && this.buzzLevel > 0.2) {
+      if (this.ears) {
+        run.composure = Math.min(100, run.composure + 0.75 * dt);
+      } else {
+        run.composure -= 8.6 * this.buzzLevel * dt;
+        this.shake = Math.max(this.shake, 0.045 * this.buzzLevel);
+      }
+    }
+    return this.buzzLevel;
+  }
+
+  updateComposure(dt, zone, run) {
+    let delta = 0;
+    if (zone === 'blackout' || zone === 'dark') delta += this.lightOn ? -0.35 : -1.5;
+    else if (zone === 'red') delta += -1.1;
+    else if (zone === 'manila') delta += 11.0;
+    else if (zone === 'exit') delta += -0.25;
+    else if (zone === 'wet') delta += -0.35;
+    else if (zone === 'storage') delta += 0.0;
+    else delta += 0.12;
+
+    const h = this.hound;
+    if (h && h.active && zone !== 'manila') {
+      const d = Math.hypot(this.player.x - h.x, this.player.z - h.z);
+      if (h.state === 'chase') delta -= 2.1 * clamp(1.2 - d / 22, 0.25, 1);
+      else if (h.state === 'eyelock') delta -= 0.9 * clamp(1.1 - d / 20, 0.2, 1);
+      else if ((h.state === 'stalk' || h.state === 'investigate') && d < 11) delta -= 0.5;
+    }
+    run.composure = clamp(run.composure + delta * dt, 0, 100);
+    if (run.composure <= 50 && !run.warned50) {
+      run.warned50 = true;
+      this.toast('YOUR HANDS ARE SHAKING. FIND THE MANILA ROOM. DRINK [Q].', { kind: 'warn', duration: 4200 });
+    }
+    if (run.composure <= 25 && !run.warned25) {
+      run.warned25 = true;
+      this.toast('EVERYTHING IS TOO LOUD. YOU NEED ALMOND WATER — [Q].', { kind: 'danger', duration: 4200 });
+    }
+    if (run.composure > 60) run.warned50 = false;
+    if (run.composure > 35) run.warned25 = false;
+    if (run.composure <= 0) {
+      const cause = this.buzzLevel > 0.15 && !this.ears ? 'buzz' : 'collapse';
+      this.die(cause);
+    }
+  }
+
+  computeManilaRespawn() {
+    const m = this.layout.manila;
+    if (!m) return { x: this.layout.spawn.x, z: this.layout.spawn.z, yaw: 0 };
+    const [dx, dz] = DIR_VEC[m.portalSide];
+    const x = m.center.x - dx * 1.25;
+    const z = m.center.z - dz * 1.25;
+    const yaw = Math.atan2(-dx, -dz);
+    return { x, z, yaw };
+  }
+
+  checkManilaCheckpoint(zone) {
+    const run = this.run;
+    if (zone !== 'manila' || run.checkpoint || !this.layout.manila) return;
+    const cp = this.computeManilaRespawn();
+    run.checkpoint = { x: cp.x, z: cp.z, yaw: cp.yaw, label: 'Manila Room', at: Math.round(run.time) };
+    this.audio.playPickup();
+    this.toast('CHECKPOINT — THE MANILA ROOM. IT WILL NOT FOLLOW YOU IN HERE. GAME SAVED.', { kind: 'good', duration: 5400 });
+    this.persistRun();
+  }
+
+  updateHound(dt, zone, run) {
+    const h = this.hound;
+    const pcx = Math.floor(this.player.x / CELL);
+    const pcz = Math.floor(this.player.z / CELL);
+    const ridx = this.layout.routeAt(pcx, pcz);
+
+    // Scheduled appearance (first stalk, or after waking up).
+    if (!h.activated && this.houndTriggered) {
+      if (this.houndCooldown > 0) this.houndCooldown -= dt;
+      if (this.houndCooldown <= 0 && zone !== 'manila') {
+        h.activate(this.player);
+        if (h.activated) {
+          this.toast('A HOWL ROLLS THROUGH THE WALLS. IT KNOWS YOU ARE HERE.', { kind: 'danger', duration: 5200 });
+        } else {
+          this.houndCooldown = 2.5;
+        }
+      }
+    }
+
+    // Story trigger: after the Hound note, deep along the route, or after a long wander.
+    if (!this.houndTriggered && zone !== 'manila') {
+      const archIdx = this.layout.arch ? this.layout.arch.index : 4;
+      const readHound = run.notesRead.has('hound');
+      const deepEnough = ridx !== undefined && ridx >= archIdx + 4;
+      if ((readHound && ridx !== undefined && ridx >= archIdx + 2) || deepEnough || run.time > 95) {
+        this.houndTriggered = true;
+        // First time: a short cinematic sighting if a clear corridor view exists.
+        if (!run.sightingSeen && this.tryStartSighting(ridx)) return;
+        this.houndCooldown = 0.9;
+      }
+    }
+
+    // Entering the exit chamber starts the scripted final chase.
+    if (zone === 'exit' && !run.exitEntered) {
+      run.exitEntered = true;
+      this.houndTriggered = true;
+      this.houndCooldown = 0;
+      h.triggerFinalChase(this.player);
+      this.toast('IT IS COMING. HOLD ITS EYES, THEN HOLD [E] AT THE FLICKERING WALL.', { kind: 'danger', duration: 5600 });
+    }
+
+    const prevState = h.state;
+    this._updateForwardVec();
+    h.update(dt, this.time, {
+      player: this.player,
+      cameraPos: this.camera.position,
+      cameraDir: this._fwd,
+      playerZone: zone,
+      crouching: this.crouch || this.crouchBlend > 0.5,
+      lightOn: this.lightOn,
+    });
+    if (h.state !== prevState) this.onHoundStateChange(prevState, h.state, h);
+    this.lastHoundState = h.state;
+
+    // Attack lands after the lunge commits.
+    if (h.state === 'attack') {
+      const d = Math.hypot(this.player.x - h.x, this.player.z - h.z);
+      if (h.attackTimer > 0.3 && d < 2.55) this.die('hound');
+    }
+  }
+
+  // First Entity 8 encounter: freeze the run, frame the Hound at the end of a
+  // corridor, let it twitch, rear and dart into the dark, then hand control back.
+  tryStartSighting(ridx) {
+    if (!this.hound || !this.world || !this.layout || !this.cine) return false;
+    const h = this.hound;
+    const route = this.layout.route;
+    const pcx = Math.floor(this.player.x / CELL);
+    const pcz = Math.floor(this.player.z / CELL);
+    const candidates = [];
+    if (ridx !== undefined) {
+      for (let d = 2; d <= 5; d++) {
+        const i = ridx + d;
+        if (i < route.length - 1) candidates.push(route[i]);
+      }
+    }
+    for (let dz = -5; dz <= 5; dz++) {
+      for (let dx = -5; dx <= 5; dx++) {
+        const man = Math.abs(dx) + Math.abs(dz);
+        if (man < 3 || man > 6) continue;
+        candidates.push({ x: pcx + dx, z: pcz + dz });
+      }
+    }
+    for (const c of candidates) {
+      const type = this.layout.cellType(c.x, c.z);
+      if (['manila', 'red', 'exit', 'wet', 'storage', 'dark'].includes(type)) continue;
+      const hx = (c.x + 0.5) * CELL;
+      const hz = (c.z + 0.5) * CELL;
+      const d = Math.hypot(hx - this.player.x, hz - this.player.z);
+      if (d < 4.2 || d > 11.5) continue;
+      if (!this.world.hasLOS(this.player.x, this.player.z, hx, hz, true)) continue;
+      const wantYaw = Math.atan2(-(hx - this.player.x), -(hz - this.player.z));
+      const dyaw = Math.atan2(Math.sin(wantYaw - this.yaw), Math.cos(wantYaw - this.yaw));
+      if (Math.abs(dyaw) > 1.2) continue;
+      if (!h._pathExists(pcx, pcz, c.x, c.z)) continue;
+      const houndYaw = Math.atan2(this.player.x - hx, this.player.z - hz);
+      const pos = { x: hx, z: hz };
+      this.world.resolveCircle(pos, 0.42);
+      h.x = pos.x; h.z = pos.z;
+      h.yaw = houndYaw;
+      h.activated = true;
+      h.root.visible = true;
+      h.root.position.set(h.x, 0, h.z);
+      h.root.rotation.y = h.yaw;
+      h.state = 'stalk';
+      h.speed = 0; h.waypoints = []; h.repathTimer = 0; h.idleTimer = 0;
+      h.gaze = 0; h.gazeHold = 0; h.gazeImmune = 99; h.finalChase = false;
+      h.distance = d;
+      h.model.cur.rear = 0;
+      h.lastKnown = { x: this.player.x, z: this.player.z };
+      this.run.sightingSeen = true;
+      this.simZone = this.layout.cellType(pcx, pcz);
+      this.keys.clear();
+      this.vel.x = 0; this.vel.z = 0;
+      this.breach.hold = 0;
+      this.crouch = false; this.ears = false; this.sprinting = false;
+      this.state = 'cutscene';
+      this.last = performance.now();
+      this.updateLockHint();
+      this.cine.startSighting({
+        hx: pos.x, hz: pos.z, houndYaw,
+        dartX: Math.cos(houndYaw), dartZ: -Math.sin(houndYaw),
+      });
+      return true;
+    }
+    return false;
+  }
+
+  onHoundStateChange(prev, cur, h) {
+    if (cur === 'eyelock' && prev !== 'eyelock') {
+      this.toast('IT STOPPED — HOLD ITS EYES. DO NOT LOOK AWAY.', { kind: 'danger', duration: 2400 });
+    } else if (cur === 'chase' && prev !== 'chase') {
+      this.toast(prev === 'eyelock' ? 'IT SHRIEKS AND LUNGES. RUN.' : 'IT SEES YOU — RUN, OR STARE IT DOWN.', { kind: 'danger', duration: 2800 });
+    } else if (prev === 'chase' && cur === 'investigate') {
+      this.toast('IT LOST YOU. STAY QUIET AND KEEP MOVING.', { kind: 'good', duration: 3200 });
+    } else if (cur === 'retreat' && prev === 'eyelock') {
+      this.toast('IT IS BACKING OFF. GO — QUIETLY.', { kind: 'good', duration: 3200 });
+    }
+  }
+
+  computeDanger() {
+    if (!this.hound || !this.hound.active || !this.run) return 0;
+    if (this.simZone === 'manila') return 0.04;
+    const h = this.hound;
+    const d = typeof h.distance === 'number' ? h.distance : Math.hypot(this.player.x - h.x, this.player.z - h.z);
+    const near = clamp(1 - d / 15, 0, 1);
+    let v = 0;
+    switch (h.state) {
+      case 'chase': v = 0.5 + 0.5 * near; break;
+      case 'eyelock': v = 0.42 + 0.4 * near; break;
+      case 'attack': v = 1; break;
+      case 'investigate': v = 0.16 + 0.34 * near; break;
+      case 'stalk': v = 0.08 + 0.38 * near; break;
+      case 'retreat': v = 0.1 * near; break;
+      default: v = 0;
+    }
+    return clamp(v, 0, 1);
+  }
+
+  simulateDying(dt) {
+    const d = this.dying;
+    if (!d) return;
+    d.t += dt;
+    const h = this.hound;
+    if (d.cause === 'hound' && h) {
+      const hp = h.headPosition(this._tmpV);
+      const dx = hp.x - this.camera.position.x;
+      const dz = hp.z - this.camera.position.z;
+      const targetYaw = Math.atan2(-dx, -dz);
+      const horiz = Math.max(0.2, Math.hypot(dx, dz));
+      const targetPitch = Math.atan2(hp.y - 1.3, horiz);
+      this.yaw = dampAngle(this.yaw, targetYaw, 9, dt);
+      this.pitch = damp(this.pitch, targetPitch, 8, dt);
+      const k = smoothstep(0, 0.5, d.t);
+      const pull = smoothstep(0.06, 0.45, d.t) * 0.35;
+      const px = this.player.x - Math.sin(this.yaw) * pull;
+      const pz = this.player.z - Math.cos(this.yaw) * pull;
+      this.camera.position.set(px, lerp(this.eyeH, 0.5, k), pz);
+      const roll = 0.46 * k * (0.7 + 0.3 * Math.sin(this.time * 3));
+      this.camera.rotation.set(this.pitch + Math.sin(this.time * 40) * 0.02 * this.shake, this.yaw, roll);
+    } else {
+      const k = smoothstep(0, 0.75, d.t);
+      this.eyeH = lerp(this.eyeH, 0.42, 1 - Math.exp(-6 * dt));
+      this.camera.position.set(this.player.x + Math.sin(this.time * 1.3) * 0.03 * k, this.eyeH, this.player.z);
+      this.camera.rotation.set(this.pitch + 0.16 * k, this.yaw + Math.sin(this.time * 0.7) * 0.12 * k, 0.4 * k * Math.sin(this.time * 1.1));
+      this.fadeValue = smoothstep(0.15, 0.85, d.t) * 0.95;
+      this.fadeColor = [0.015, 0.012, 0.008];
+    }
+    if (d.t >= (d.cause === 'hound' ? 1.08 : 0.95)) this.showDeath(d.cause);
+  }
+
+  // Exit cinematic: the tear swells, the camera is pulled through into cold
+  // black, then Level 1's fluorescent light slams on and whites out into the ending.
+  simulateEndingOut(dt) {
+    const e = this.endingOut;
+    if (!e || !this.layout.exit) return;
+    e.t += dt;
+    const t = e.t;
+    const ev = e.ev;
+    const b = this.layout.exit.breach;
+    const dirx = b.x - this.player.x;
+    const dirz = b.z - this.player.z;
+    const len = Math.hypot(dirx, dirz) || 1;
+    const nx = dirx / len;
+    const nz = dirz / len;
+    const sp = smoothstep(0.0, 0.8, t) * 3.4;
+    if (t < 1.25) {
+      this.player.x += nx * sp * dt;
+      this.player.z += nz * sp * dt;
+      this.world.resolveCircle(this.player, 0.2);
+    }
+    const k = smoothstep(0.15, 1.2, t);
+    this.camera.position.set(
+      this.player.x + Math.sin(this.time * 55) * 0.022 * Math.max(0, 1 - t * 0.9),
+      lerp(1.56, 1.32, k) + Math.sin(t * 9) * 0.02,
+      this.player.z
+    );
+    this.camera.rotation.set(
+      0.02 + Math.sin(this.time * 39) * 0.03 * Math.max(0, 1 - t * 0.8) - 0.03 * k,
+      Math.atan2(-nx, -nz) + Math.sin(this.time * 31) * 0.05 * Math.max(0, 1 - t * 1.3),
+      Math.sin(this.time * 47) * 0.07 * Math.max(0, 1 - t * 1.4) + 0.04 * k
+    );
+    if (t < 1.2) {
+      this.fadeValue = 0;
+      this.flash = Math.max(this.flash, clamp(0.8 - t * 0.8, 0, 1));
+      this.flashColor = [1, 0.97, 0.9];
+      this.fadeColor = [0.008, 0.01, 0.016];
+      this.shake = Math.max(this.shake, 0.16 + 0.55 * k);
+      if (!ev.has('w1')) { ev.add('w1'); this.audio.playWhoosh(0.86); }
+      if (t > 0.42 && !ev.has('w2')) { ev.add('w2'); this.audio.playWhoosh(1.14); }
+      if (t > 0.82 && !ev.has('over')) {
+        ev.add('over');
+        this.cine && this.cine.setOverlay({ cam: 'REC · THE BREACH', cap: 'THE LOBBY LETS GO.', skip: true });
+      }
+    } else if (t < 1.85) {
+      this.fadeColor = [0.008, 0.01, 0.016];
+      this.fadeValue = smoothstep(1.2, 1.85, t);
+      this.flash = Math.max(0, this.flash - dt * 2.4);
+      if (!ev.has('black')) { ev.add('black'); this.cine && this.cine.setOverlay({ cam: '', cap: '', skip: true }); }
+    } else if (t < 2.65) {
+      this.fadeColor = [0.008, 0.01, 0.016];
+      this.fadeValue = 1;
+      if (!ev.has('void')) {
+        ev.add('void');
+        this.cine && this.cine.setOverlay({ cam: '', cap: 'YOU FALL THROUGH.', skip: true });
+      }
+    } else if (t < 3.05) {
+      // Level 1's strip lights stutter on through the dark: cold white flicker.
+      this.fadeColor = [0.93, 0.95, 0.89];
+      const fl = Math.sin((t - 2.65) * 64) > -0.25 ? 1 : 0.32;
+      this.fadeValue = 0.72 + 0.28 * fl;
+      if (!ev.has('white')) {
+        ev.add('white');
+        this.cine && this.cine.setOverlay({ cam: '', cap: '', skip: false });
+        this.audio.playWhoosh(0.5);
+      }
+    } else {
+      this.showEnding();
+    }
+  }
+
+  updateHud(dt) {
+    const el = this._el;
+    const run = this.run;
+    const h = this.hound;
+    const layout = this.layout;
+    if (!run || !layout) return;
+    const playing = this.state === 'playing';
+
+    // Vitals.
+    const comp = clamp(run.composure, 0, 100);
+    el['sanity-fill'].style.width = `${comp.toFixed(1)}%`;
+    el['sanity-fill'].classList.toggle('low', comp < 35);
+    el['sanity-fill'].classList.toggle('mid', comp >= 35 && comp < 62);
+    el['sanity-val'].textContent = String(Math.round(comp));
+    const stam = clamp(this.stamina, 0, 100);
+    el['stamina-fill'].style.width = `${stam.toFixed(1)}%`;
+    el['stamina-fill'].classList.toggle('low', stam < 25 || this.exhausted);
+    el['stamina-val'].textContent = String(Math.round(stam));
+    el['chip-water'].textContent = `ALMOND WATER ×${run.bottles}`;
+    el['chip-water'].classList.toggle('chip-empty', run.bottles <= 0);
+    el['chip-notes'].textContent = `FIELD LOG ${run.notesRead.size}/${layout.noteCount}`;
+
+    const cx = Math.floor(this.player.x / CELL);
+    const cz = Math.floor(this.player.z / CELL);
+    const zone = layout.cellType(cx, cz);
+    el['chip-zone'].textContent = ZONE_LABELS[zone] || 'THE LOBBY';
+    el['chip-zone'].classList.toggle('chip-safe', zone === 'manila');
+    el['chip-light'].textContent = this.lightOn ? 'LIGHT ON' : 'LIGHT OFF';
+    el['chip-light'].classList.toggle('chip-on', this.lightOn);
+    el['rec-time'].textContent = formatTime(run.time);
+
+    // Exit signal.
+    const sig = layout.signalAt(this.player.x, this.player.z);
+    const bars = sig.strength > 0 ? Math.max(1, Math.round(clamp(sig.strength, 0, 1) * 8)) : 0;
+    if (this._barsOn !== bars) {
+      this._barsOn = bars;
+      el.signalBars.forEach((b, i) => b.classList.toggle('on', i < bars));
+    }
+    el['signal-text'].textContent = sig.strength <= 0
+      ? 'NO SIGNAL'
+      : sig.steps === 0 ? 'THE SOURCE' : `${sig.steps} ROOM${sig.steps === 1 ? '' : 'S'} AWAY`;
+    el['hud-signal'].classList.toggle('signal-near', sig.near);
+
+    // Gaze / eyelock indicator.
+    let showGaze = false;
+    if (playing && h && h.active && zone !== 'manila') {
+      if (h.state === 'eyelock') showGaze = true;
+      else if (h.gazing && h.gaze > 0.04 && ['chase', 'stalk', 'investigate'].includes(h.state)) showGaze = true;
+    }
+    el['hud-gaze'].classList.toggle('hidden', !showGaze);
+    el.crosshair.classList.toggle('gaze-on', showGaze);
+    el.crosshair.classList.toggle('gaze-lock', showGaze && !!h && h.state === 'eyelock');
+    if (showGaze && h) {
+      el['gaze-fill'].style.width = `${Math.round(clamp(h.gaze, 0, 1) * 100)}%`;
+      const locked = h.state === 'eyelock';
+      el['gaze-label'].textContent = locked ? 'HOLD YOUR GAZE' : 'KEEP STARING';
+      el['gaze-sub'].textContent = locked ? 'IT HAS STOPPED — DO NOT LOOK AWAY' : 'EYE CONTACT SLOWS IT — IT STOPS WHEN YOU STARE';
+      el['hud-gaze'].classList.toggle('gaze-near', h.gaze > 0.75);
+    }
+
+    // Light-spike indicator.
+    const sp = this.spike;
+    const showSpike = playing && (sp.phase !== 'idle' || this.buzzLevel > 0.02);
+    el['hud-spike'].classList.toggle('hidden', !showSpike);
+    if (showSpike) {
+      let warn;
+      let sub;
+      if (sp.phase === 'warn') {
+        warn = 'LIGHT SPIKE INCOMING — HOLD <kbd>R</kbd> TO COVER YOUR EARS';
+        sub = `BRACE — ${Math.max(0, sp.timer).toFixed(1)} SEC`;
+      } else if (sp.phase === 'peak') {
+        warn = this.ears ? 'EARS COVERED — HOLD ON' : 'COVER YOUR EARS — HOLD <kbd>R</kbd>';
+        sub = this.ears ? `PROTECTED — ${Math.max(0, sp.timer).toFixed(1)} SEC` : `EXPOSED — ${Math.max(0, sp.timer).toFixed(1)} SEC`;
+      } else {
+        warn = 'THE LIGHT IS SETTLING — KEEP HOLDING <kbd>R</kbd>';
+        sub = 'HOLD ON…';
+      }
+      if (this._spikeWarn !== warn) {
+        this._spikeWarn = warn;
+        el['spike-warn'].innerHTML = `<span class="spike-icon">!!</span> ${warn}`;
+      }
+      el['spike-sub'].textContent = sub;
+      el['spike-fill'].style.width = `${Math.round(clamp(this.buzzLevel, 0, 1) * 100)}%`;
+      el['hud-spike'].classList.toggle('safe', this.ears || sp.phase !== 'peak');
+    }
+    el['hud-ears'].classList.toggle('hidden', !(playing && this.ears));
+
+    // Interaction prompt.
+    let prompt = null;
+    if (playing) {
+      if (this.targetItem) {
+        prompt = this.items.promptFor(this.targetItem);
+      } else if (this.breach.near) {
+        const holding = this.keys.has('KeyE');
+        prompt = { key: 'E', hold: true, text: holding ? "DON'T LET GO — HOLD [E]" : 'HOLD [E] — THROW YOURSELF THROUGH THE WALL' };
+      }
+    }
+    const sig2 = prompt ? `${prompt.key}|${prompt.text}|${prompt.hold ? 1 : 0}` : '';
+    if (sig2 !== this.lastPromptSig) {
+      this.lastPromptSig = sig2;
+      if (prompt) {
+        el['hud-prompt'].classList.remove('hidden');
+        el['hud-prompt'].classList.toggle('prompt-hold', !!prompt.hold);
+        el['prompt-key'].textContent = prompt.key;
+        el['prompt-text'].textContent = prompt.text;
+      } else {
+        el['hud-prompt'].classList.add('hidden');
+      }
+    }
+    const showBreach = playing && this.breach.hold > 0.015;
+    el['hud-breach'].classList.toggle('hidden', !showBreach);
+    if (showBreach) {
+      el['breach-fill'].style.width = `${Math.round(this.breach.hold * 100)}%`;
+      el['breach-label'].textContent = `THROW YOURSELF THROUGH — ${Math.round(this.breach.hold * 100)}%`;
+    }
+  }
+
+  // ---------------------------------------------------------------------------
+  // Debug / QA helpers (used by automated visual checks; harmless in play)
+  // ---------------------------------------------------------------------------
+
+  async debugStart(seed, opts = {}) {
+    if (this.busy) return false;
+    const s = parseSeed(seed ?? this._el['seed-input'].value);
+    this._el['seed-input'].value = formatSeed(s);
+    if (this.state !== 'title') await this.goTitle();
+    this.audio.start().catch(() => {});
+    if (!this.layout || this.layout.seed !== s) {
+      await this.reshape(s, 'Debug: reshaping the Lobby…');
+      this.hideBoot();
+    }
+    this.startNewRun(s, { intro: opts.intro === true });
+    return true;
+  }
+
+  async debugStartIntro(seed = 'LOBBY26') {
+    if (this.busy) return false;
+    const s = parseSeed(seed);
+    this._el['seed-input'].value = formatSeed(s);
+    if (this.state !== 'title') await this.goTitle();
+    this.audio.start().catch(() => {});
+    if (!this.layout || this.layout.seed !== s) {
+      await this.reshape(s, 'Debug: reshaping the Lobby…');
+      this.hideBoot();
+    }
+    this.startNewRun(s, { intro: true });
+    return true;
+  }
+
+  debugLookAt(x, z, y = 1.2) {
+    const dx = x - this.player.x;
+    const dz = z - this.player.z;
+    this.yaw = Math.atan2(-dx, -dz);
+    this.pitch = clamp(Math.atan2(y - 1.62, Math.max(0.3, Math.hypot(dx, dz))), -1.3, 1.3);
+    this.syncCameraImmediate();
+  }
+
+  debugLookAtHound(pitchBias = 0) {
+    const h = this.hound;
+    if (!h) return;
+    const hp = h.headPosition(this._tmpV);
+    const dx = hp.x - this.player.x;
+    const dz = hp.z - this.player.z;
+    this.yaw = Math.atan2(-dx, -dz);
+    this.pitch = clamp(Math.atan2(hp.y - 1.62, Math.max(0.3, Math.hypot(dx, dz))) + pitchBias, -1.3, 1.3);
+    this.syncCameraImmediate();
+  }
+
+  debugCalmHound() {
+    if (!this.hound) return;
+    this.hound.deactivate();
+    this.houndTriggered = true;
+    this.houndCooldown = 99999;
+    this.lastHoundState = 'dormant';
+  }
+
+  async _debugPlace(x, z, yaw, opts = {}) {
+    const layout = this.layout;
+    if (!this.run) return null;
+    if (opts.calm !== false) this.debugCalmHound();
+    this.keys.clear();
+    this.vel.x = 0; this.vel.z = 0;
+    this.breach.hold = 0;
+    this.crouch = false; this.crouchBlend = 0; this.ears = false;
+    this.stamina = 100; this.exhausted = false; this.exhausted = false;
+    if (opts.resetSpike !== false) {
+      this.spike = { phase: 'idle', timer: 0, cooldown: 16, target: 0 };
+      this.buzzLevel = 0;
+    }
+    if (opts.clearToasts !== false) this._el.toasts.textContent = '';
+    const zc = layout.cellType(Math.floor(x / CELL), Math.floor(z / CELL));
+    layout.signalMap && this.run.visitedZones.add(zc);
+    this._placePlayerAt(x, z, yaw);
+    if (opts.pitch !== undefined) { this.pitch = opts.pitch; this.syncCameraImmediate(); }
+    if (opts.lookAt) this.debugLookAt(opts.lookAt.x, opts.lookAt.z, opts.lookAt.y ?? 1.2);
+    await this.world.preload(this.player.x, this.player.z);
+    this._barsOn = -1;
+    this.zoneDamp.red = zc === 'red' ? 1 : 0;
+    this.zoneDamp.blackout = zc === 'blackout' ? 1 : 0;
+    this.zoneDamp.manila = zc === 'manila' ? 1 : 0;
+    this.zoneDamp.manila = zc === 'manila' ? 1 : 0;
+    this.simZone = zc;
+    return { x: this.player.x, z: this.player.z, yaw: this.yaw, zone: zc };
+  }
+
+  async debugGotoRoute(idx, opts = {}) {
+    const layout = this.layout;
+    if (!layout || !this.run) return null;
+    const i = clamp(Math.round(idx), 0, layout.route.length - 1);
+    const c = layout.route[i];
+    const dir = layout.dirsAlong[Math.min(i, layout.dirsAlong.length - 1)];
+    const [dx, dz] = DIR_VEC[dir];
+    const yaw = (opts.yaw !== undefined) ? opts.yaw : Math.atan2(-dx, -dz) + (opts.yawOffset || 0);
+    if (i === layout.exitIndex) this.run.exitEntered = true;
+    return this._debugPlace((c.x + 0.5) * CELL, (c.z + 0.5) * CELL, yaw, opts);
+  }
+
+  async debugGotoSite(type, opts = {}) {
+    const layout = this.layout;
+    if (!layout || !this.run) return null;
+    const face = (dx, dz) => Math.atan2(-dx, -dz) + (opts.yawOffset || 0);
+    let x;
+    let z;
+    let yaw;
+    if (type === 'spawn') {
+      const s = layout.spawn; x = s.x; z = s.z; yaw = s.yaw ?? 0;
+    } else if (type === 'arch' && layout.arch) {
+      const c = layout.arch.cell; const [dx, dz] = DIR_VEC[layout.arch.dir];
+      x = (c.x + 0.5) * CELL; z = (c.z + 0.5) * CELL; yaw = face(dx, dz);
+    } else if (type === 'manila' && layout.manila) {
+      const cp = this.computeManilaRespawn(); x = cp.x; z = cp.z; yaw = cp.yaw + (opts.yawOffset || 0);
+    } else if (type === 'manilaOut' && layout.manila) {
+      const m = layout.manila; const c = layout.route[m.index]; const [dx, dz] = DIR_VEC[m.portalSide];
+      x = (c.x + 0.5) * CELL; z = (c.z + 0.5) * CELL; yaw = face(dx, dz);
+    } else if (type === 'red' && layout.red) {
+      const r = layout.red; x = r.center.x + r.awayX * 0.65; z = r.center.z + r.awayZ * 0.65; yaw = face(r.awayX, r.awayZ);
+    } else if (type === 'redOut' && layout.red) {
+      const r = layout.red; const c = layout.route[r.index]; const [dx, dz] = DIR_VEC[r.portalSide];
+      x = (c.x + 0.5) * CELL; z = (c.z + 0.5) * CELL; yaw = face(dx, dz);
+    } else if (type === 'blackout' && layout.blackout) {
+      const c = layout.route[layout.blackout.start]; const [dx, dz] = DIR_VEC[layout.dirsAlong[layout.blackout.start]];
+      x = (c.x + 0.5) * CELL; z = (c.z + 0.5) * CELL; yaw = face(dx, dz);
+    } else if (type === 'blackoutMid' && layout.blackout) {
+      const idx = layout.blackout.start + 1; const c = layout.route[idx]; const [dx, dz] = DIR_VEC[layout.dirsAlong[idx]];
+      x = (c.x + 0.5) * CELL; z = (c.z + 0.5) * CELL; yaw = face(dx, dz);
+    } else if (type === 'exit' && layout.exit) {
+      const c = layout.exit.cell; const [nx, nz] = DIR_VEC[layout.exit.breachSide];
+      x = (c.x + 0.5) * CELL; z = (c.z + 0.5) * CELL; yaw = face(nx, nz); this.run.exitEntered = true;
+    } else if (type === 'breach' && layout.exit) {
+      const b = layout.exit.breach; const c = layout.exit.center;
+      // Stand near the room centre so the whole 1.7 m x 2.3 m breach stays in frame.
+      x = c.x - b.nx * 0.1; z = c.z - b.nz * 0.1; yaw = face(b.nx, b.nz); this.run.exitEntered = true;
+    } else if (['wet', 'storage', 'dark'].includes(type) && layout[type]) {
+      const r = layout[type];
+      x = r.center.x - r.awayX * 0.95; z = r.center.z - r.awayZ * 0.95; yaw = face(r.awayX, r.awayZ);
+    } else if (['wetOut', 'storageOut', 'darkOut'].includes(type) && layout[type.slice(0, -3)]) {
+      const r = layout[type.slice(0, -3)]; const c = layout.route[r.index]; const [dx, dz] = DIR_VEC[r.portalSide];
+      x = (c.x + 0.5) * CELL; z = (c.z + 0.5) * CELL; yaw = face(dx, dz);
+    } else if (type === 'hole' && layout.holeList && layout.holeList.length) {
+      const h = layout.holeList[opts.index ?? 0];
+      const mx = h.kind === 'v' ? h.k * CELL : (h.i + 0.5) * CELL;
+      const mz = h.kind === 'v' ? (h.i + 0.5) * CELL : h.k * CELL;
+      const nx = h.kind === 'v' ? -1 : 0;
+      const nz = h.kind === 'h' ? -1 : 0;
+      x = mx + nx * (opts.dist ?? 2.1); z = mz + nz * (opts.dist ?? 2.1); yaw = face(-nx, -nz);
+    } else {
+      return null;
+    }
+    return this._debugPlace(x, z, yaw, opts);
+  }
+
+  debugPoseHound(mode = 'stalk', dist = 3.2) {
+    const h = this.hound;
+    const run = this.run;
+    if (!h || !run || !this.world) return null;
+    this._updateForwardHorizontal();
+    let hx = this.player.x + this._fh.x * dist;
+    let hz = this.player.z + this._fh.z * dist;
+    for (let i = 0; i < 16; i++) {
+      const d = Math.max(1.25, dist - i * 0.2);
+      const tx = this.player.x + this._fh.x * d;
+      const tz = this.player.z + this._fh.z * d;
+      const cpos = { x: tx, z: tz };
+      const hit = this.world.resolveCircle(cpos, 0.45);
+      if (hit && Math.hypot(cpos.x - tx, cpos.z - tz) > 0.04) continue;
+      if (!this.world.hasLOS(tx, tz, this.player.x, this.player.z, false)) continue;
+      hx = tx; hz = tz;
+      break;
+    }
+    h.activated = true;
+    h.root.visible = true;
+    h.x = hx; h.z = hz;
+    h.waypoints = []; h.speed = 0; h.repathTimer = 0; h.idleTimer = 0; h.lostTimer = 0;
+    h.attackTimer = 0; h.attackEmitted = false; h.retreatTimer = 0; h.finalChase = false;
+    h.yaw = Math.atan2(this.player.x - hx, this.player.z - hz);
+    h.state = mode;
+    h.gaze = mode === 'eyelock' ? 0.14 : 0;
+    h.gazeHold = 0;
+    h.gazeImmune = mode === 'eyelock' ? 0 : 40;
+    h.lastKnown = { x: this.player.x, z: this.player.z };
+    h.distance = Math.hypot(this.player.x - hx, this.player.z - hz);
+    h.model.cur.rear = 0;
+    h.model.cur.jaw = 0.25;
+    h.debugLabel = mode;
+    this.houndTriggered = true;
+    this.houndCooldown = 99999;
+    this.lastHoundState = 'dormant';
+    if (mode === 'eyelock') this.debugLookAtHound();
+    else this.debugLookAtHound(0.12);
+    this.updateLockHint();
+    return { x: hx, z: hz, dist: h.distance, state: h.state };
+  }
+
+  debugFreeze(flag = true) {
+    this.debugNoSim = !!flag;
+  }
+
+  debugSpike(mode = 'peak') {
+    if (mode === 'peak') { this.spike.phase = 'peak'; this.spike.timer = 4.2; this.spike.target = 0.9; this.buzzLevel = 0.9; }
+    else if (mode === 'warn') { this.spike.phase = 'warn'; this.spike.timer = 2.0; this.spike.target = 0.4; this.buzzLevel = 0.35; }
+    else { this.spike.phase = 'idle'; this.spike.timer = 0; this.spike.target = 0; this.spike.cooldown = 20; this.buzzLevel = 0; }
+  }
+
+  debugTriggerFinal() {
+    if (!this.hound || !this.run) return;
+    this.run.exitEntered = true;
+    this.houndTriggered = true;
+    this.hound.triggerFinalChase(this.player);
+  }
+
+  debugKill(cause = 'hound') {
+    this.die(cause);
+  }
+
+  debugEnding() {
+    if (!this.run) return;
+    this.hound && this.hound.deactivate();
+    this.showEnding();
+    this._endingFlash = 0;
+    if (this.cine) this.cine.setOverlay({ show: false, flash: 0 });
+  }
+
+  debugSkipCutscene() {
+    if (this.state === 'cutscene' && this.cine) this.cine.skip();
+  }
+
+  async debugSighting() {
+    if (!this.run || !this.layout) return null;
+    this.debugCalmHound();
+    this.houndTriggered = false;
+    this.run.sightingSeen = false;
+    const idx = this.layout.routeAt(Math.floor(this.player.x / CELL), Math.floor(this.player.z / CELL));
+    const ok = this.tryStartSighting(idx);
+    return { ok, state: this.state };
+  }
+
+  debugCutsceneInfo() {
+    if (!this.cine) return null;
+    return { active: this.cine.active, mode: this.cine.mode, t: Number(this.cine.t.toFixed(2)), ownScene: this.cine.ownScene, phase: this.cine._phase };
+  }
+
+  debugState() {
+    const h = this.hound;
+    return {
+      state: this.state,
+      seed: this.layout ? formatSeed(this.layout.seed) : null,
+      routeLen: this.layout ? this.layout.route.length : 0,
+      player: { x: Number(this.player.x.toFixed(2)), z: Number(this.player.z.toFixed(2)), yaw: Number(this.yaw.toFixed(2)), pitch: Number(this.pitch.toFixed(2)) },
+      zone: this.simZone,
+      composure: this.run ? Number(this.run.composure.toFixed(1)) : null,
+      stamina: Number(this.stamina.toFixed(1)),
+      bottles: this.run ? this.run.bottles : null,
+      notes: this.run ? [...this.run.notesRead] : [],
+      checkpoint: this.run ? this.run.checkpoint : null,
+      spike: this.spike.phase,
+      buzz: Number(this.buzzLevel.toFixed(2)),
+      hound: h ? { state: h.state, active: h.active, gaze: Number(h.gaze.toFixed(2)), dist: typeof h.distance === 'number' ? Number(h.distance.toFixed(2)) : null } : null,
+      chunks: this.world ? this.world.loadedCount : 0,
+      time: this.run ? Number(this.run.time.toFixed(1)) : 0,
+      audio: this.audio ? { ready: this.audio.ready, started: this.audio.started, ctx: this.audio.ctx ? this.audio.ctx.state : 'none' } : null,
+    };
+  }
+}

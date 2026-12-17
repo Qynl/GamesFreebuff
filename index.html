@@ -4,10 +4,10 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="theme-color" content="#07090d" />
-    <title>QYNL Games — five browser games, no installs</title>
+    <title>QYNL Games — six browser games, no installs</title>
     <meta
       name="description"
-      content="QYNL Games is a small browser arcade. Play RIVALS, a fan-made arena FPS, PARADISE VICE, an open-world crime sandbox, PORTOVELA, a 5v5 tactical surge-core game, HADAL, an endless procedural underwater world, and LAST RETURN, a procedural LiDAR horror game. No downloads, no accounts."
+      content="QYNL Games is a small browser arcade. Play RIVALS, a fan-made arena FPS, PARADISE VICE, an open-world crime sandbox, PORTOVELA, a 5v5 tactical surge-core game, HADAL, an endless procedural underwater world, LAST RETURN, a procedural LiDAR horror game, and THE BACKROOMS, a chunk-generated Level 0 descent. No downloads, no accounts."
     />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -258,12 +258,6 @@
       .game {
         grid-column: span 2;
       }
-      .game:nth-child(4) {
-        grid-column: 2 / span 2;
-      }
-      .game:nth-child(5) {
-        grid-column: 4 / span 2;
-      }
       .game {
         display: flex;
         flex-direction: column;
@@ -500,11 +494,14 @@
       .game:nth-child(5) {
         animation-delay: 0.36s;
       }
-      .next {
+      .game:nth-child(6) {
         animation-delay: 0.42s;
       }
-      .foot {
+      .next {
         animation-delay: 0.48s;
+      }
+      .foot {
+        animation-delay: 0.54s;
       }
       @media (max-width: 1180px) {
         .grid {
@@ -513,9 +510,6 @@
         .game,
         .game:nth-child(4) {
           grid-column: auto / span 2;
-        }
-        .game:nth-child(5) {
-          grid-column: 2 / span 2;
         }
       }
       @media (max-width: 960px) {
@@ -537,7 +531,8 @@
         }
         .game,
         .game:nth-child(4),
-        .game:nth-child(5) {
+        .game:nth-child(5),
+        .game:nth-child(6) {
           grid-column: auto;
         }
         .game-art {
@@ -612,7 +607,7 @@
         <section class="intro" aria-labelledby="hub-title">
           <div class="copy">
             <span class="kicker"><i></i>QYNL GAMES · THE LIBRARY</span>
-            <h1 id="hub-title">Five worlds.<br /><em>One tab.</em></h1>
+            <h1 id="hub-title">Six worlds.<br /><em>One tab.</em></h1>
             <p class="lede">
               Hand-built browser games. No downloads, no accounts. Pick a world and it runs in the tab.
             </p>
@@ -623,7 +618,7 @@
             </div>
           </div>
           <div class="stats" aria-label="Library facts">
-            <div><b>05</b><span>GAMES</span></div>
+            <div><b>06</b><span>GAMES</span></div>
             <div><b>0</b><span>INSTALLS</span></div>
             <div><b>100%</b><span>IN BROWSER</span></div>
           </div>
@@ -632,7 +627,7 @@
         <section class="library" id="library" aria-labelledby="library-title">
           <div class="library-head">
             <h2 id="library-title">The library</h2>
-            <span>5 PLAYABLE · MORE SOON</span>
+            <span>6 PLAYABLE · MORE SOON</span>
           </div>
 
           <div class="grid">
@@ -767,6 +762,34 @@
                 <span class="play">PLAY LAST RETURN <i>→</i></span>
               </div>
             </a>
+
+            <a class="game" href="./backrooms/" aria-label="Play THE BACKROOMS — Level 0">
+              <div class="game-art">
+                <img
+                  src="./backrooms/card.jpg"
+                  style="object-position: 50% 52%"
+                  alt="A wide empty yellow room of the Backrooms Lobby with sprig wallpaper, square pillars, golden carpet and glowing ceiling panels"
+                />
+                <span class="live"><i></i>LIVE</span>
+                <span class="season">CASE 06 · THE LOBBY</span>
+              </div>
+              <div class="game-body">
+                <span class="game-kicker">CHUNK-GENERATED LIMINAL HORROR · SOLO</span>
+                <h3>THE BACKROOMS</h3>
+                <p>
+                  Level 0, The Lobby, rebuilt in the browser: endless sprig wallpaper, damp golden carpet and buzzing
+                  lights. Read eight notes, squeeze through broken walls, hold your gaze against Entity 8 and find the
+                  flickering wall.
+                </p>
+                <ul class="tags">
+                  <li>PROCEDURAL</li>
+                  <li>LIMINAL HORROR</li>
+                  <li>ENTITY 8</li>
+                  <li>FIRST-PERSON</li>
+                </ul>
+                <span class="play">ENTER THE LOBBY <i>→</i></span>
+              </div>
+            </a>
           </div>
 
           <div class="next">
@@ -782,7 +805,7 @@
       <footer class="foot">
         <span>
           FAN-MADE · NOT AFFILIATED WITH ROBLOX CORPORATION, THE RIVALS DEVELOPERS, ROCKSTAR GAMES OR TAKE-TWO
-          INTERACTIVE.
+          INTERACTIVE, OR THE BACKROOMS WIKI.
         </span>
         <span>QYNL GAMES · 2026</span>
       </footer>
