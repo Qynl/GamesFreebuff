@@ -1,0 +1,33 @@
+THE BACKROOMS — MUSIC CREDITS
+=============================
+
+The music in this game is composed and performed by Kevin MacLeod
+(incompetech.com). It is not AI-generated. Both tracks are licensed under
+Creative Commons: By Attribution 4.0 License.
+
+  http://creativecommons.org/licenses/by/4.0/
+
+Tracks used:
+
+1. "Ossuary 6 - Air" — Kevin MacLeod (incompetech.com)
+   Album: Ossuary (2014). Used as the main Level 0 exploration loop.
+   Edited for the game: seamless loop edit and loudness normalization
+   (file: ossuary6-air-loop.mp3).
+
+2. "The House of Leaves" — Kevin MacLeod (incompetech.com)
+   Album: The House of Leaves (2014). Used as the intro cutscene cue.
+   Edited for the game: trimmed, faded, and loudness normalized
+   (file: house-of-leaves-intro.mp3).
+
+Required credit text:
+
+  "Ossuary 6 - Air" Kevin MacLeod (incompetech.com)
+  Licensed under Creative Commons: By Attribution 4.0 License
+  http://creativecommons.org/licenses/by/4.0/
+
+  "The House of Leaves" Kevin MacLeod (incompetech.com)
+  Licensed under Creative Commons: By Attribution 4.0 License
+  http://creativecommons.org/licenses/by/4.0/
+
+All sound effects and ambience are synthesized in-engine with the Web Audio
+API; no sound-effect samples are shipped.
