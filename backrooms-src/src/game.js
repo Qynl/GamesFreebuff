@@ -173,6 +173,8 @@ export class Game {
     this.canPointerLock = typeof this.canvas.requestPointerLock === 'function';
     this.lockFailed = false;
     this.lockPending = false;
+    this._mouseAvg = 10;
+    this._mouseSkipEvent = false;
 
     // Scratch vectors.
     this._fwd = new THREE.Vector3(0, 0, -1);
@@ -546,16 +548,32 @@ export class Game {
       if (this.state === 'cutscene' && this.cine) {
         this.audio.start().catch(() => {});
         this.cine.skip();
+      } else if (this.state === 'dying') {
+        this.skipDying();
       }
     }, true);
 
-    // Mouse look.
+    // Mouse look. Pointer lock can emit one huge synthetic delta when it
+    // engages or after the OS recentres the cursor; that single delta is what
+    // made the view snap on a turn. Drop the first event after lock, then
+    // reject only true outliers compared with recent motion, so fast flicks
+    // stay smooth.
     window.addEventListener('mousemove', (e) => {
       if (this.state !== 'playing' || !(this.ptrLocked || this.dragging)) return;
       const mx = e.movementX || 0;
       const my = e.movementY || 0;
-      if (Math.abs(mx) > 320 || Math.abs(my) > 320) return;
-      const k = this.settings.sensitivity * 0.0022;
+      if (mx === 0 && my === 0) return;
+      if (this.ptrLocked) {
+        if (this._mouseSkipEvent) { this._mouseSkipEvent = false; return; }
+        const amt = Math.max(Math.abs(mx), Math.abs(my));
+        const limit = Math.max(150, this._mouseAvg * 11);
+        if (amt > limit) {
+          this._mouseAvg = this._mouseAvg * 0.9 + Math.min(amt, 80) * 0.1;
+          return;
+        }
+        this._mouseAvg = this._mouseAvg * 0.9 + Math.min(amt, 80) * 0.1;
+      }
+      const k = this.settings.sensitivity * 0.00165;
       this.yaw -= mx * k;
       this.pitch = clamp(this.pitch - my * k, -1.45, 1.45);
     });
@@ -564,6 +582,7 @@ export class Game {
       if (e.button !== 0) return;
       this.audio.start().catch(() => {});
       if (this.state === 'cutscene') { if (this.cine) this.cine.skip(); return; }
+      if (this.state === 'dying') { this.skipDying(); return; }
       if (this.state === 'endingOut') { this.skipEnding(); return; }
       if (this.state !== 'playing') return;
       if (!this.ptrLocked) {
@@ -582,6 +601,8 @@ export class Game {
       this.lockPending = false;
       if (locked) {
         this.lockFailed = false;
+        this._mouseSkipEvent = true;
+        this._mouseAvg = 10;
       } else if (this.state === 'playing') {
         this.dragging = false;
         this.keys.clear();
@@ -626,6 +647,13 @@ export class Game {
       if (['Space', 'Enter', 'Escape'].includes(e.code) || [' ', 'Spacebar', 'Enter', 'Escape'].includes(e.key)) {
         e.preventDefault();
         if (this.cine) this.cine.skip();
+      }
+      return;
+    }
+    if (st === 'dying') {
+      if (['Space', 'Enter', 'Escape'].includes(e.code) || [' ', 'Spacebar', 'Enter', 'Escape'].includes(e.key)) {
+        e.preventDefault();
+        this.skipDying();
       }
       return;
     }
@@ -1186,7 +1214,7 @@ export class Game {
   die(cause) {
     if (this.state !== 'playing') return;
     this.state = 'dying';
-    this.dying = { t: 0, cause };
+    this.dying = { t: 0, cause, ev: new Set(), kill: null, damage: 0 };
     this.keys.clear();
     this.ears = false;
     this.dragging = false;
@@ -1195,8 +1223,9 @@ export class Game {
     this.exitLock();
     this.updateLockHint();
     if (cause === 'hound') {
-      this.flash = 0.85;
-      this.flashColor = [0.72, 0.04, 0.02];
+      this._beginHoundKill();
+      this.flash = 0.55;
+      this.flashColor = [0.95, 0.86, 0.72];
       this.shake = 1;
     } else {
       this.flash = 0.35;
@@ -1207,6 +1236,8 @@ export class Game {
 
   showDeath(cause) {
     this.state = 'dead';
+    if (this.camera.fov !== 72) { this.camera.fov = 72; this.camera.updateProjectionMatrix(); }
+    if (this.cine) this.cine.setOverlay({ show: false });
     const run = this.run;
     run.deaths += 1;
     const hasCp = !!run.checkpoint;
@@ -1566,7 +1597,9 @@ export class Game {
     if (this.state === 'ending') { fear = 0; exhaust = 0; }
     if (this.state === 'cutscene') { fear = 0.045; exhaust = 0; }
     let damage = 0;
-    if (this.state === 'dying' && this.dying) damage = smoothstep(0.02, 0.55, this.dying.t) * 0.9;
+    if (this.state === 'dying' && this.dying) {
+      damage = this.dying.cause === 'hound' ? clamp(this.dying.damage || 0, 0, 1) : smoothstep(0.02, 0.55, this.dying.t) * 0.9;
+    }
     let buzzFx = this.state === 'playing' || this.state === 'dying' ? this.buzzLevel : 0;
     if (this.ears && this.state === 'playing') buzzFx *= 0.35;
     let danger = this.state === 'title' ? 0 : this.postDanger;
@@ -2010,36 +2043,212 @@ export class Game {
     return clamp(v, 0, 1);
   }
 
+  skipDying() {
+    if (this.state !== 'dying' || !this.dying || this.dying.cause !== 'hound') return;
+    if (this.dying.t < 0.4) return;
+    this.showDeath('hound');
+  }
+
+  // Stage the kill: the Hound leaps in from where it attacked, the camera is
+  // knocked onto the carpet, and the whole thing plays as a short film.
+  _beginHoundKill() {
+    const h = this.hound;
+    const px = this.player.x, pz = this.player.z;
+    let nx = -Math.sin(this.yaw), nz = -Math.cos(this.yaw);
+    let len = 1.5;
+    if (h) {
+      const dx = h.x - px, dz = h.z - pz;
+      const dl = Math.hypot(dx, dz);
+      if (dl > 0.2 && dl < 4.5) { nx = dx / dl; nz = dz / dl; len = dl; }
+    }
+    let D = clamp(len, 1.3, 1.65);
+    for (let i = 0; i < 4; i++) {
+      const tx = px + nx * D, tz = pz + nz * D;
+      const pt = { x: tx, z: tz };
+      const hit = this.world && this.world.resolveCircle(pt, 0.5);
+      if (!hit || Math.hypot(pt.x - tx, pt.z - tz) < 0.25) break;
+      D = Math.max(0.95, D - 0.22);
+    }
+    const floor = { x: px - nx * 0.38, z: pz - nz * 0.38 };
+    if (this.world) this.world.resolveCircle(floor, 0.22);
+    const yaw = Math.atan2(-nx, -nz);
+    this.dying.kill = {
+      nx, nz, D0: D, yawToHound: yaw,
+      startYaw: this.yaw, startPitch: this.pitch, startEye: this.eyeH || 1.62,
+      floorX: floor.x, floorZ: floor.z,
+    };
+    if (h) {
+      h.activated = true;
+      h.root.visible = true;
+      h.x = px + nx * D; h.z = pz + nz * D; h.yaw = yaw;
+      h.root.position.set(h.x, 0, h.z);
+      h.root.rotation.y = yaw;
+      h.state = 'attack';
+      h.speed = 0;
+      h.model.cur.rear = 0.3; h.model.cur.jaw = 0.95; h.model.cur.lunge = 0.35; h.model.cur.headPitch = -0.1;
+      h.debugLabel = 'kill';
+    }
+    this.camera.fov = 72;
+    this.camera.updateProjectionMatrix();
+    this._el.hud.classList.add('hidden');
+    this._el.lockhint.classList.add('hidden');
+    if (this.cine) this.cine.setOverlay({ show: true, cam: 'REC · LEVEL 0 · 02:47 AM', cap: '', skip: true, flash: 0 });
+    if (this.audio) {
+      this.audio.playHound('attack', null);
+      this.audio.cue('impact', { gain: 0.55, rate: 1.15 });
+    }
+  }
+
+  _simulateHoundKill(dt, d, h) {
+    const T = d.t, K = d.kill, ev = d.ev;
+    if (T >= 3.6) { this.showDeath('hound'); return; }
+    const px = this.player.x, pz = this.player.z;
+
+    // ---- Hound performance (direct, scripted pose) ----
+    let D, rear, jaw, headPitch, headYaw = 0, lunge, hop = 0;
+    if (T < 0.28) {
+      // It leaps in from where it attacked and lands over the fallen camera.
+      const k = smoothstep(0, 0.28, T);
+      D = lerp(K.D0 + 0.45, 1.34, k);
+      rear = lerp(0.3, 0.75, k); jaw = 1.0; lunge = lerp(0.3, 0.5, k);
+      headPitch = -0.08; hop = 0.12 * Math.sin(k * Math.PI);
+    } else if (T < 1.4) {
+      // It drops onto its forepaws and brings its face down to the lens.
+      const k = smoothstep(0.28, 0.85, T);
+      D = lerp(1.34, 1.12, k);
+      rear = lerp(0.75, 0.04, k);
+      jaw = lerp(0.92, 0.56, k) + 0.05 * Math.sin(T * 11) * smoothstep(0.5, 0.9, T);
+      jaw = lerp(jaw, 1.0, smoothstep(1.15, 1.4, T));
+      lunge = lerp(0.5, 0.82, k) + 0.15 * smoothstep(1.15, 1.4, T);
+      headPitch = lerp(-0.08, 0.64, smoothstep(0.35, 1.1, T)) + 0.03 * Math.sin(T * 2.6);
+      headYaw = 0.14 * Math.sin(T * 1.5) * (1 - smoothstep(0.95, 1.3, T));
+    } else if (T < 1.88) {
+      // First strike: the jaws snap shut right in front of the lens.
+      const strike = smoothstep(1.4, 1.54, T);
+      const recoil = smoothstep(1.62, 1.88, T);
+      D = lerp(1.12, 0.99, strike) + 0.02 * recoil;
+      rear = lerp(0.04, 0.10, strike) + 0.24 * recoil;
+      jaw = 1.0 - 0.96 * smoothstep(1.48, 1.575, T);
+      lunge = lerp(0.97, 1.12, strike) - 0.06 * recoil;
+      headPitch = lerp(0.60, 0.50, strike);
+      headYaw = 0.06 * Math.sin(T * 42) * recoil;
+    } else if (T < 2.46) {
+      // Mauling: head whips side to side, teeth worrying the camera.
+      const a = T - 1.88;
+      D = 1.0 + 0.03 * Math.sin(T * 8);
+      rear = 0.42 + 0.06 * Math.sin(T * 9);
+      jaw = 0.26 + 0.20 * Math.abs(Math.sin(T * 9.5));
+      lunge = 0.98 + 0.08 * Math.sin(T * 12);
+      headPitch = 0.42 + 0.09 * Math.sin(T * 10.5);
+      headYaw = 0.30 * Math.sin(a * 11.5) * Math.exp(-a * 1.1);
+    } else if (T < 3.0) {
+      // Second strike: it rears and lunges through the lens.
+      const k = smoothstep(2.46, 2.7, T);
+      const close = smoothstep(2.76, 2.9, T);
+      D = lerp(1.0, 0.98, k);
+      rear = lerp(0.42, 0.72, k);
+      lunge = lerp(0.98, 1.14, k);
+      jaw = (0.35 + 0.65 * smoothstep(2.46, 2.6, T)) * (1 - close) + 0.02;
+      headPitch = lerp(0.42, 0.30, k);
+      headYaw = 0.05 * Math.sin((T - 2.46) * 22) * (1 - close);
+    } else {
+      D = 0.98; rear = 0.72; lunge = 1.14; jaw = 0.02; headPitch = 0.30; headYaw = 0.02 * Math.sin(T * 30);
+    }
+    const hx = px + K.nx * D, hz = pz + K.nz * D;
+    h.x = hx; h.z = hz; h.yaw = K.yawToHound;
+    h.root.position.set(hx, hop, hz);
+    h.root.rotation.y = K.yawToHound;
+    h.root.visible = true;
+    h.model.update(dt, this.time, { speed: 0, rear, jaw, headYaw, headPitch, lunge, attacking: true, direct: true });
+    h.root.updateMatrixWorld(true);
+    const hp = h.model.headWorld(this._tmpV);
+
+    // ---- sound cues ----
+    if (T >= 0.62 && !ev.has('growl1')) { ev.add('growl1'); this.audio.playHound('growl', null, { state: 'eyelock' }); }
+    if (T >= 1.05 && !ev.has('snarl1')) { ev.add('snarl1'); this.audio.playHound('snarl'); }
+    if (T >= 1.56 && !ev.has('bite1')) {
+      ev.add('bite1');
+      this.audio.cue('killBite', { gain: 1.0, rate: 1.02 });
+      this.flash = Math.max(this.flash, 0.42); this.flashColor = [0.5, 0.02, 0.015];
+      this.shake = Math.max(this.shake, 0.75);
+    }
+    if (T >= 1.95 && !ev.has('snarl2')) { ev.add('snarl2'); this.audio.playHound('snarl'); }
+    if (T >= 2.5 && !ev.has('lunge2')) {
+      ev.add('lunge2');
+      this.audio.playHound('growl', null, { state: 'eyelock' });
+      this.audio.playHound('snarl');
+    }
+    if (T >= 2.78 && !ev.has('bite2')) {
+      ev.add('bite2');
+      this.audio.cue('killBite', { gain: 1.0, rate: 0.84 });
+      this.audio.cue('impact', { gain: 0.6, rate: 0.9 });
+      this.flash = Math.max(this.flash, 0.5); this.flashColor = [0.42, 0.015, 0.012];
+      this.shake = Math.max(this.shake, 1.0);
+    }
+    if (T >= 3.05 && !ev.has('ring')) { ev.add('ring'); this.audio.cue('tinnitus', { gain: 0.45 }); }
+
+    // ---- camera: knocked onto the carpet, looking up at the Hound ----
+    const knockK = smoothstep(0, 0.24, T);
+    const camX = lerp(px, K.floorX, knockK);
+    const camZ = lerp(pz, K.floorZ, knockK);
+    let camY = lerp(K.startEye, 0.44, knockK);
+    camY += -0.06 * smoothstep(1.5, 1.62, T) - 0.05 * smoothstep(1.62, 1.9, T) - 0.13 * smoothstep(2.72, 2.94, T);
+    camY = Math.max(0.13, camY);
+
+    const aimDrop = lerp(0.04, 0.0, smoothstep(2.46, 2.7, T)) + 0.10 * (1 - smoothstep(0.3, 0.8, T));
+    const dxT = hp.x - camX, dyT = (hp.y - aimDrop) - camY, dzT = hp.z - camZ;
+    const aimYaw = Math.atan2(-dxT, -dzT);
+    const aimPitch = Math.atan2(dyT, Math.max(0.2, Math.hypot(dxT, dzT)));
+    const aimK = smoothstep(0.0, 0.26, T);
+    let dyaw = aimYaw - K.startYaw;
+    dyaw = Math.atan2(Math.sin(dyaw), Math.cos(dyaw));
+    let yaw = K.startYaw + dyaw * aimK;
+    let pitch = lerp(K.startPitch, aimPitch, aimK);
+    let roll = 0.22 * knockK + 0.02 * Math.sin(T * 2.7);
+    roll += 0.24 * smoothstep(1.56, 1.75, T) * (1 - 0.35 * smoothstep(2.0, 2.4, T));
+    roll += 0.52 * smoothstep(2.72, 3.02, T);
+
+    const shakeAmp = 0.05 * this.shake + 0.010
+      + 0.05 * Math.exp(-Math.pow((T - 1.56) / 0.06, 2))
+      + 0.07 * Math.exp(-Math.pow((T - 2.78) / 0.07, 2));
+    const jx = shakeAmp * (Math.sin(this.time * 58) + 0.55 * Math.sin(this.time * 83 + 1.3));
+    const jy = shakeAmp * (Math.sin(this.time * 67 + 0.7) + 0.55 * Math.sin(this.time * 91 + 2.1));
+    const maul = smoothstep(1.9, 2.0, T) * (1 - smoothstep(2.4, 2.5, T));
+    pitch += jx + maul * 0.07 * Math.sin(T * 14);
+    yaw += jy + maul * 0.09 * Math.sin(T * 12 + 0.6);
+    roll += jx * 1.4;
+    this.yaw = yaw; this.pitch = pitch;
+    this.camera.position.set(camX, camY, camZ);
+    this.camera.rotation.set(pitch, yaw, roll);
+    this._updateForwardVec();
+
+    let fov = lerp(72, 56, smoothstep(0.0, 0.55, T));
+    fov += 9 * Math.exp(-T * 7) + 7 * Math.exp(-Math.pow((T - 1.52) / 0.12, 2)) + 8 * Math.exp(-Math.pow((T - 2.72) / 0.14, 2));
+    fov = clamp(fov, 48, 84);
+    if (Math.abs(this.camera.fov - fov) > 0.03) { this.camera.fov = fov; this.camera.updateProjectionMatrix(); }
+
+    d.damage = clamp(0.32 + 0.4 * knockK + 0.34 * smoothstep(1.5, 1.62, T) + 0.3 * smoothstep(2.72, 2.9, T), 0, 1);
+    this.fadeColor = [0.03, 0.005, 0.004];
+    this.fadeValue = smoothstep(2.88, 3.36, T);
+  }
+
   simulateDying(dt) {
     const d = this.dying;
     if (!d) return;
     d.t += dt;
     const h = this.hound;
-    if (d.cause === 'hound' && h) {
-      const hp = h.headPosition(this._tmpV);
-      const dx = hp.x - this.camera.position.x;
-      const dz = hp.z - this.camera.position.z;
-      const targetYaw = Math.atan2(-dx, -dz);
-      const horiz = Math.max(0.2, Math.hypot(dx, dz));
-      const targetPitch = Math.atan2(hp.y - 1.3, horiz);
-      this.yaw = dampAngle(this.yaw, targetYaw, 9, dt);
-      this.pitch = damp(this.pitch, targetPitch, 8, dt);
-      const k = smoothstep(0, 0.5, d.t);
-      const pull = smoothstep(0.06, 0.45, d.t) * 0.35;
-      const px = this.player.x - Math.sin(this.yaw) * pull;
-      const pz = this.player.z - Math.cos(this.yaw) * pull;
-      this.camera.position.set(px, lerp(this.eyeH, 0.5, k), pz);
-      const roll = 0.46 * k * (0.7 + 0.3 * Math.sin(this.time * 3));
-      this.camera.rotation.set(this.pitch + Math.sin(this.time * 40) * 0.02 * this.shake, this.yaw, roll);
-    } else {
-      const k = smoothstep(0, 0.75, d.t);
-      this.eyeH = lerp(this.eyeH, 0.42, 1 - Math.exp(-6 * dt));
-      this.camera.position.set(this.player.x + Math.sin(this.time * 1.3) * 0.03 * k, this.eyeH, this.player.z);
-      this.camera.rotation.set(this.pitch + 0.16 * k, this.yaw + Math.sin(this.time * 0.7) * 0.12 * k, 0.4 * k * Math.sin(this.time * 1.1));
-      this.fadeValue = smoothstep(0.15, 0.85, d.t) * 0.95;
-      this.fadeColor = [0.015, 0.012, 0.008];
+    if (d.cause === 'hound') {
+      if (h && d.kill) this._simulateHoundKill(dt, d, h);
+      else if (d.t >= 1.08) this.showDeath('hound');
+      return;
     }
-    if (d.t >= (d.cause === 'hound' ? 1.08 : 0.95)) this.showDeath(d.cause);
+    const k = smoothstep(0, 0.75, d.t);
+    this.eyeH = lerp(this.eyeH, 0.42, 1 - Math.exp(-6 * dt));
+    this.camera.position.set(this.player.x + Math.sin(this.time * 1.3) * 0.03 * k, this.eyeH, this.player.z);
+    this.camera.rotation.set(this.pitch + 0.16 * k, this.yaw + Math.sin(this.time * 0.7) * 0.12 * k, 0.4 * k * Math.sin(this.time * 1.1));
+    this.fadeValue = smoothstep(0.15, 0.85, d.t) * 0.95;
+    this.fadeColor = [0.015, 0.012, 0.008];
+    if (d.t >= 0.95) this.showDeath(d.cause);
   }
 
   // Exit cinematic: the tear swells, the camera is pulled through into cold

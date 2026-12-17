@@ -85,6 +85,7 @@ export class Hound {
   }
 
   headPosition(out = new THREE.Vector3()) {
+    if (this.model && typeof this.model.headWorld === 'function') return this.model.headWorld(out);
     const rear = this.model.cur.rear;
     const fwd = 1.02 + 0.32 * rear;
     return out.set(this.x + Math.sin(this.yaw) * fwd, 1.12 + 0.98 * rear, this.z + Math.cos(this.yaw) * fwd);

@@ -910,65 +910,60 @@ function makeAlmondLabel(aniso) {
 
 function makeHoundTextures(aniso) {
   const W = 512;
-  const [c, ctx] = makeCanvas(W);
+  const [c, ctx] = makeCanvas(W, W);
   const img = ctx.createImageData(W, W);
-  const [hc, hctx] = makeCanvas(W);
-  const himg = hctx.createImageData(W, W);
-  const [rc, rctx] = makeCanvas(W);
+  const hgt = new Float32Array(W * W);
+  const [rc, rctx] = makeCanvas(W, W);
   const rimg = rctx.createImageData(W, W);
   for (let y = 0; y < W; y++) {
     for (let x = 0; x < W; x++) {
       const u = x / W;
       const v = y / W;
       const n1 = fbmTile(u, v, 3, 141, 3);
-      const n2 = fbmTile(u, v, 12, 211, 3);
-      const n3 = tileNoise(u, v, 46, 81);
+      const n2 = fbmTile(u, v, 9, 211, 3);
+      const n3 = fbmTile(u, v, 22, 57, 2);
+      const pore = tileNoise(u, v, 90, 33);
       const grain = hash2(x, y, 33);
       const bruise = smoothstep(0.56, 0.72, fbmTile(u, v, 2, 77, 2));
-      const raw = smoothstep(0.68, 0.8, fbmTile(u, v, 5, 72, 2) * 0.65 + n2 * 0.35);
-      // Dark, dried-out grey-brown hide. It should read as a silhouette under the
-      // Lobby lights, not a pale human.
-      let base = [0.245, 0.222, 0.2];
-      let lum = 1 + (n1 - 0.5) * 0.36 + (n2 - 0.5) * 0.22 + (grain - 0.5) * 0.09;
-      let r = base[0] * lum;
-      let g = base[1] * lum;
-      let b = base[2] * lum;
-      // bruised black-purple patches
-      r = lerp(r, r * 0.45, bruise * 0.7);
-      g = lerp(g, g * 0.4, bruise * 0.7);
-      b = lerp(b, b * 0.48, bruise * 0.7);
-      // raw dark red patches
-      r = lerp(r, 0.3, raw * 0.5);
-      g = lerp(g, 0.1, raw * 0.5);
-      b = lerp(b, 0.085, raw * 0.5);
-      // filthy lowlights
-      const dirt = smoothstep(0.55, 0.2, n2) * 0.34;
-      r *= 1 - dirt;
-      g *= 1 - dirt * 1.05;
-      b *= 1 - dirt * 1.15;
+      const raw = smoothstep(0.68, 0.8, fbmTile(u, v, 5, 72, 2) * 0.62 + n2 * 0.38);
+      const scar = smoothstep(0.7, 0.82, Math.abs(fbmTile(u, v, 4, 131, 2) - 0.5) * 4.0) * smoothstep(0.45, 0.7, n1);
+      // Pale, hairless, mottled grey-taupe hide. Light enough to read under the
+      // yellow Lobby lights, with dark bruised saddles and raw red abrasions.
+      let r = 0.36, g = 0.315, b = 0.275;
+      const lum = 1 + (n1 - 0.5) * 0.55 + (n2 - 0.5) * 0.34 + (n3 - 0.5) * 0.22 + (grain - 0.5) * 0.07;
+      r *= lum; g *= lum; b *= lum;
+      r = lerp(r, r * 0.42 + 0.012, bruise * 0.72);
+      g = lerp(g, g * 0.38 + 0.010, bruise * 0.72);
+      b = lerp(b, b * 0.44 + 0.014, bruise * 0.72);
+      r = lerp(r, 0.36, raw * 0.55);
+      g = lerp(g, 0.115, raw * 0.58);
+      b = lerp(b, 0.09, raw * 0.58);
+      r = lerp(r, 0.5, scar * 0.35);
+      g = lerp(g, 0.47, scar * 0.35);
+      b = lerp(b, 0.44, scar * 0.35);
+      const dirt = smoothstep(0.55, 0.2, n2) * 0.38;
+      r *= 1 - dirt; g *= 1 - dirt * 1.05; b *= 1 - dirt * 1.12;
       const i = (y * W + x) * 4;
       img.data[i] = clamp(r) * 255;
       img.data[i + 1] = clamp(g) * 255;
       img.data[i + 2] = clamp(b) * 255;
       img.data[i + 3] = 255;
-
-      const ridges = Math.abs(Math.sin((v * 34 + n2 * 5) * Math.PI + n1 * 3)) * 0.35;
-      const h = clamp(0.5 + ridges + (n2 - 0.5) * 0.3 + (n3 - 0.5) * 0.2 + (grain - 0.5) * 0.1);
-      himg.data[i] = himg.data[i + 1] = himg.data[i + 2] = h * 255;
-      himg.data[i + 3] = 255;
-      const rough = clamp(0.46 + (n2 - 0.5) * 0.34 - raw * 0.1 - bruise * 0.16 + (grain - 0.5) * 0.1, 0.18, 0.9);
+      // Height: sagging skin folds, puckered pores and fine grain.
+      const folds = Math.sin(v * 26 * Math.PI + n2 * 6.5 + n1 * 3.2) * 0.16 + Math.sin(u * 14 * Math.PI + n1 * 5.0) * 0.08;
+      const poreDip = smoothstep(0.72, 0.9, pore) * 0.22;
+      hgt[y * W + x] = clamp(0.5 + folds + (n2 - 0.5) * 0.42 + (n3 - 0.5) * 0.34 - poreDip + (grain - 0.5) * 0.12);
+      const rough = clamp(0.52 + (n2 - 0.5) * 0.36 - raw * 0.28 - bruise * 0.10 + poreDip * 0.5 + (grain - 0.5) * 0.08, 0.2, 0.94);
       rimg.data[i] = rimg.data[i + 1] = rimg.data[i + 2] = rough * 255;
       rimg.data[i + 3] = 255;
     }
   }
   ctx.putImageData(img, 0, 0);
-  hctx.putImageData(himg, 0, 0);
   rctx.putImageData(rimg, 0, 0);
 
-  // Veins, drawn over the albedo.
+  // Veins and burst capillaries drawn over the albedo.
   const rng = mulberry32(2012);
   ctx.lineCap = 'round';
-  for (let k = 0; k < 46; k++) {
+  for (let k = 0; k < 54; k++) {
     let x = rng() * W;
     let y = rng() * W;
     let a = rng() * TAU;
@@ -981,66 +976,53 @@ function makeHoundTextures(aniso) {
       y += Math.sin(a) * (10 + rng() * 26);
       ctx.lineTo(x, y);
     }
-    ctx.strokeStyle = `rgba(42, 30, 46, ${0.16 + rng() * 0.2})`;
+    ctx.strokeStyle = `rgba(48, 28, 44, ${0.16 + rng() * 0.22})`;
     ctx.lineWidth = 0.8 + rng() * 1.8;
     ctx.stroke();
   }
+  // Dark moles and speckled dirt.
+  for (let k = 0; k < 260; k++) {
+    const x = rng() * W, y = rng() * W, r = 0.6 + rng() * 2.2;
+    ctx.fillStyle = `rgba(22, 16, 13, ${0.18 + rng() * 0.32})`;
+    ctx.beginPath();
+    ctx.ellipse(x, y, r, r * (0.6 + rng() * 0.7), rng() * TAU, 0, TAU);
+    ctx.fill();
+  }
 
-  // Hair card: a dense curtain of wet, matted black strands. Clumps stick
-  // together in ropes, so long dark snakes alternate with thin stragglers and
-  // a few greasy highlights that catch the ceiling light.
+  // Hair card: kept as a compact matted-strand sheet for any tufted detail.
   const HW = 256;
   const HH = 512;
   const [hairC, hctx2] = makeCanvas(HW, HH);
   hctx2.lineCap = 'round';
   const rng2 = mulberry32(6661);
-  // 1. Base shadow mass so no wallpaper shows through the curtains.
-  for (let i = 0; i < 90; i++) {
-    const rootX = 18 + rng2() * (HW - 36);
-    const len = HH * (0.72 + rng2() * 0.28);
-    const drift = (rng2() - 0.5) * 150;
-    const sway = (rng2() - 0.5) * 40;
-    hctx2.strokeStyle = `rgba(4,3,2,${0.7 + rng2() * 0.28})`;
+  for (let i = 0; i < 70; i++) {
+    const rootX = 14 + rng2() * (HW - 28);
+    const len = HH * (0.7 + rng2() * 0.3);
+    const drift = (rng2() - 0.5) * 140;
+    hctx2.strokeStyle = `rgba(5,4,3,${0.72 + rng2() * 0.26})`;
     hctx2.lineWidth = 3.5 + rng2() * 4.5;
     hctx2.beginPath();
     hctx2.moveTo(rootX, -4);
-    hctx2.bezierCurveTo(rootX + sway, len * 0.3, rootX + drift - sway, len * 0.7, rootX + drift, len);
+    hctx2.bezierCurveTo(rootX + 12, len * 0.3, rootX + drift - 14, len * 0.7, rootX + drift, len);
     hctx2.stroke();
   }
-  // 2. Mid-layer strands in every black/greasy tone.
-  for (let i = 0; i < 300; i++) {
+  for (let i = 0; i < 220; i++) {
     const rootX = 10 + rng2() * (HW - 20);
-    const len = HH * (0.38 + rng2() * 0.62);
-    const drift = (rng2() - 0.5) * 170;
-    const sway = (rng2() - 0.5) * 46;
-    const shade = Math.floor(3 + rng2() * 34);
-    const alpha = 0.6 + rng2() * 0.4;
-    hctx2.strokeStyle = `rgba(${shade + 7},${shade + 4},${shade},${alpha})`;
-    hctx2.lineWidth = 0.7 + rng2() * 2.2;
+    const len = HH * (0.36 + rng2() * 0.62);
+    const drift = (rng2() - 0.5) * 160;
+    const shade = Math.floor(4 + rng2() * 34);
+    hctx2.strokeStyle = `rgba(${shade + 7},${shade + 4},${shade},${0.6 + rng2() * 0.4})`;
+    hctx2.lineWidth = 0.7 + rng2() * 2.0;
     hctx2.beginPath();
     hctx2.moveTo(rootX, -3);
-    hctx2.bezierCurveTo(rootX + sway, len * 0.28, rootX + drift - sway, len * 0.66, rootX + drift, len);
+    hctx2.bezierCurveTo(rootX + 10, len * 0.28, rootX + drift - 12, len * 0.66, rootX + drift, len);
     hctx2.stroke();
   }
-  // 3. Thick matted ropes that clump and kink.
-  for (let i = 0; i < 46; i++) {
-    const rootX = 22 + rng2() * (HW - 44);
-    const len = HH * (0.45 + rng2() * 0.5);
-    const drift = (rng2() - 0.5) * 95;
-    const kink = (rng2() - 0.5) * 28;
-    hctx2.strokeStyle = `rgba(3,2,2,${0.82 + rng2() * 0.18})`;
-    hctx2.lineWidth = 3 + rng2() * 4.5;
-    hctx2.beginPath();
-    hctx2.moveTo(rootX, -3);
-    hctx2.bezierCurveTo(rootX + 14 + kink, len * 0.32, rootX + drift - 18 - kink, len * 0.68, rootX + drift, len);
-    hctx2.stroke();
-  }
-  // 4. Wet greasy glints along a few outer strands.
-  for (let i = 0; i < 70; i++) {
+  for (let i = 0; i < 60; i++) {
     const rootX = 16 + rng2() * (HW - 32);
     const len = HH * (0.3 + rng2() * 0.4);
     const drift = (rng2() - 0.5) * 90;
-    hctx2.strokeStyle = `rgba(${78 + rng2() * 34},${72 + rng2() * 30},${62 + rng2() * 24},${0.2 + rng2() * 0.24})`;
+    hctx2.strokeStyle = `rgba(${84 + rng2() * 34},${78 + rng2() * 30},${66 + rng2() * 24},${0.2 + rng2() * 0.24})`;
     hctx2.lineWidth = 0.6 + rng2() * 0.8;
     hctx2.beginPath();
     hctx2.moveTo(rootX, 0);
@@ -1049,7 +1031,7 @@ function makeHoundTextures(aniso) {
   }
   return {
     skinAlbedo: canvasTexture(c, { srgb: true, aniso }),
-    skinNormal: canvasTexture(heightToNormalFromCanvas(hc), { aniso }),
+    skinNormal: canvasTexture(heightToNormalFromCanvas(grayCanvas(hgt, W, W)), { aniso }),
     skinRough: canvasTexture(rc, { aniso }),
     hairCard: canvasTexture(hairC, { srgb: true, repeat: false, aniso }),
   };

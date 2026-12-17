@@ -1195,6 +1195,8 @@ export class Cinematics {
     this.t = 0;
     this._tl = 0;
     this._events.clear();
+    const d0 = Math.max(0.5, Math.hypot(data.hx - g.player.x, data.hz - g.player.z));
+    const ux = (data.hx - g.player.x) / d0, uz = (data.hz - g.player.z) / d0;
     this._sighting = {
       hx: data.hx, hz: data.hz,
       playerX: g.player.x, playerZ: g.player.z,
@@ -1203,6 +1205,8 @@ export class Cinematics {
       houndYaw: data.houndYaw,
       dartX: data.dartX ?? 1, dartZ: data.dartZ ?? 0,
       dartDist: this._safeDartDistance(data.hx, data.hz, data.dartX ?? 1, data.dartZ ?? 0, 2.7),
+      d0, ux, uz,
+      push: clamp(d0 - 2.7, 0.35, 6.2),
       ok: true,
     };
     g.keys.clear();
@@ -1211,8 +1215,8 @@ export class Cinematics {
     g.breach.hold = 0;
     g._el.hud.classList.add('hidden');
     if (g._el.lockhint) g._el.lockhint.classList.add('hidden');
-    this.setOverlay({ cam: 'REC · LOBBY CAM', cap: 'ENTITY 8 — THE HOUND', skip: true, flash: 0, title: '', sub: '' });
-    g.audio.playHound('howl', { x: data.hx, y: 1.3, z: data.hz }, { gain: 0.9 });
+    this.setOverlay({ cam: 'REC · LOBBY CAM · 02:47 AM', cap: 'ENTITY 8 — THE HOUND', skip: true, flash: 0, title: '', sub: '' });
+    g.audio.playHound('howl', { x: data.hx, y: 1.2, z: data.hz }, { gain: 0.9 });
   }
 
   _updateSighting(dt, time) {
@@ -1222,74 +1226,96 @@ export class Cinematics {
     if (!h || !sd) { this._finishSighting(true); return; }
     const t = this.t;
     const ev = this._events;
-    const PUSH_END = 1.25;
-    const DART_START = 1.72;
-    const DART_END = 2.42;
-    const END = 3.2;
+    const PUSH_END = 1.55;
+    const REAR_START = 1.45;
+    const REAR_END = 2.15;
+    const DART_START = 2.62;
+    const DART_END = 3.24;
+    const BACK_START = 2.74;
+    const END = 4.05;
 
-    // Hound pose & performance.
+    // ---- Hound performance ----
     let hx = sd.hx, hz = sd.hz;
-    let rearT = 0.08 + 0.14 * smoothstep(1.2, 1.8, t);
-    let jawT = 0.3 + 0.55 * smoothstep(1.25, 1.8, t);
+    const dartK = smoothstep(DART_START, DART_END, t);
     if (t >= DART_START) {
-      const k = smoothstep(DART_START, DART_END, t);
       const dd = sd.dartDist ?? 0;
-      hx = sd.hx + sd.dartX * dd * k;
-      hz = sd.hz + sd.dartZ * dd * k;
+      hx = sd.hx + sd.dartX * dd * dartK;
+      hz = sd.hz + sd.dartZ * dd * dartK;
     }
+    const rootYaw = sd.houndYaw + dartK * 1.05;
+    const rise = smoothstep(REAR_START, REAR_END, t);
+    const rearT = 0.05 + 0.88 * rise * (1 - 0.72 * dartK);
+    let jawT = 0.2 + 0.74 * smoothstep(1.5, 2.2, t) + 0.05 * Math.sin(time * 19) * rise * (1 - dartK);
+    if (t >= DART_START) jawT = lerp(jawT, 1.0, dartK);
+    const tw1 = Math.exp(-Math.pow((t - 0.82) * 9, 2));
+    const tw2 = Math.exp(-Math.pow((t - 1.24) * 11, 2));
+    const tw3 = Math.exp(-Math.pow((t - 2.08) * 10, 2));
     h.x = hx; h.z = hz;
     h.root.position.set(hx, 0, hz);
-    h.root.rotation.y = sd.houndYaw;
-    h.root.visible = t < DART_END + 0.08;
-    const tw = Math.exp(-Math.pow((t - 0.62) * 9, 2));
-    const tw2 = Math.exp(-Math.pow((t - 1.02) * 11, 2));
+    h.root.rotation.y = rootYaw;
+    h.root.visible = t < DART_END + 0.05;
     h.model.update(dt, time, {
       speed: 0,
       rear: rearT,
       jaw: jawT,
-      headYaw: Math.sin(time * 1.3) * 0.05 + (tw - tw2) * 0.35,
-      headPitch: 0.1 - 0.12 * smoothstep(1.2, 1.8, t),
-      lunge: 0.12 * smoothstep(1.3, 1.8, t),
+      headYaw: Math.sin(time * 1.25) * 0.06 + (tw1 - tw2) * 0.35 + tw3 * 0.22 * (1 - dartK),
+      headPitch: 0.20 - 0.02 * rise + 0.02 * dartK,
+      lunge: 0.2 * rise * (1 - dartK) + 0.75 * dartK,
       attacking: false,
     });
     h.model.root.position.set(hx, 0, hz);
-    h.model.root.rotation.y = sd.houndYaw;
+    h.model.root.rotation.y = rootYaw;
     h.distance = Math.hypot(sd.playerX - hx, sd.playerZ - hz);
 
-    // Camera: push in, tighten FOV, hold the eyes, then snap back.
+    // ---- Camera: long push-in along the corridor, low handheld drift ----
+    const backK = smoothstep(BACK_START, END - 0.12, t);
+    const pushK = smoothstep(0.0, PUSH_END, t) * (1 - backK);
+    const camX = sd.playerX + sd.ux * sd.push * pushK;
+    const camZ = sd.playerZ + sd.uz * sd.push * pushK;
+    const dread = smoothstep(REAR_START, REAR_END, t) * (1 - smoothstep(DART_END - 0.1, DART_END + 0.3, t));
+    const camY = 1.62 - 0.07 * pushK + Math.sin(time * 1.5) * 0.007 - 0.02 * dread;
+
     h.headPosition(_tmpH);
-    _tmpH.y = Math.max(0.85, _tmpH.y - 0.12);
-    const push = smoothstep(0, PUSH_END, t) * 0.42;
-    const back = smoothstep(DART_END - 0.1, END - 0.15, t);
-    const eyeY = 1.62 + 0.03 * smoothstep(0, 1.2, t) + Math.sin(time * 1.6) * 0.006;
-    // Aim reference stays at the original cell so the camera does not whip when it darts.
-    const aimX = sd.hx, aimZ = sd.hz;
-    const fromX = sd.playerX - Math.sin(sd.yaw0) * push * (1 - back);
-    const fromZ = sd.playerZ - Math.cos(sd.yaw0) * push * (1 - back);
-    let yawT = Math.atan2(-(aimX - fromX), -(aimZ - fromZ));
-    let pitchT = Math.atan2(_tmpH.y - eyeY, Math.max(0.4, Math.hypot(aimX - fromX, aimZ - fromZ))) - 0.04;
-    // Blend with the player's original facing while returning.
+    _tmpH.y -= 0.06;
+    const follow = 1 - smoothstep(DART_START + 0.05, DART_START + 0.32, t);
+    const aimX = lerp(sd.hx, _tmpH.x, follow);
+    const aimY = lerp(1.05, _tmpH.y, follow);
+    const aimZ = lerp(sd.hz, _tmpH.z, follow);
+    const yawT = Math.atan2(-(aimX - camX), -(aimZ - camZ));
+    const pitchT = Math.atan2(aimY - camY, Math.max(0.4, Math.hypot(aimX - camX, aimZ - camZ))) - 0.01;
     let dy = yawT - sd.yaw0;
     dy = Math.atan2(Math.sin(dy), Math.cos(dy));
-    g.yaw = sd.yaw0 + dy * (1 - back);
-    g.pitch = lerp(pitchT, sd.pitch0, back);
-    const shakeK = smoothstep(DART_START, DART_START + 0.1, t) * (1 - smoothstep(DART_END - 0.15, DART_END + 0.25, t));
-    g.shake = Math.max(g.shake, 0.28 * shakeK);
+    g.yaw = sd.yaw0 + dy * (1 - backK);
+    g.pitch = lerp(pitchT, sd.pitch0, backK);
+    const wobYaw = Math.sin(time * 0.9) * 0.010 + (Math.sin(time * 23) * 0.005 + Math.sin(time * 41) * 0.003) * dread;
+    const wobPitch = Math.sin(time * 1.3 + 0.8) * 0.008 + Math.sin(time * 29) * 0.006 * dread;
+    const roll = Math.sin(time * 0.7) * 0.006 + 0.018 * dread * Math.sin(time * 37) + 0.03 * smoothstep(DART_START, DART_START + 0.18, t) * (1 - backK);
+    g.camera.position.set(camX, camY, camZ);
+    g.camera.rotation.set(g.pitch + wobPitch, g.yaw + wobYaw, roll);
+    g._updateForwardVec();
+
+    const kick = Math.exp(-Math.pow((t - DART_START) / 0.12, 2));
+    const fov = lerp(lerp(sd.fov0, 44, smoothstep(0.05, PUSH_END, t)), sd.fov0, backK) + 3 * kick;
+    if (Math.abs(g.camera.fov - fov) > 0.02) { g.camera.fov = fov; g.camera.updateProjectionMatrix(); }
+
+    // ---- Audio and overlay beats ----
+    if (t >= 0.78 && !ev.has('snarl')) { ev.add('snarl'); g.audio.playHound('snarl', { x: sd.hx, y: 1.1, z: sd.hz }); }
+    if (t >= REAR_START + 0.02 && !ev.has('rise')) { ev.add('rise'); g.audio.playHound('growl', { x: sd.hx, y: 1.2, z: sd.hz }, { state: 'eyelock' }); }
     if (t >= DART_START && !ev.has('shriek')) {
       ev.add('shriek');
-      g.audio.playHound('shriek', { x: sd.hx, y: 1.3, z: sd.hz });
-      g.flash = Math.max(g.flash, 0.12);
+      g.audio.playHound('shriek', { x: sd.hx + sd.dartX * 0.6, y: 1.0, z: sd.hz + sd.dartZ * 0.6 });
+      g.audio.playHound('step', { x: sd.hx, y: 0.1, z: sd.hz }, { speed: 3 });
+      g.flash = Math.max(g.flash, 0.16);
       g.flashColor = [0.9, 0.86, 0.72];
+      g.shake = Math.max(g.shake, 0.42);
+    }
+    if (t >= BACK_START + 0.3 && !ev.has('cap2')) {
+      ev.add('cap2');
+      this.setOverlay({ cam: 'REC · LOBBY CAM · 02:47 AM', cap: 'IT KNOWS YOU ARE HERE.', skip: true });
     }
     if (t >= DART_START && t < DART_END) {
-      g.flash = Math.max(g.flash, 0.06 + 0.05 * Math.sin(time * 60));
+      g.flash = Math.max(g.flash, 0.035 + 0.03 * Math.sin(time * 60));
     }
-    const camY = eyeY - 0.02 * back + Math.sin(time * 1.6) * 0.004;
-    g.camera.position.set(fromX, camY, fromZ);
-    g.camera.rotation.set(g.pitch, g.yaw, Math.sin(time * 1.1) * 0.004 + 0.012 * shakeK * Math.sin(time * 47));
-    const fov = lerp(lerp(sd.fov0, 52, smoothstep(0.08, 1.3, t)), sd.fov0, back);
-    if (Math.abs(g.camera.fov - fov) > 0.01) { g.camera.fov = fov; g.camera.updateProjectionMatrix(); }
-    g._updateForwardVec();
 
     if (t >= END) this._finishSighting(false);
   }

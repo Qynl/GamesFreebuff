@@ -598,6 +598,23 @@ export class AudioEngine {
       }, { peak: 0.95 });
     }
 
+    // Jaws closing on the camera: wet crunch, bone clack and a body thump.
+    {
+      const rng = mulberry32(4417);
+      const lp = { v: 0 };
+      const bp = { v: 0 };
+      this.buffers.killBite = makeBuffer(ctx, 0.7, (t) => {
+        const env = smoothstep(0, 0.003, t);
+        const clack = Math.sin(TAU * 190 * t) * Math.exp(-t * 55) + Math.sin(TAU * 560 * t + 0.5) * Math.exp(-t * 85) * 0.6;
+        lp.in = rng() * 2 - 1;
+        const crunch = onePoleLP(lp, 1900, sr) * Math.exp(-t * 24) * 2.2;
+        bp.in = rng() * 2 - 1;
+        const wet = (bp.in - onePoleLP(bp, 260, sr)) * Math.exp(-t * 15) * 0.9 * (0.5 + 0.5 * Math.sin(TAU * 13 * t));
+        const thump = Math.sin(TAU * (72 * Math.exp(-t * 6) + 34) * t) * Math.exp(-t * 11) * 0.9;
+        return Math.tanh((clack * 0.8 + crunch * 0.85 + wet + thump) * 1.35) * env;
+      }, { peak: 0.95 });
+    }
+
     // Camcorder tracking burst.
     {
       const rng = mulberry32(4513);
