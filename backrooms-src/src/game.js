@@ -172,6 +172,7 @@ export class Game {
     this.dragging = false;
     this.canPointerLock = typeof this.canvas.requestPointerLock === 'function';
     this.lockFailed = false;
+    this.lockPending = false;
 
     // Scratch vectors.
     this._fwd = new THREE.Vector3(0, 0, -1);
@@ -451,28 +452,36 @@ export class Game {
     const show = this.state === 'playing' && !this.ptrLocked;
     el.classList.toggle('hidden', !show);
     if (show) {
-      const txt = this.lockFailed || !this.canPointerLock
-        ? 'DRAG TO LOOK AROUND — WASD TO MOVE — ESC TO PAUSE'
-        : 'CLICK TO GRAB THE MOUSE — ESC TO RELEASE';
+      let txt = 'CLICK TO GRAB THE MOUSE — ESC TO RELEASE';
+      if (!this.canPointerLock) txt = 'DRAG TO LOOK AROUND — WASD TO MOVE — ESC TO PAUSE';
+      else if (this.lockFailed) txt = 'CLICK TO GRAB THE MOUSE — OR DRAG TO LOOK';
       const label = this._el['lockhint-text'];
       if (label && label.textContent !== txt) label.textContent = txt;
     }
   }
 
   requestLock() {
-    if (!this.canPointerLock || this.ptrLocked) { this.updateLockHint(); return; }
+    if (!this.canPointerLock || this.ptrLocked || this.lockPending) { this.updateLockHint(); return; }
+    this.lockPending = true;
     try {
       const p = this.canvas.requestPointerLock();
       if (p && typeof p.catch === 'function') {
-        p.catch(() => { this.lockFailed = true; this.ptrLocked = false; this.updateLockHint(); });
+        p.catch(() => {
+          this.lockPending = false;
+          this.lockFailed = true;
+          this.ptrLocked = false;
+          this.updateLockHint();
+        });
       }
     } catch {
+      this.lockPending = false;
       this.lockFailed = true;
       this.updateLockHint();
     }
   }
 
   exitLock() {
+    this.lockPending = false;
     if (document.pointerLockElement === this.canvas) {
       try { document.exitPointerLock(); } catch { /* ignore */ }
     }
@@ -521,6 +530,13 @@ export class Game {
     window.addEventListener('keydown', (e) => this.onKeyDown(e));
     window.addEventListener('keyup', (e) => { this.keys.delete(e.code); });
     window.addEventListener('blur', () => { this.keys.clear(); this.dragging = false; });
+    // Any pointer gesture skips the cutscene (the overlay ignores pointers).
+    window.addEventListener('pointerdown', () => {
+      if (this.state === 'cutscene' && this.cine) {
+        this.audio.start().catch(() => {});
+        this.cine.skip();
+      }
+    }, true);
 
     // Mouse look.
     window.addEventListener('mousemove', (e) => {
@@ -541,7 +557,8 @@ export class Game {
       if (this.state !== 'playing') return;
       if (!this.ptrLocked) {
         this.dragging = true;
-        if (!this.lockFailed) this.requestLock();
+        // Always retry inside the click gesture; a failed request never sticks.
+        this.requestLock();
       }
     });
     this.canvas.addEventListener('contextmenu', (e) => e.preventDefault());
@@ -550,6 +567,7 @@ export class Game {
     document.addEventListener('pointerlockchange', () => {
       const locked = document.pointerLockElement === this.canvas;
       this.ptrLocked = locked;
+      this.lockPending = false;
       if (locked) {
         this.lockFailed = false;
       } else if (this.state === 'playing') {
@@ -560,6 +578,7 @@ export class Game {
       this.updateLockHint();
     });
     document.addEventListener('pointerlockerror', () => {
+      this.lockPending = false;
       this.lockFailed = true;
       this.ptrLocked = false;
       this.updateLockHint();
@@ -573,17 +592,32 @@ export class Game {
     });
   }
 
+  _isInteractiveTarget(e) {
+    const t = e.target;
+    if (!t || typeof t.closest !== 'function') return false;
+    const el = t.closest('button, input, select, textarea, summary, a[href], [contenteditable="true"]');
+    if (!el || el.disabled) return false;
+    return el.getClientRects().length > 0;
+  }
+
+  _escHandledByControl(e) {
+    const t = e.target;
+    if (!t || typeof t.closest !== 'function' || t.getClientRects().length === 0) return false;
+    return !!t.closest('select, textarea, [contenteditable="true"], input:not([type="range"]):not([type="checkbox"]):not([type="radio"])');
+  }
+
   onKeyDown(e) {
     const st = this.state;
+    const interactive = this._isInteractiveTarget(e);
     if (st === 'cutscene') {
-      if (['Space', 'Enter', 'Escape'].includes(e.code)) {
+      if (['Space', 'Enter', 'Escape'].includes(e.code) || [' ', 'Spacebar', 'Enter', 'Escape'].includes(e.key)) {
         e.preventDefault();
         if (this.cine) this.cine.skip();
       }
       return;
     }
     if (st === 'endingOut') {
-      if (['Space', 'Enter', 'Escape'].includes(e.code)) {
+      if (['Space', 'Enter', 'Escape'].includes(e.code) || [' ', 'Spacebar', 'Enter', 'Escape'].includes(e.key)) {
         e.preventDefault();
         this.skipEnding();
       }
@@ -619,18 +653,19 @@ export class Game {
       return;
     }
     if (st === 'paused') {
-      if (e.code === 'Escape') { e.preventDefault(); this.resumeGame(); }
+      // Esc on a focused select/input closes that control; it must not unpause.
+      if (e.code === 'Escape' && !this._escHandledByControl(e)) { e.preventDefault(); this.resumeGame(); }
       return;
     }
     if (st === 'title') {
-      if (e.code === 'Enter' && document.activeElement !== this._el['seed-input']) {
+      if (e.code === 'Enter' && !e.repeat && !interactive && document.activeElement !== this._el['seed-input']) {
         e.preventDefault();
         this.onStartClick();
       }
       return;
     }
-    if (st === 'dead' && e.code === 'Enter') { e.preventDefault(); this.respawnFromDeath(); }
-    if (st === 'ending' && e.code === 'Enter') { e.preventDefault(); this.newSeedFromEnding(); }
+    if (st === 'dead' && e.code === 'Enter' && !e.repeat && !interactive) { e.preventDefault(); this.respawnFromDeath(); }
+    if (st === 'ending' && e.code === 'Enter' && !e.repeat && !interactive) { e.preventDefault(); this.newSeedFromEnding(); }
   }
 
   // ---------------------------------------------------------------------------
@@ -654,8 +689,16 @@ export class Game {
     this.saveSettings();
     this._syncSettingsUi();
     if (this.postfx) this.postfx.setQuality(this.settings.quality);
-    if (this.world) this.world.quality = this.settings.quality;
     this.applyResolution();
+    if (this.world) {
+      const changed = this.world.setQuality(this.settings.quality);
+      if (changed) {
+        const playingRun = this.run && this.state !== 'title' && this.state !== 'boot';
+        const focus = playingRun ? this.player : { x: this.camera.position.x, z: this.camera.position.z };
+        this.world.pruneChunks(focus.x, focus.z);
+        this.world.preload(focus.x, focus.z).catch(() => {});
+      }
+    }
   }
 
   setSensitivity(v) {
@@ -771,7 +814,6 @@ export class Game {
       this.flash = 0;
       this.shake = 0;
       this.last = performance.now();
-      this.requestLock();
       this.updateLockHint();
       this.cine.startIntro();
       return;
@@ -806,7 +848,7 @@ export class Game {
     this.flash = 0;
     this.shake = skipped ? 0 : 0.15;
     this.last = performance.now();
-    this.requestLock();
+    if (this.audio && this.audio.fadeToExplore) this.audio.fadeToExplore();
     this.updateLockHint();
     this.toast('LEVEL 0 — THE LOBBY. FIND THE FLICKERING WALL.', { duration: 5200 });
     this.updateHud(0.016, true);
@@ -1374,7 +1416,10 @@ export class Game {
     let dt = (now - this.last) / 1000;
     this.last = now;
     if (!(dt > 0)) dt = 0.016;
-    if (dt > 0.05) dt = 0.05;
+    // Cutscenes follow wall-clock time so the score stays in sync on slow
+    // frames; gameplay stays tightly clamped for stable physics.
+    const dtCap = this.state === 'cutscene' ? 0.2 : 0.05;
+    if (dt > dtCap) dt = dtCap;
     this.tick(dt);
   }
 
@@ -1447,7 +1492,13 @@ export class Game {
 
     if (this.state === 'ending' && this._endingFlash > 0) {
       this._endingFlash = Math.max(0, this._endingFlash - dt * 1.5);
-      if (this.cine) this.cine.setOverlay({ show: this._endingFlash > 0.012, flash: this._endingFlash });
+      if (this.cine) {
+        this.cine.setOverlay({
+          show: this._endingFlash > 0.012,
+          flash: this._endingFlash,
+          skip: false, cam: '', cap: '', title: '', sub: '',
+        });
+      }
     }
     if (this.state === 'playing' || this.state === 'dying') this.updateHud(dt);
     if (this.run && this.state === 'playing') {
@@ -1464,12 +1515,23 @@ export class Game {
   updateAudio(dt) {
     if (!this.audio) return;
     const inCine = this.state === 'cutscene';
+    const cineMode = inCine && this.cine && this.cine.active ? this.cine.mode : null;
     const inGame = !!(this.run && ['playing', 'paused', 'note', 'log', 'dying', 'cutscene'].includes(this.state));
+    let musicMode = 'none';
+    if (inCine) musicMode = cineMode === 'intro' ? 'intro' : cineMode === 'sighting' ? 'sighting' : 'cutscene';
+    else if (this.state === 'playing') musicMode = 'play';
+    else if (['paused', 'note', 'log'].includes(this.state)) musicMode = 'pause';
+    else if (this.state === 'dying') musicMode = 'dying';
+    else if (this.state === 'dead') musicMode = 'dead';
+    else if (this.state === 'endingOut' || this.state === 'ending') musicMode = 'ending';
+    else if (this.state === 'title') musicMode = 'title';
     const activeCam = this.cine && this.cine.ownScene ? this.cine.camera : this.camera;
     const fwd = this._tmpV.set(0, 0, -1).applyQuaternion(activeCam.quaternion);
     this.audio.update(dt, {
       active: this.state === 'playing' || inCine,
       paused: this.state !== 'playing' && this.state !== 'dying' && !inCine,
+      events: this.state === 'playing' || (inCine && cineMode === 'sighting'),
+      musicMode,
       zone: inGame ? (inCine ? 'normal' : this.simZone) : 'normal',
       buzz: this.state === 'playing' || this.state === 'dying' ? this.buzzLevel : 0,
       earsCovered: this.ears && this.state === 'playing',
@@ -1581,13 +1643,15 @@ export class Game {
     this.vel.z = damp(this.vel.z, dz * speed, moving ? 13 : 17, dt);
     if (Math.abs(this.vel.x) < 0.002) this.vel.x = 0;
     if (Math.abs(this.vel.z) < 0.002) this.vel.z = 0;
-    const stepX = this.vel.x * dt;
-    const stepZ = this.vel.z * dt;
-    this.player.x += stepX;
-    this.player.z += stepZ;
+    const prevX = this.player.x;
+    const prevZ = this.player.z;
+    this.player.x += this.vel.x * dt;
+    this.player.z += this.vel.z * dt;
     this.world.resolveCircle(this.player, 0.3);
-    const realSp = Math.hypot(this.vel.x, this.vel.z);
-    const movedDist = Math.hypot(stepX, stepZ);
+    // Use where the player actually ended up: walking into a wall must not
+    // count as movement for footsteps, noise, head-bob or the Hound.
+    const movedDist = Math.hypot(this.player.x - prevX, this.player.z - prevZ);
+    const realSp = dt > 1e-5 ? movedDist / dt : 0;
 
     // Stamina.
     if (this.sprinting && moving) {
@@ -2099,6 +2163,7 @@ export class Game {
     const sp = this.spike;
     const showSpike = playing && (sp.phase !== 'idle' || this.buzzLevel > 0.02);
     el['hud-spike'].classList.toggle('hidden', !showSpike);
+    el.hud.classList.toggle('spike-on', showSpike);
     if (showSpike) {
       let warn;
       let sub;
@@ -2393,7 +2458,42 @@ export class Game {
 
   debugCutsceneInfo() {
     if (!this.cine) return null;
-    return { active: this.cine.active, mode: this.cine.mode, t: Number(this.cine.t.toFixed(2)), ownScene: this.cine.ownScene, phase: this.cine._phase };
+    const el = this.cine._el;
+    return {
+      active: this.cine.active,
+      mode: this.cine.mode,
+      t: Number(this.cine.t.toFixed(2)),
+      ownScene: this.cine.ownScene,
+      phase: this.cine._phase,
+      cam: el && el.cam ? el.cam.textContent : '',
+      cap: el && el.cap ? el.cap.textContent : '',
+      title: el && el.title ? el.title.textContent : '',
+      sub: el && el.sub ? el.sub.textContent : '',
+      skipOn: !!(el && el.skip && el.skip.classList.contains('on')),
+      overlayHidden: !!(el && el.root && el.root.classList.contains('hidden')),
+    };
+  }
+
+  // Advance only the cutscene (no full render per step) for automated QA.
+  debugStepCine(seconds, dt = 1 / 30) {
+    if (!this.cine || !this.cine.active) return null;
+    const n = Math.max(1, Math.round(seconds / dt));
+    for (let i = 0; i < n; i++) {
+      this.time += dt;
+      this.cine.update(dt, this.time);
+      if (!this.cine.active) break;
+    }
+    if (this.world) {
+      const focus = this.cine.ownScene ? this.player : this.camera.position;
+      this.world.update(0.016, this.time, focus, { stream: false, buzz: 0 });
+    }
+    this.flash = 0;
+    this.last = performance.now();
+    return this.debugCutsceneInfo();
+  }
+
+  debugMusic() {
+    return this.audio ? this.audio.debugMusic() : null;
   }
 
   debugState() {

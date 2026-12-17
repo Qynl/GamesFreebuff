@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { clamp, lerp, smoothstep, damp, TAU } from './core/utils.js';
+import { clamp, lerp, smoothstep, damp, mulberry32, TAU } from './core/utils.js';
 
 // ---------------------------------------------------------------------------
 // Cinematics: the "fall into the Lobby" intro (a normal office at night that
@@ -33,16 +33,28 @@ function noiseSpeckle(ctx, w, h, n, rgba, rmax = 2) {
 }
 
 const REAL_WALL_VERT = /* glsl */ `
+  uniform float uTear;
+  uniform float uBulge;
+  uniform float uTime;
   varying vec2 vUv;
   void main() {
     vUv = uv;
-    gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+    vec3 p = position;
+    vec2 q = (uv - vec2(0.51, 0.485)) * vec2(4.7, 2.72);
+    vec2 e = q / vec2(0.92, 1.10);
+    float r = length(e);
+    float pulse = 0.82 + 0.12 * sin(uTime * 5.6) + 0.06 * sin(uTime * 12.3 + 0.7);
+    float b = exp(-r * r * 1.9) * uBulge * pulse;
+    b *= 1.0 - 0.55 * smoothstep(0.05, 0.85, uTear);
+    p.z += b * 0.62;
+    gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.0);
   }
 `;
 
 const REAL_WALL_FRAG = /* glsl */ `
   uniform sampler2D uMap;
   uniform float uTear;
+  uniform float uBulge;
   uniform float uTime;
   varying vec2 vUv;
   float hash21(vec2 p) { p = fract(p * vec2(127.1, 311.7)); p += dot(p, p + 34.7); return fract(p.x * p.y); }
@@ -56,32 +68,55 @@ const REAL_WALL_FRAG = /* glsl */ `
     vec2 uv = vUv;
     float t = uTear;
     vec2 p = (uv - vec2(0.51, 0.485)) * vec2(4.7, 2.72);
-    vec2 e = p / vec2(0.95, 1.12);
+    vec2 e = p / vec2(0.92, 1.10);
     float r = length(e);
     float ang = atan(e.y, e.x);
     float nA = noise2(e * vec2(2.2, 1.8) + 4.0);
     float nB = noise2(e * vec2(8.5, 2.6) + 9.0);
-    float grow = smoothstep(0.0, 0.92, t);
-    float edgeR = (0.03 + 0.84 * grow) * (1.0 + 0.38 * (nA - 0.5) + 0.27 * (nB - 0.5));
-    edgeR += 0.035 * sin(t * 61.0) * grow * (1.0 - smoothstep(0.85, 1.0, t));
+    float grow = smoothstep(0.0, 0.94, t);
+    float edgeR = grow * (0.06 + 0.82 * (1.0 + 0.26 * (nA - 0.5) + 0.20 * (nB - 0.5)));
+    edgeR += 0.03 * sin(t * 61.0) * grow * (1.0 - smoothstep(0.82, 1.0, t));
     float d = r - edgeR;
-    if (d < -0.012) discard;
+    if (grow > 0.001 && d < -0.012) discard;
 
-    vec3 col = texture2D(uMap, uv * vec2(4.7, 2.72) / 1.9).rgb;
+    // Sample the plaster with a radial stretch so the wall reads as a swelling
+    // membrane instead of a flat plane pushed forward.
+    float br = length(e);
+    float crownMask = exp(-br * br * 1.9);
+    vec2 warp = e * 0.075 * clamp(uBulge, 0.0, 1.6) * crownMask;
+    vec3 col = texture2D(uMap, (uv + warp) * vec2(4.7, 2.72) / 1.9).rgb;
     vec2 q = (uv - 0.5) * vec2(4.7, 2.72);
-    vec2 l1 = q - vec2(0.35, 0.85);
-    vec2 l2 = q - vec2(-1.25, -0.35);
-    float lum = 0.26 + 0.66 * exp(-dot(l1, l1) * 0.42) + 0.34 * exp(-dot(l2, l2) * 0.6);
+    vec2 l1 = q - vec2(0.3, 0.95);
+    vec2 l2 = q - vec2(-1.35, -0.3);
+    float lum = 0.09 + 0.52 * exp(-dot(l1, l1) * 0.7) + 0.2 * exp(-dot(l2, l2) * 1.0);
     lum *= 0.95 + 0.05 * sin(uTime * 52.0) * step(0.94, hash21(vec2(floor(uTime * 12.0), 2.0)));
-    col *= vec3(1.03, 0.965, 0.87) * lum;
+    col *= vec3(1.02, 0.945, 0.85) * lum;
+
+    // The plaster swells outward like something is pushing through it. Fake
+    // directional shading: highlight the crown, shadow the lower shoulder.
+    float crown = crownMask * uBulge;
+    float shoulder = exp(-pow((br - 0.62) / 0.26, 2.0)) * uBulge;
+    vec2 slope = e * crown * 2.2;
+    float lit = dot(slope, normalize(vec2(0.25, 0.85)));
+    col *= 1.0 + 0.8 * clamp(lit, -0.5, 0.9);
+    col *= 1.0 - 0.4 * clamp(-lit, 0.0, 0.6);
+    col *= 1.0 - 0.3 * clamp(shoulder, 0.0, 1.0);
+    col *= 1.0 - 0.32 * smoothstep(0.55, 1.45, br) * clamp(uBulge, 0.0, 1.2);
+    col += vec3(0.075, 0.062, 0.036) * clamp(crown, 0.0, 1.5);
 
     // Crumbled ring, peeled paint lip and hairline fractures as the wall gives.
     float ring = smoothstep(0.2, 0.012, d);
-    float crackN = abs(noise2(vec2(ang * 7.0, 1.3)) - 0.5) + abs(noise2(e * 9.0) - 0.5) * 0.5;
-    float cracks = smoothstep(0.085, 0.0, crackN) * smoothstep(0.55, 0.02, d) * step(0.03, t);
-    col = mix(col, vec3(0.74, 0.71, 0.62) * (0.45 + 0.6 * lum), ring * (0.3 + 0.4 * grow) * step(0.02, t));
-    col *= 1.0 - 0.6 * cracks;
-    // The wallpaper's sick yellow light spilling out through the tear.
+    float crackN = abs(noise2(vec2(ang * 6.5, 1.3)) - 0.5) + abs(noise2(e * 7.0) - 0.5) * 0.45;
+    float crackMask = smoothstep(0.008, 0.12, t);
+    float cracksNear = smoothstep(0.045, 0.0, crackN) * smoothstep(0.85, 0.0, d);
+    float rayN = abs(noise2(vec2(ang * 2.3, 4.2)) - 0.5);
+    float cracksFar = smoothstep(0.022, 0.0, rayN) * smoothstep(0.3, 0.05, d) * smoothstep(1.9, 0.35, br) * 0.7;
+    float cracks = clamp(cracksNear + cracksFar, 0.0, 1.0) * crackMask;
+    col = mix(col, vec3(0.74, 0.71, 0.62) * (0.45 + 0.6 * lum), ring * (0.3 + 0.4 * grow) * step(0.015, t));
+    col *= 1.0 - 0.8 * cracks;
+    // Sick yellow light leaks through the cracks before the wall opens.
+    col += vec3(0.8, 0.6, 0.2) * cracks * (0.25 + 0.75 * smoothstep(0.03, 0.55, t)) * (0.65 + 0.35 * sin(uTime * 24.0 + ang * 3.0));
+    // The Lobby's yellow light spilling out around the tear.
     float spill = exp(-max(d, 0.0) * 6.5) * grow;
     col += vec3(0.95, 0.74, 0.3) * spill * (0.3 + 0.16 * sin(uTime * 37.0) * grow);
     // Thin bright torn lip: raw gypsum with a yellow inner glow.
@@ -89,6 +124,57 @@ const REAL_WALL_FRAG = /* glsl */ `
     gl_FragColor = vec4(col, 1.0);
   }
 `;
+
+// Intro timeline (seconds). The office act runs until T_SWITCH, then the film
+// cuts to the Lobby fall, title card and hand-over.
+const HOLE = { x: 0.047, y: 1.32, z: -1.9 };
+const T_SWITCH = 27.5;
+const FALL = 3.1;
+const LIE = 1.4;
+const RISE = 1.7;
+const SETTLE = 1.0;
+const T_TITLE = T_SWITCH + FALL + LIE + RISE + SETTLE + 0.35;
+const T_UNTITLE = T_TITLE + 6.1;
+const T_OVERLAY_OUT = T_TITLE + 6.8;
+const T_END = T_OVERLAY_OUT + 0.55;
+
+const KNOCKS = [
+  [8.2, 0.5], [8.46, 0.3],
+  [10.6, 0.6], [10.92, 0.36],
+  [12.44, 0.5], [12.6, 0.42], [12.76, 0.55],
+  [14.08, 0.62], [14.3, 0.44], [14.52, 0.66],
+];
+
+function makePaperTexture(seed) {
+  return makeTex(256, 330, (ctx, w, h) => {
+    ctx.fillStyle = '#ece7d8';
+    ctx.fillRect(0, 0, w, h);
+    let s = seed * 7919 + 13;
+    const rnd = () => { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296; };
+    for (let i = 0; i < 20; i++) {
+      const x = rnd() * w, y = rnd() * h, r = 16 + rnd() * 60;
+      const g = ctx.createRadialGradient(x, y, 0, x, y, r);
+      g.addColorStop(0, `rgba(${rnd() > 0.5 ? '120,108,86' : '255,252,240'},0.08)`);
+      g.addColorStop(1, 'rgba(0,0,0,0)');
+      ctx.fillStyle = g;
+      ctx.fillRect(x - r, y - r, r * 2, r * 2);
+    }
+    ctx.fillStyle = 'rgba(58,54,46,0.8)';
+    ctx.fillRect(26, 26, 118, 9);
+    ctx.fillStyle = 'rgba(58,54,46,0.45)';
+    ctx.fillRect(26, 44, 70, 4);
+    for (let i = 0; i < 17; i++) {
+      const len = 70 + rnd() * 130;
+      ctx.fillStyle = `rgba(50,46,40,${0.24 + rnd() * 0.22})`;
+      ctx.fillRect(26, 72 + i * 13, len, 2.5);
+    }
+    ctx.strokeStyle = 'rgba(150,40,30,0.55)';
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.arc(196, 268, 30, 0, TAU);
+    ctx.stroke();
+  });
+}
 
 const _tmpV = new THREE.Vector3();
 const _tmpH = new THREE.Vector3();
@@ -110,6 +196,26 @@ export class Cinematics {
     this._sighting = null;
     this._wallMat = null;
     this._lobbyGlow = null;
+    this._lobbyLights = [];
+    this._lobbyTrofferMats = [];
+    this._lobbySet = null;
+    this._flaps = [];
+    this._officeDust = null;
+    this._officeDustBases = [];
+    this._papers = [];
+    this._streamPapers = [];
+    this._paperMats = [];
+    this._chair = null;
+    this._ceilLight = null;
+    this._deskLight = null;
+    this._cool = null;
+    this._domeMat = null;
+    this._debris = null;
+    this._landDust = null;
+    this._landDustParts = [];
+    this._landed = false;
+    this._lastFov = undefined;
+    this._tl = 0;
     this._el = {
       root: document.getElementById('cine'),
       cam: document.getElementById('cine-cam'),
@@ -134,8 +240,11 @@ export class Cinematics {
     if (!el.root) return;
     el.root.classList.toggle('hidden', !show);
     el.root.classList.toggle('cine-own', this.ownScene);
+    const flashOnly = show && flash > 0.01 && !cam && !cap && !title && !sub;
+    el.root.classList.toggle('cine-flash-only', flashOnly);
     if (!show) {
       el.root.classList.remove('cine-flash-on');
+      if (el.flash) el.flash.style.opacity = '0';
       return;
     }
     if (el.cam && el.cam.textContent !== cam) el.cam.textContent = cam;
@@ -148,7 +257,7 @@ export class Cinematics {
     el.cap.classList.toggle('on', !!cap);
     el.cam.classList.toggle('on', !!cam);
     el.cam.parentElement?.classList.toggle('cine-rec', !!cam && cam.startsWith('REC'));
-    el.skip.classList.toggle('on', !!skip);
+    el.skip.classList.toggle('on', !!skip && !flashOnly);
     if (el.flash) el.flash.style.opacity = String(clamp(flash, 0, 1));
     el.root.classList.toggle('cine-flash-on', flash > 0.01);
   }
@@ -162,21 +271,166 @@ export class Cinematics {
     this.mode = 'intro';
     this.active = true;
     this.ownScene = true;
-    this._phase = 'real';
+    this._phase = 'office';
     this.t = 0;
     this._tl = 0;
+    this._landed = false;
+    this._lastFov = undefined;
     this._events.clear();
     this._spawn = { x: s.x, z: s.z, yaw: s.yaw ?? 0 };
-    if (this._wallMat) this._wallMat.uniforms.uTear.value = 0;
-    if (this._lobbyGlow) this._lobbyGlow.intensity = 0;
+    this._resetIntroScene();
     this.camera.fov = 62;
     this.camera.updateProjectionMatrix();
-    this.camera.position.set(0.02, 1.58, 1.82);
-    this.camera.rotation.set(-0.035, 0, 0);
-    g.fadeValue = 0;
+    this.camera.position.set(0.14, 1.58, 1.86);
+    this.camera.rotation.set(0.0, 0, 0);
+    g.fadeColor = [0.006, 0.005, 0.004];
+    g.fadeValue = 1;
     g.flash = 0;
     g.shake = 0;
-    this.setOverlay({ cam: 'OFFICE · 02:14 AM', cap: 'SOME NIGHT. SOME OFFICE. ONE STEP TOO FAR.', skip: true });
+    this.setOverlay({ cam: 'REC · OFFICE 6B · 02:14 AM', cap: '', skip: true, flash: 0, title: '', sub: '' });
+  }
+
+  _resetIntroScene() {
+    if (this._wallMat) {
+      const u = this._wallMat.uniforms;
+      u.uTear.value = 0;
+      u.uBulge.value = 0;
+      u.uTime.value = 0;
+    }
+    if (this._ceilLight) this._ceilLight.intensity = 2.9;
+    if (this._domeMat) this._domeMat.emissiveIntensity = 2.4;
+    if (this._deskLight) this._deskLight.intensity = 3.4;
+    if (this._cool) this._cool.intensity = 0.34;
+    if (this._lobbyGlow) this._lobbyGlow.intensity = 0;
+    for (const L of this._lobbyLights) L.light.intensity = 0;
+    for (const m of this._lobbyTrofferMats) m.mat.color.setRGB(0.05, 0.04, 0.025);
+    for (const f of this._flaps) { f.group.visible = false; f.child.scale.y = 0.01; }
+    if (this._officeDust) this._officeDust.visible = true;
+    for (const p of this._streamPapers) p.mesh.visible = false;
+    if (this._chair) {
+      this._chair.position.set(-1.05, 0, -0.2);
+      this._chair.rotation.set(0, 0.12, 0);
+    }
+    this._animateOfficePapers(0);
+    this._animateOfficeDust(0);
+    this._cleanupFallFx();
+  }
+
+  _ensureFallDebris() {
+    if (this._debris) return;
+    const g = this.game;
+    if (!g.scene) return;
+    const rng = mulberry32(4242);
+    const group = new THREE.Group();
+    group.name = 'intro-debris';
+    const tileMat = new THREE.MeshStandardMaterial({ color: 0xd9d2bd, roughness: 0.95, side: THREE.DoubleSide, emissive: 0x4a4026, emissiveIntensity: 0.14 });
+    const tileGeo = new THREE.PlaneGeometry(0.36, 0.36);
+    this._fallTiles = [];
+    for (let i = 0; i < 16; i++) {
+      const m = new THREE.Mesh(tileGeo, tileMat);
+      group.add(m);
+      const ang = rng() * TAU;
+      let rad = 1.15 + rng() * 1.9;
+      if (Math.hypot(Math.cos(ang) * rad - 1.15, Math.sin(ang) * rad - 0.85) < 0.95) rad += 1.0;
+      this._fallTiles.push({
+        mesh: m, ang, rad,
+        startY: 2.5 + rng() * 0.75, driftX: (rng() - 0.5) * 1.3, driftZ: (rng() - 0.5) * 1.3,
+        rx: (rng() - 0.5) * 5.5, rz: (rng() - 0.5) * 5.5, seeded: rng(), delay: rng() * 0.55,
+      });
+    }
+    const paperGeo = new THREE.PlaneGeometry(0.17, 0.24);
+    this._fallPapers = [];
+    for (let i = 0; i < 12; i++) {
+      const mat = this._paperMats[i % this._paperMats.length];
+      const m = new THREE.Mesh(paperGeo, mat);
+      group.add(m);
+      const ang = rng() * TAU;
+      let rad = 0.85 + rng() * 1.5;
+      if (Math.hypot(Math.cos(ang) * rad - 1.15, Math.sin(ang) * rad - 0.85) < 0.8) rad += 0.9;
+      this._fallPapers.push({
+        mesh: m, ang, rad, startY: 2.05 + rng() * 0.95,
+        driftX: (rng() - 0.5) * 0.9, driftZ: (rng() - 0.5) * 0.9,
+        rx: (rng() - 0.5) * 7, rz: (rng() - 0.5) * 7, delay: rng() * 0.7, spin: 0.9 + rng() * 1.8,
+      });
+    }
+    this._debris = group;
+
+    const count = 56;
+    const pos = new Float32Array(count * 3);
+    this._landDustParts = [];
+    for (let i = 0; i < count; i++) {
+      const a = rng() * TAU;
+      const r = 0.3 + rng() * 1.6;
+      this._landDustParts.push({ dx: Math.cos(a) * r, dz: Math.sin(a) * r, up: 0.05 + rng() * 0.55, s: rng() });
+      pos[i * 3 + 1] = -50;
+    }
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    const mat = new THREE.PointsMaterial({
+      map: (g.textures && g.textures.glow) || null, color: 0xffe6a8, size: 0.1, sizeAttenuation: true,
+      transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending, fog: false,
+    });
+    this._landDust = new THREE.Points(geo, mat);
+    this._landDust.frustumCulled = false;
+  }
+
+  _cleanupFallFx() {
+    const g = this.game;
+    if (this._debris && g.scene) g.scene.remove(this._debris);
+    if (this._landDust && g.scene) g.scene.remove(this._landDust);
+    if (this._debris) this._debris.visible = false;
+    if (this._landDust) {
+      this._landDust.visible = false;
+      this._landDust.material.opacity = 0;
+    }
+  }
+
+  _updateFallDebris(tl, time) {
+    if (!this._debris) return;
+    const s = this._spawn;
+    const fallEnd = FALL;
+    if (this._fallTiles) {
+      for (const p of this._fallTiles) {
+        const local = Math.max(0, tl - p.delay * 0.4);
+        const k = clamp(local / (fallEnd * 0.86 + p.seeded * 0.5), 0, 1);
+        const e = Math.pow(k, 1.65);
+        const x = s.x + Math.cos(p.ang) * p.rad + p.driftX * e + Math.sin(k * 4 + p.ang) * 0.18 * (1 - k);
+        const z = s.z + Math.sin(p.ang) * p.rad + p.driftZ * e;
+        const y = Math.max(0.035, p.startY - (p.startY - 0.035) * e);
+        p.mesh.position.set(x, y, z);
+        p.mesh.rotation.set(p.rx * k + Math.sin(time * 1.3 + p.ang) * 0.2, p.ang + k * 2.2, p.rz * k);
+      }
+    }
+    if (this._fallPapers) {
+      for (const p of this._fallPapers) {
+        const local = Math.max(0, tl - p.delay * 0.5);
+        const k = clamp(local / (fallEnd * 1.25 + p.delay), 0, 1);
+        const e = Math.pow(k, 1.45);
+        const x = s.x + Math.cos(p.ang) * p.rad * (1 - 0.2 * e) + Math.sin(k * 5 + p.ang) * 0.3 + p.driftX * e;
+        const z = s.z + Math.sin(p.ang) * p.rad * (1 - 0.2 * e) + Math.cos(k * 4 + p.ang) * 0.3 + p.driftZ * e;
+        const y = Math.max(0.02, p.startY - (p.startY - 0.015) * e + Math.sin(k * 7 + p.ang) * 0.12 * (1 - k));
+        p.mesh.position.set(x, y, z);
+        p.mesh.rotation.set(p.rx * k + p.ang, p.ang + p.spin * k * 2.2, p.rz * k);
+      }
+    }
+    const ld = this._landDust;
+    if (ld) {
+      const db = clamp((tl - FALL) / 1.5, 0, 1);
+      const active = tl >= FALL && db < 1;
+      ld.visible = active;
+      if (active) {
+        const arr = ld.geometry.attributes.position.array;
+        for (let i = 0; i < this._landDustParts.length; i++) {
+          const p = this._landDustParts[i];
+          const d = db * (0.35 + p.s * 0.65);
+          arr[i * 3] = s.x + p.dx * Math.pow(d, 0.6) * 2.3;
+          arr[i * 3 + 1] = 0.05 + p.up * Math.sin(Math.PI * Math.min(1, db * 1.05)) + p.s * 0.12 * db;
+          arr[i * 3 + 2] = s.z + p.dz * Math.pow(d, 0.6) * 2.3;
+        }
+        ld.geometry.attributes.position.needsUpdate = true;
+        ld.material.opacity = (1 - db) * 0.8 * smoothstep(0, 0.12, db);
+      }
+    }
   }
 
   _buildRealRoom() {
@@ -243,11 +497,11 @@ export class Cinematics {
     const ceilMat = new THREE.MeshStandardMaterial({ map: plasterTex, roughness: 0.96, color: 0xcfc9bc });
     const trimMat = new THREE.MeshStandardMaterial({ color: 0xd9d3c6, roughness: 0.55, metalness: 0.0 });
 
-    const box = (w, h, d, mat, x, y, z, ry = 0, rx = 0, rz = 0) => {
+    const box = (w, h, d, mat, x, y, z, ry = 0, rx = 0, rz = 0, parent = scene) => {
       const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
       m.position.set(x, y, z);
       m.rotation.set(rx, ry, rz);
-      scene.add(m);
+      parent.add(m);
       return m;
     };
 
@@ -274,50 +528,28 @@ export class Cinematics {
     fw.position.set(0, 1.36, 2.5);
     scene.add(fw);
 
-    // Tearing wall (shader, shows plaster with a hole that widens).
+    // Tearing wall: a subdivided shader plane that bulges, cracks and finally
+    // opens onto a real miniature Lobby corridor waiting behind it.
     this._wallMat = new THREE.ShaderMaterial({
       vertexShader: REAL_WALL_VERT,
       fragmentShader: REAL_WALL_FRAG,
       uniforms: {
         uMap: { value: plasterTex },
         uTear: { value: 0 },
+        uBulge: { value: 0 },
         uTime: { value: 0 },
       },
     });
-    const backWall = new THREE.Mesh(new THREE.PlaneGeometry(4.7, 2.72), this._wallMat);
+    const backWall = new THREE.Mesh(new THREE.PlaneGeometry(4.7, 2.72, 32, 20), this._wallMat);
     backWall.position.set(0, 1.36, -1.9);
     scene.add(backWall);
 
-    // The sick yellow Lobby light waiting behind the plaster.
-    const yellowTex = makeTex(256, 256, (ctx, w, h) => {
-      const g = ctx.createLinearGradient(0, 0, w, 0);
-      g.addColorStop(0, '#8f7630');
-      g.addColorStop(0.5, '#d8bd62');
-      g.addColorStop(1, '#8f7630');
-      ctx.fillStyle = g;
-      ctx.fillRect(0, 0, w, h);
-      ctx.fillStyle = 'rgba(92,72,22,0.3)';
-      for (let i = 0; i < 16; i++) ctx.fillRect(i * 16 + 5, 0, 4, h);
-      for (let i = 0; i < 40; i++) {
-        ctx.fillStyle = 'rgba(110,88,26,0.25)';
-        ctx.beginPath();
-        ctx.ellipse(20 + (i % 8) * 31, 16 + Math.floor(i / 8) * 48, 4, 13, 0.2, 0, TAU);
-        ctx.fill();
-      }
-      const rg = ctx.createRadialGradient(w * 0.52, h * 0.46, 6, w * 0.52, h * 0.46, w * 0.5);
-      rg.addColorStop(0, 'rgba(255,236,170,0.4)');
-      rg.addColorStop(0.45, 'rgba(232,202,116,0.2)');
-      rg.addColorStop(1, 'rgba(0,0,0,0)');
-      ctx.fillStyle = rg;
-      ctx.fillRect(0, 0, w, h);
-      ctx.fillStyle = '#c2b6a0';
-      ctx.fillRect(0, h - 14, w, 14);
-    }, 1, 1);
-    const lobbyBehind = new THREE.Mesh(new THREE.PlaneGeometry(4.5, 2.6), new THREE.MeshBasicMaterial({ map: yellowTex, fog: false, color: 0xd9d2bf }));
-    lobbyBehind.position.set(0, 1.36, -2.02);
-    scene.add(lobbyBehind);
-    this._lobbyGlow = new THREE.PointLight(0xffd47a, 0, 7, 2);
-    this._lobbyGlow.position.set(-0.5, 1.5, -1.4);
+    this._buildLobbySet(scene);
+    this._buildDustAndPapers(scene);
+
+    // The sick yellow Lobby light spilling through the opening into the office.
+    this._lobbyGlow = new THREE.PointLight(0xffd47a, 0, 11, 1.8);
+    this._lobbyGlow.position.set(0.05, 1.5, -2.35);
     scene.add(this._lobbyGlow);
 
     // Lighting: warm ceiling lamp + bankers lamp, cool night fill from camera side.
@@ -326,8 +558,9 @@ export class Cinematics {
     const cool = new THREE.DirectionalLight(0x7f96c8, 0.34);
     cool.position.set(-1.6, 2.2, 2.4);
     scene.add(cool);
-    const ceilLamp = new THREE.PointLight(0xffcb98, 5.4, 9, 2);
-    ceilLamp.position.set(0.2, 2.42, 0.35);
+    this._cool = cool;
+    const ceilLamp = new THREE.PointLight(0xffcb98, 2.9, 9, 2);
+    ceilLamp.position.set(0.2, 1.98, 0.35);
     scene.add(ceilLamp);
     this._ceilLight = ceilLamp;
 
@@ -338,6 +571,7 @@ export class Cinematics {
     }));
     dome.position.set(0.2, 2.65, 0.35);
     scene.add(dome);
+    this._domeMat = dome.material;
 
     // Skirting boards.
     box(4.7, 0.13, 0.03, trimMat, 0, 0.065, -1.875);
@@ -374,9 +608,9 @@ export class Cinematics {
     };
     floorShadow(2.1, 1.25, -1.18, -0.92, 0.72);          // desk pool
     floorShadow(0.95, 0.95, -1.05, -0.18, 0.5);           // chair
-    floorShadow(0.95, 1.0, 0.32, -1.5, 0.55);             // cabinet
+    floorShadow(0.95, 1.0, 1.86, -0.85, 0.55);            // cabinet
     floorShadow(0.95, 0.9, -1.86, 0.65, 0.5);             // stacked boxes
-    floorShadow(0.55, 0.55, 1.95, -0.9, 0.42);            // bin
+    floorShadow(0.55, 0.55, 2.0, 0.45, 0.42);             // bin
     // Long soft strip along the skirting so the floor meets the wall with dirt.
     floorShadow(4.7, 0.42, 0, -1.72, 0.42, stripShadow);
     floorShadow(0.42, 4.5, -2.12, 0.3, 0.34, stripShadow);
@@ -459,21 +693,25 @@ export class Cinematics {
     cal.position.set(-1.22, 1.72, -1.857);
     scene.add(cal);
     const switchMat = new THREE.MeshStandardMaterial({ color: 0xe4dfd2, roughness: 0.45 });
-    box(0.09, 0.13, 0.02, switchMat, 0.58, 1.26, -1.885);
-    box(0.035, 0.05, 0.02, switchMat, 0.58, 1.26, -1.872);
+    box(0.09, 0.13, 0.02, switchMat, 2.02, 1.26, -1.885);
+    box(0.035, 0.05, 0.02, switchMat, 2.02, 1.26, -1.872);
 
-    // Filing cabinet beside the door.
+    // Filing cabinet against the right wall, clear of the tearing wall.
     const cabMat = new THREE.MeshStandardMaterial({ color: 0x6f766a, roughness: 0.48, metalness: 0.35 });
     const cabDark = new THREE.MeshStandardMaterial({ color: 0x4c5248, roughness: 0.5, metalness: 0.35 });
-    box(0.52, 1.32, 0.6, cabMat, 0.32, 0.66, -1.56);
+    const card = new THREE.MeshStandardMaterial({ color: 0x8a6a44, roughness: 0.9 });
+    const cab = new THREE.Group();
+    cab.position.set(1.98, 0, -0.85);
+    cab.rotation.y = -Math.PI / 2;
+    scene.add(cab);
+    box(0.52, 1.32, 0.6, cabMat, 0, 0.66, 0, 0, 0, 0, cab);
     for (let d = 0; d < 3; d++) {
-      box(0.46, 0.36, 0.02, cabDark, 0.32, 0.26 + d * 0.41, -1.25);
-      box(0.16, 0.025, 0.03, brass, 0.32, 0.34 + d * 0.41, -1.23);
+      box(0.46, 0.36, 0.02, cabDark, 0, 0.26 + d * 0.41, 0.31, 0, 0, 0, cab);
+      box(0.16, 0.025, 0.03, brass, 0, 0.34 + d * 0.41, 0.33, 0, 0, 0, cab);
     }
     // Cardboard box on top of the cabinet.
-    const card = new THREE.MeshStandardMaterial({ color: 0x8a6a44, roughness: 0.9 });
-    box(0.42, 0.3, 0.42, card, 0.34, 1.47, -1.58, 0.18);
-    box(0.44, 0.012, 0.07, new THREE.MeshStandardMaterial({ color: 0xb59a6a, roughness: 0.7 }), 0.34, 1.624, -1.58, 0.18);
+    box(0.42, 0.3, 0.42, card, 0.02, 1.47, 0, 0.18, 0, 0, cab);
+    box(0.44, 0.012, 0.07, new THREE.MeshStandardMaterial({ color: 0xb59a6a, roughness: 0.7 }), 0.02, 1.624, 0, 0.18, 0, 0, cab);
 
     // Desk on the left with monitor, keyboard, mug, papers and a bankers lamp.
     const deskMat = new THREE.MeshStandardMaterial({ color: 0x4c3624, roughness: 0.55 });
@@ -519,21 +757,27 @@ export class Cinematics {
     const deskLight = new THREE.PointLight(0xffb470, 3.4, 4.6, 2);
     deskLight.position.set(-1.7, 1.02, -1.0);
     scene.add(deskLight);
-    // chair
+    this._deskLight = deskLight;
+    // chair (a group so knocks and the pull can rattle it)
+    const chair = new THREE.Group();
+    chair.position.set(-1.05, 0, -0.2);
+    chair.rotation.y = 0.12;
+    scene.add(chair);
+    this._chair = chair;
     const chairMat = new THREE.MeshStandardMaterial({ color: 0x26282c, roughness: 0.85 });
-    box(0.46, 0.055, 0.46, chairMat, -1.05, 0.47, -0.2, 0.12);
-    box(0.44, 0.48, 0.05, chairMat, -1.05, 0.74, 0.02, 0.12, -0.08);
-    box(0.04, 0.46, 0.04, deskDark, -1.25, 0.23, -0.38);
-    box(0.04, 0.46, 0.04, deskDark, -0.85, 0.23, -0.38);
-    box(0.04, 0.46, 0.04, deskDark, -1.25, 0.23, -0.02);
-    box(0.04, 0.46, 0.04, deskDark, -0.85, 0.23, -0.02);
+    box(0.46, 0.055, 0.46, chairMat, 0, 0.47, 0, 0, 0, 0, chair);
+    box(0.44, 0.48, 0.05, chairMat, 0, 0.74, 0.22, 0, -0.08, 0, chair);
+    box(0.04, 0.46, 0.04, deskDark, -0.2, 0.23, -0.18, 0, 0, 0, chair);
+    box(0.04, 0.46, 0.04, deskDark, 0.2, 0.23, -0.18, 0, 0, 0, chair);
+    box(0.04, 0.46, 0.04, deskDark, -0.2, 0.23, 0.18, 0, 0, 0, chair);
+    box(0.04, 0.46, 0.04, deskDark, 0.2, 0.23, 0.18, 0, 0, 0, chair);
 
     // Stacked boxes and a water cooler jug near the camera side for depth.
     box(0.6, 0.46, 0.52, card, -1.86, 0.23, 0.65, 0.2);
     box(0.46, 0.36, 0.42, new THREE.MeshStandardMaterial({ color: 0x97774f, roughness: 0.9 }), -1.84, 0.64, 0.62, -0.15);
     box(0.5, 0.012, 0.08, new THREE.MeshStandardMaterial({ color: 0xb59a6a, roughness: 0.7 }), -1.86, 0.464, 0.65, 0.2);
     const bin = new THREE.Mesh(new THREE.CylinderGeometry(0.17, 0.14, 0.4, 16, 1, true), new THREE.MeshStandardMaterial({ color: 0x30343a, roughness: 0.6, metalness: 0.4, side: THREE.DoubleSide }));
-    bin.position.set(1.95, 0.2, -0.9);
+    bin.position.set(2.0, 0.2, 0.45);
     scene.add(bin);
 
     // A soft pool of light on the floor from the ceiling fixture (cheap glow).
@@ -551,7 +795,420 @@ export class Cinematics {
     scene.add(glow);
   }
 
+  _buildLobbySet(scene) {
+    const T = this.game.textures || {};
+    const group = new THREE.Group();
+    group.name = 'mini-lobby';
+    scene.add(group);
+    this._lobbySet = group;
+    const clone = (tex, rx, ry, mirror = false) => {
+      if (!tex) return null;
+      const c = tex.clone();
+      c.wrapS = c.wrapT = mirror ? THREE.MirroredRepeatWrapping : THREE.RepeatWrapping;
+      c.repeat.set(rx, ry);
+      c.needsUpdate = true;
+      return c;
+    };
+    const wallMat = (rx, ry) => {
+      const map = clone(T.wall?.base, rx, ry, true);
+      return new THREE.MeshStandardMaterial({
+        color: 0xffffff, map,
+        normalMap: clone(T.wall?.normal, rx, ry, true),
+        roughnessMap: clone(T.wall?.rough, rx, ry, true),
+        roughness: 1, metalness: 0,
+        emissive: 0x8a6c1e, emissiveMap: map, emissiveIntensity: 0.3,
+        fog: false, envMapIntensity: 0.25,
+      });
+    };
+    const carpetMap = clone(T.carpet?.albedo, 2.4, 7.6);
+    const carpetMat = new THREE.MeshStandardMaterial({
+      map: carpetMap, color: 0xffffff,
+      normalMap: clone(T.carpet?.normal, 2.4, 7.6),
+      roughnessMap: clone(T.carpet?.rough, 2.4, 7.6),
+      roughness: 0.97, metalness: 0,
+      emissive: 0x6a5520, emissiveMap: carpetMap, emissiveIntensity: 0.2,
+      fog: false,
+    });
+    const ceilMap = clone(T.ceiling?.map, 2.0, 6.3);
+    const ceilMat = new THREE.MeshStandardMaterial({
+      map: ceilMap,
+      normalMap: clone(T.ceiling?.normal, 2.0, 6.3),
+      roughnessMap: clone(T.ceiling?.rough, 2.0, 6.3),
+      roughness: 1, metalness: 0,
+      emissive: 0x4f421c, emissiveMap: ceilMap, emissiveIntensity: 0.26,
+      fog: false,
+    });
+    const trimMat = new THREE.MeshStandardMaterial({ color: 0xe3dcc4, roughness: 0.7, emissive: 0x4a4430, emissiveIntensity: 0.4, fog: false });
+    const gridMat = new THREE.MeshStandardMaterial({ color: 0xcfc7ad, roughness: 0.55, emissive: 0x55503c, emissiveIntensity: 0.35, fog: false });
+    const darkMat = new THREE.MeshBasicMaterial({ color: 0x0b0905, fog: false });
+    const glowTex = T.glow || null;
+
+    const mesh = (geo, mat, x, y, z, rx = 0, ry = 0, rz = 0) => {
+      const m = new THREE.Mesh(geo, mat);
+      m.position.set(x, y, z);
+      m.rotation.set(rx, ry, rz);
+      group.add(m);
+      return m;
+    };
+    const boxM = (w, h, d, mat, x, y, z) => mesh(new THREE.BoxGeometry(w, h, d), mat, x, y, z);
+
+    // Corridor shell: 3.8 m wide, 2.9 m high, from just behind the wall to 14 m deep.
+    mesh(new THREE.PlaneGeometry(3.8, 12.0), carpetMat, 0, 0.002, -7.95, -Math.PI / 2);
+    mesh(new THREE.PlaneGeometry(3.8, 12.0), ceilMat, 0, 2.9, -7.95, Math.PI / 2);
+    mesh(new THREE.PlaneGeometry(12.0, 2.9), wallMat(5.4, 1.4), -1.9, 1.45, -7.95, 0, Math.PI / 2);
+    mesh(new THREE.PlaneGeometry(12.0, 2.9), wallMat(5.4, 1.4), 1.9, 1.45, -7.95, 0, -Math.PI / 2);
+    mesh(new THREE.PlaneGeometry(3.8, 2.9), wallMat(1.9, 1.4), 0, 1.45, -13.95);
+    // Baseboards.
+    boxM(0.05, 0.15, 12.0, trimMat, -1.865, 0.075, -7.95);
+    boxM(0.05, 0.15, 12.0, trimMat, 1.865, 0.075, -7.95);
+
+    // Ceiling T-bar grid.
+    boxM(0.035, 0.02, 12.0, gridMat, 0, 2.885, -7.95);
+    for (let z = -2.95; z > -13.6; z -= 2.0) boxM(3.8, 0.02, 0.035, gridMat, 0, 2.885, z);
+
+    // Doorways into the deeper maze: one in the far wall, one in the right wall.
+    mesh(new THREE.PlaneGeometry(1.05, 2.1), darkMat, 0.3, 1.05, -13.93);
+    boxM(0.1, 2.22, 0.06, trimMat, -0.27, 1.11, -13.9);
+    boxM(0.1, 2.22, 0.06, trimMat, 0.87, 1.11, -13.9);
+    boxM(1.24, 0.1, 0.06, trimMat, 0.3, 2.19, -13.9);
+    mesh(new THREE.PlaneGeometry(1.05, 2.1), darkMat, 1.88, 1.05, -6.7, 0, -Math.PI / 2);
+    boxM(0.06, 2.22, 0.1, trimMat, 1.85, 1.11, -7.27);
+    boxM(0.06, 2.22, 0.1, trimMat, 1.85, 1.11, -6.13);
+    boxM(0.06, 0.1, 1.24, trimMat, 1.85, 2.19, -6.7);
+
+    // Fluorescent troffers with HDR diffusers, halo sprites and point lights.
+    const trofferDefs = [
+      { x: -0.55, z: -3.5, base: 4.4, seed: 1.3 },
+      { x: 0.55, z: -6.3, base: 3.8, seed: 2.9 },
+      { x: -0.55, z: -9.1, base: 3.2, seed: 4.1 },
+      { x: 0.55, z: -11.9, base: 2.6, seed: 5.6 },
+    ];
+    for (const d of trofferDefs) {
+      boxM(0.76, 0.05, 1.28, trimMat, d.x, 2.875, d.z);
+      const diffMap = clone(T.diffuser, 1, 2);
+      const diffMat = new THREE.MeshBasicMaterial({ map: diffMap, color: new THREE.Color(1.55, 1.3, 0.8), fog: false });
+      mesh(new THREE.PlaneGeometry(0.58, 1.08), diffMat, d.x, 2.84, d.z, Math.PI / 2);
+      this._lobbyTrofferMats.push({ mat: diffMat, seed: d.seed });
+      if (glowTex) {
+        const sm = new THREE.SpriteMaterial({ map: glowTex, color: 0xffd98a, transparent: true, opacity: 0.3, depthWrite: false, blending: THREE.AdditiveBlending, fog: false });
+        const sp = new THREE.Sprite(sm);
+        sp.position.set(d.x, 2.55, d.z);
+        sp.scale.set(1.8, 1.25, 1);
+        group.add(sp);
+      }
+      const light = new THREE.PointLight(0xffe09a, 0, 12, 1.65);
+      light.position.set(d.x, 2.5, d.z);
+      group.add(light);
+      this._lobbyLights.push({ light, base: d.base, seed: d.seed });
+    }
+    // Warm depth haze so the corridor glows yellow from the office.
+    if (glowTex) {
+      const haze = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, color: 0xffcc66, transparent: true, opacity: 0.16, depthWrite: false, blending: THREE.AdditiveBlending, fog: false }));
+      haze.position.set(0.05, 1.65, -11.2);
+      haze.scale.set(5.4, 4.4, 1);
+      group.add(haze);
+    }
+
+    // Paper sheets riding the wind down the corridor toward the tear.
+    if (!this._paperMats.length) {
+      this._paperMats = [0, 1, 2].map((v) => new THREE.MeshStandardMaterial({
+        map: makePaperTexture(v + 1), color: 0xf2ecdc, roughness: 0.92, side: THREE.DoubleSide,
+        emissive: 0x9a8a62, emissiveIntensity: 0.5, fog: false,
+      }));
+    }
+    const rng = mulberry32(5521);
+    const paperGeo = new THREE.PlaneGeometry(0.21, 0.297);
+    for (let i = 0; i < 26; i++) {
+      const mat = this._paperMats[i % this._paperMats.length] || new THREE.MeshStandardMaterial({ color: 0xeee8d8, side: THREE.DoubleSide, roughness: 0.9, fog: false });
+      const m = new THREE.Mesh(paperGeo, mat);
+      m.visible = false;
+      group.add(m);
+      this._streamPapers.push({
+        mesh: m, seeded: rng(), speed: 0.11 + rng() * 0.09, phase: rng(), spin: rng() * TAU,
+        radius: 0.35 + rng() * 0.95, spinRate: 2.4 + rng() * 3.2,
+      });
+    }
+  }
+
+  _buildDustAndPapers(scene) {
+    const T = this.game.textures || {};
+    // Paper materials from three typed-page variants (the Lobby set may have built them already).
+    if (!this._paperMats.length) {
+      this._paperMats = [0, 1, 2].map((v) => {
+        const tex = makePaperTexture(v + 1);
+        return new THREE.MeshStandardMaterial({ map: tex, color: 0xf2ecdc, roughness: 0.92, side: THREE.DoubleSide, emissive: 0x9a8a62, emissiveIntensity: 0.5, fog: false });
+      });
+    }
+
+    // Dust motes floating in the office air (later pulled into the hole).
+    const count = 240;
+    const rng = mulberry32(6011);
+    const pos = new Float32Array(count * 3);
+    this._officeDustBases = [];
+    for (let i = 0; i < count; i++) {
+      const base = {
+        x: (rng() - 0.5) * 4.2,
+        y: 0.15 + rng() * 2.4,
+        z: -1.8 + rng() * 4.1,
+        seed: rng(),
+      };
+      this._officeDustBases.push(base);
+      pos[i * 3] = base.x; pos[i * 3 + 1] = base.y; pos[i * 3 + 2] = base.z;
+    }
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    const dustMat = new THREE.PointsMaterial({
+      map: T.glow || null, color: 0xe9ddc2, size: 0.02, sizeAttenuation: true,
+      transparent: true, opacity: 0.3, depthWrite: false, blending: THREE.AdditiveBlending, fog: false,
+    });
+    this._officeDust = new THREE.Points(geo, dustMat);
+    this._officeDust.frustumCulled = false;
+    scene.add(this._officeDust);
+
+    // Loose papers: 16 on the carpet, 5 on the desk.
+    const paperGeo = new THREE.PlaneGeometry(0.21, 0.297);
+    const prng = mulberry32(7711);
+    const homes = [];
+    let guard = 0;
+    while (homes.length < 16 && guard++ < 300) {
+      const x = -1.35 + prng() * 2.7;
+      const z = -1.58 + prng() * 2.15;
+      if (x < -0.32 && z < -0.42) continue;
+      if (Math.hypot(x + 1.05, z + 0.2) < 0.5) continue;
+      homes.push({ x, y: 0.013 + homes.length * 0.0002, z });
+    }
+    const deskSpots = [[-0.76, -1.05], [-1.38, -0.88], [-0.95, -0.68], [-1.64, -0.95], [-0.8, -0.9]];
+    for (const [x, z] of deskSpots) homes.push({ x, y: 0.795, z });
+    for (let i = 0; i < homes.length; i++) {
+      const h = homes[i];
+      const mat = this._paperMats[i % this._paperMats.length];
+      const m = new THREE.Mesh(paperGeo, mat);
+      const yaw = prng() * TAU;
+      m.position.set(h.x, h.y, h.z);
+      m.rotation.set(-Math.PI / 2, 0, yaw);
+      scene.add(m);
+      this._papers.push({ mesh: m, hx: h.x, hy: h.y, hz: h.z, yaw, seed: prng(), start: 14.0 + prng() * 2.4 });
+    }
+  }
+
+  // ---- intro timeline helpers & office animation ---------------------------
+
+  _tearAt(t) {
+    if (t < 12.9) return 0;
+    let k = 0.12 * smoothstep(12.9, 14.6, t)
+      + 0.09 * smoothstep(14.7, 16.6, t)
+      + 0.34 * smoothstep(16.6, 20.6, t)
+      + 0.31 * smoothstep(20.6, 23.1, t)
+      + 0.14 * smoothstep(23.1, 24.5, t);
+    k += 0.012 * Math.sin(t * 34) * smoothstep(12.9, 14.0, t) * (1 - smoothstep(24.0, 24.6, t));
+    return clamp(k, 0, 1);
+  }
+
+  _bulgeAt(t) {
+    if (t < 3.8) return 0;
+    let b = 0.26 * smoothstep(3.8, 8.0, t) + 0.035 * Math.sin(t * 1.7) * smoothstep(3.8, 6.0, t);
+    for (const [t0, amp] of KNOCKS) {
+      if (t >= t0) b += amp * 0.58 * Math.exp(-(t - t0) * 4.2) * (1 - Math.exp(-(t - t0) * 30));
+    }
+    b += 0.45 * smoothstep(12.6, 14.8, t);
+    b *= 0.25 + 0.75 * (1 - smoothstep(13.4, 18.5, t));
+    return clamp(b, 0, 2.2);
+  }
+
+  _knockAt(t) {
+    let k = 0;
+    for (const [t0, amp] of KNOCKS) if (t >= t0) k += amp * Math.exp(-(t - t0) * 9);
+    return k;
+  }
+
+  _captionAt(t) {
+    if (t < 0.55) return '';
+    if (t < 4.7) return '02:14 AM. SIXTH FLOOR. EVERYONE ELSE WENT HOME.';
+    if (t < 8.0) return 'THE HUM IS COMING FROM BEHIND THE WALL.';
+    if (t < 12.1) return 'SOMETHING KNOCKS BACK.';
+    if (t < 15.9) return 'IT IS NOT KNOCKING FROM THE HALL.';
+    if (t < 19.8) return "THE WALL ISN'T BREAKING. IT'S OPENING.";
+    if (t < 22.7) return 'OLD CARPET. WET WALLPAPER. FLUORESCENT LIGHT.';
+    if (t < 26.5) return 'IT PULLS.';
+    return '';
+  }
+
+  _flashAt(t) {
+    let f = 0;
+    const bloom = (at, w, amp) => Math.exp(-Math.pow((t - at) / w, 2)) * amp;
+    f = Math.max(f, bloom(4.5, 0.07, 0.1), bloom(8.26, 0.07, 0.09), bloom(10.7, 0.07, 0.08),
+      bloom(12.55, 0.07, 0.09), bloom(16.9, 0.06, 0.08), bloom(22.4, 0.08, 0.14), bloom(24.35, 0.1, 0.22));
+    if (t > 26.55) f = Math.max(f, smoothstep(26.55, 27.25, t));
+    return clamp(f, 0, 1);
+  }
+
+  _stutter(tm, seed) {
+    const a = Math.sin(tm * 41.3 + seed * 7.1) * Math.sin(tm * 13.7 + seed * 2.9);
+    if (a > 0.34) return 0.4;
+    if (Math.sin(tm * 67.1 + seed) > 0.87) return 0.22;
+    return 1;
+  }
+
+  _animateOfficePapers(t) {
+    for (const p of this._papers) {
+      const m = p.mesh;
+      const k = clamp((t - p.start) / 2.4, 0, 1);
+      if (t < p.start) {
+        m.visible = true;
+        const near = Math.max(0, 1 - Math.hypot(p.hx - HOLE.x, p.hz - HOLE.z) / 2.2);
+        const lift = 0.008 * Math.max(0, this._knockAt(t) - 0.15) * near;
+        m.position.set(p.hx, p.hy + lift, p.hz);
+        m.rotation.set(-Math.PI / 2 + lift * 4, 0, p.yaw);
+        continue;
+      }
+      if (k >= 1) { m.visible = false; m.position.y = -50; continue; }
+      m.visible = true;
+      const ease = k * k * (3 - 2 * k);
+      const ang = p.seed * TAU + k * (5.5 + p.seed * 5.0);
+      const rad = (0.22 + 0.55 * p.seed) * Math.sin(Math.PI * Math.min(1, k * 1.04)) * (1 - 0.45 * k);
+      const x = lerp(p.hx, HOLE.x, ease) + Math.cos(ang) * rad;
+      const y = lerp(p.hy, HOLE.y, ease) + Math.sin(ang) * rad * 0.75 + 0.22 * Math.sin(Math.PI * k) * (0.4 + p.seed);
+      const z = lerp(p.hz, HOLE.z + 0.08, Math.pow(k, 1.3));
+      m.position.set(x, y, z);
+      m.rotation.set(-Math.PI / 2 + k * (5.5 + p.seed * 3), k * (7.5 + p.seed * 2), p.yaw + k * 6.2);
+      m.scale.setScalar(1 - 0.25 * smoothstep(0.75, 1, k));
+    }
+  }
+
+  _animateOfficeDust(t) {
+    const pts = this._officeDust;
+    if (!pts) return;
+    const arr = pts.geometry.attributes.position.array;
+    const bases = this._officeDustBases;
+    for (let i = 0; i < bases.length; i++) {
+      const b = bases[i];
+      let x = b.x + Math.sin(t * 0.31 + b.seed * 40) * 0.12;
+      let y = b.y + Math.sin(t * 0.23 + b.seed * 17) * 0.07;
+      let z = b.z + Math.cos(t * 0.27 + b.seed * 23) * 0.12;
+      const ts = 14.6 + b.seed * 2.0;
+      const k = clamp((t - ts) / 2.6, 0, 1);
+      if (k >= 1) {
+        y = -50;
+      } else if (k > 0) {
+        const ease = k * k * (3 - 2 * k);
+        const ang = b.seed * TAU + k * (6 + b.seed * 5);
+        const rad = (0.18 + b.seed * 0.5) * Math.sin(Math.PI * Math.min(1, k * 1.03)) * (1 - 0.4 * k);
+        x = lerp(x, HOLE.x, ease) + Math.cos(ang) * rad;
+        y = lerp(y, HOLE.y, ease) + Math.sin(ang) * rad * 0.8;
+        z = lerp(z, HOLE.z + 0.1, Math.pow(k, 1.35));
+      }
+      arr[i * 3] = x; arr[i * 3 + 1] = y; arr[i * 3 + 2] = z;
+    }
+    pts.geometry.attributes.position.needsUpdate = true;
+    pts.material.opacity = 0.26 + 0.26 * smoothstep(14.0, 18.0, t);
+  }
+
+  _animateFlaps(t, tearK, time) {
+    const grow = smoothstep(0.0, 0.94, tearK);
+    const peel = smoothstep(0.12, 0.82, tearK);
+    const pull = smoothstep(22.0, 24.2, t);
+    const rim = 0.06 + 0.82 * grow;
+    for (const f of this._flaps) {
+      const vis = peel > 0.01 && tearK < 0.995;
+      f.group.visible = vis;
+      if (!vis) continue;
+      const ex = Math.cos(f.th) * rim * 0.92;
+      const ey = Math.sin(f.th) * rim * 1.1;
+      f.group.position.set(HOLE.x + ex * 0.97, HOLE.y + ey * 0.97, HOLE.z + 0.025);
+      f.child.scale.set(f.w * 0.9, 0.01 + f.len * peel, 1);
+      f.child.rotation.x = 0.35 + peel * f.curl + Math.sin(time * 6.3 + f.phase) * 0.16 * peel + pull * 0.5;
+      f.child.rotation.z = Math.sin(time * 5.1 + f.phase * 1.7) * 0.12 * peel;
+    }
+  }
+
+  _animateLobby(t, time, tearK) {
+    const openK = smoothstep(0.03, 0.75, tearK);
+    for (let i = 0; i < this._lobbyLights.length; i++) {
+      const L = this._lobbyLights[i];
+      const flick = openK > 0.005 ? this._stutter(time, L.seed) : 0;
+      L.light.intensity = L.base * openK * flick * (0.9 + 0.1 * Math.sin(time * 27 + i));
+    }
+    for (const d of this._lobbyTrofferMats) {
+      const k = openK * this._stutter(time, d.seed);
+      d.mat.color.setRGB(1.55 * k, 1.3 * k, 0.8 * k);
+    }
+    for (const p of this._streamPapers) {
+      const vis = openK > 0.01;
+      p.mesh.visible = vis;
+      if (!vis) continue;
+      p.mesh.material.emissiveIntensity = 0.5 + 0.25 * openK;
+      const u = ((t * p.speed + p.phase) % 1 + 1) % 1;
+      const z = lerp(-9.8, -1.98, u);
+      const ang = p.spin + u * TAU * 1.6 + t * 0.6;
+      const rad = p.radius * (0.3 + 0.7 * Math.sin(Math.PI * u));
+      const x = clamp(HOLE.x + Math.cos(ang) * rad, -1.68, 1.68);
+      const y = clamp(1.2 + Math.sin(ang) * rad * 0.6 + 0.2 * Math.sin(u * 5 + p.phase * 9), 0.15, 2.65);
+      p.mesh.position.set(x, y, z);
+      p.mesh.rotation.set(t * p.spinRate + p.phase * 6, t * p.spinRate * 0.7, u * 5 + p.spin);
+      p.mesh.scale.setScalar(0.78 + 0.3 * Math.sin(Math.PI * u));
+    }
+  }
+
+  _cueOffice(t) {
+    const a = this.game.audio;
+    if (!a) return;
+    const ev = this._events;
+    const hit = (key, at, fn) => { if (!ev.has(key) && t >= at) { ev.add(key); fn(); } };
+    hit('step1', 1.5, () => a.playStep('walk', false));
+    hit('step2', 2.9, () => a.playStep('walk', false));
+    hit('step3', 4.35, () => a.playStep('walk', false));
+    hit('step4', 5.85, () => a.playStep('walk', false));
+    hit('step5', 7.25, () => a.playStep('walk', false));
+    hit('creak1', 0.35, () => a.playCreak(-0.3, 0.35));
+    hit('static1', 4.48, () => a.cue('static', { gain: 0.28 }));
+    hit('knock1', 8.2, () => a.cue('knock', { gain: 0.95, reverb: 0.3 }));
+    hit('static2', 8.42, () => a.cue('static', { gain: 0.3 }));
+    hit('knock2', 10.6, () => a.cue('knock', { gain: 1.0, reverb: 0.3 }));
+    hit('static3', 10.76, () => a.cue('static', { gain: 0.32 }));
+    hit('rumble1', 11.9, () => a.cue('rumble', { gain: 0.65, reverb: 0.1 }));
+    hit('knock3', 12.44, () => a.cue('knock', { gain: 1.05, reverb: 0.3 }));
+    hit('static4', 12.6, () => a.cue('static', { gain: 0.38 }));
+    hit('rip1', 13.1, () => a.cue('tear', { gain: 0.7, rate: 1.08, reverb: 0.25 }));
+    hit('knock4', 14.08, () => a.cue('knock', { gain: 1.1, reverb: 0.3 }));
+    hit('rip2', 14.85, () => a.cue('tear', { gain: 0.95, reverb: 0.25 }));
+    hit('rumble2', 15.6, () => a.cue('rumble', { gain: 0.8, reverb: 0.1 }));
+    hit('rip3', 16.65, () => a.cue('tear', { gain: 0.85, rate: 0.94, reverb: 0.25 }));
+    hit('static5', 17.3, () => a.cue('static', { gain: 0.35 }));
+    hit('riser1', 18.2, () => a.cue('riser', { gain: 0.72, reverb: 0.3 }));
+    hit('rip4', 20.8, () => a.cue('tear', { gain: 1.0, rate: 0.88, reverb: 0.25 }));
+    hit('riser2', 21.9, () => a.cue('riser', { gain: 0.85, reverb: 0.3 }));
+    hit('whoosh1', 22.3, () => a.playWhoosh(0.62));
+    hit('tear5', 23.45, () => a.cue('tear', { gain: 0.95, rate: 1.15, reverb: 0.25 }));
+    hit('whoosh2', 23.8, () => a.playWhoosh(0.55));
+    hit('whoosh3', 24.9, () => a.playWhoosh(1.08));
+    hit('static6', 26.2, () => a.cue('static', { gain: 0.5 }));
+    hit('whoosh4', 26.7, () => a.playWhoosh(1.25));
+    hit('pullHit', 27.15, () => a.playWhoosh(0.42));
+  }
+
   // ---- first sighting ------------------------------------------------------
+
+  // How far the Hound can safely dart before a wall, prop or the Manila Room.
+  _safeDartDistance(hx, hz, dx, dz, maxD = 2.7) {
+    const w = this.game.world;
+    if (!w) return 0;
+    let safe = 0;
+    const pos = { x: 0, z: 0 };
+    const len = Math.hypot(dx, dz) || 1;
+    const ux = dx / len;
+    const uz = dz / len;
+    for (let d = 0.15; d <= maxD + 0.001; d += 0.15) {
+      const tx = hx + ux * d;
+      const tz = hz + uz * d;
+      if (w.zoneAt(tx, tz) === 'manila') break;
+      pos.x = tx; pos.z = tz;
+      w.resolveCircle(pos, 0.42);
+      if (Math.hypot(pos.x - tx, pos.z - tz) > 0.04) break;
+      if (!w.hasLOS(hx, hz, tx, tz, true)) break;
+      safe = d;
+    }
+    return safe;
+  }
 
   startSighting(data) {
     const g = this.game;
@@ -568,6 +1225,7 @@ export class Cinematics {
       fov0: g.camera.fov || 72,
       houndYaw: data.houndYaw,
       dartX: data.dartX ?? 1, dartZ: data.dartZ ?? 0,
+      dartDist: this._safeDartDistance(data.hx, data.hz, data.dartX ?? 1, data.dartZ ?? 0, 2.7),
       ok: true,
     };
     g.keys.clear();
@@ -576,7 +1234,7 @@ export class Cinematics {
     g.breach.hold = 0;
     g._el.hud.classList.add('hidden');
     if (g._el.lockhint) g._el.lockhint.classList.add('hidden');
-    this.setOverlay({ cam: 'REC · LOBBY CAM', cap: 'ENTITY 8 — THE HOUND', skip: true });
+    this.setOverlay({ cam: 'REC · LOBBY CAM', cap: 'ENTITY 8 — THE HOUND', skip: true, flash: 0, title: '', sub: '' });
     g.audio.playHound('howl', { x: data.hx, y: 1.3, z: data.hz }, { gain: 0.9 });
   }
 
@@ -598,8 +1256,9 @@ export class Cinematics {
     let jawT = 0.3 + 0.55 * smoothstep(1.25, 1.8, t);
     if (t >= DART_START) {
       const k = smoothstep(DART_START, DART_END, t);
-      hx = sd.hx + sd.dartX * 2.7 * k;
-      hz = sd.hz + sd.dartZ * 2.7 * k;
+      const dd = sd.dartDist ?? 0;
+      hx = sd.hx + sd.dartX * dd * k;
+      hz = sd.hz + sd.dartZ * dd * k;
     }
     h.x = hx; h.z = hz;
     h.root.position.set(hx, 0, hz);
@@ -700,7 +1359,6 @@ export class Cinematics {
     g.last = performance.now();
     g.houndTriggered = true;
     g.houndCooldown = 0;
-    g.requestLock();
     g.updateLockHint();
     g.toast(skipped ? 'IT IS OUT THERE. IT KNOWS YOU ARE HERE.' : 'IT MELTS BACK INTO THE DARK. IT KNOWS YOU ARE HERE.', { kind: 'danger', duration: 5000 });
     g.updateHud(0.016, true);
@@ -716,129 +1374,276 @@ export class Cinematics {
   }
 
   _updateIntro(dt, time) {
-    const g = this.game;
-    const t = this.t;
-    const cam = this.camera;
-    const s = this._spawn;
-    const ev = this._events;
-    const T_TEAR = 2.38;
+    if (this._phase === 'office') {
+      this._updateOffice(this.t, time);
+    } else {
+      this._tl += dt;
+      this._updateFall(time);
+    }
+  }
 
-    if (this._phase === 'real') {
-      const walkEnd = 1.55;
-      if (t < walkEnd) {
-        const k = smoothstep(0, walkEnd, t);
-        const z = lerp(1.82, 1.0, k);
-        const stepPhase = t * 4.9;
-        cam.position.set(0.02 + Math.sin(stepPhase) * 0.024, 1.58 + Math.abs(Math.sin(stepPhase)) * 0.024 - 0.012, z);
-        cam.rotation.set(-0.035 + Math.sin(stepPhase * 2) * 0.006, 0.014 * Math.sin(stepPhase) + 0.006, Math.sin(stepPhase) * 0.011);
-        if (t > 0.28 && !ev.has('s1')) { ev.add('s1'); g.audio.playStep('walk', false); }
-        if (t > 0.84 && !ev.has('s2')) { ev.add('s2'); g.audio.playStep('walk', false); }
-        if (t > 1.34 && !ev.has('s3')) { ev.add('s3'); g.audio.playStep('walk', false); }
-      }
-      // The wall tears from t=1.1 while the camera still watches from the room;
-      // only after 1.8 s does the pull hit and drag the camera into the hole.
-      const tearK = smoothstep(1.1, 2.18, t);
-      if (this._wallMat) {
-        this._wallMat.uniforms.uTear.value = tearK;
-        this._wallMat.uniforms.uTime.value = time;
-      }
-      if (this._lobbyGlow) this._lobbyGlow.intensity = 4.2 * tearK * tearK;
-      if (this._ceilLight) this._ceilLight.intensity = 5.4 * (1 - 0.55 * tearK);
-      if (t >= walkEnd) {
-        const k = smoothstep(1.72, T_TEAR, t);
-        const kk = k * k;
-        const z = lerp(1.0, -2.18, kk * 0.62 + k * 0.38);
-        cam.position.set(0.02 + Math.sin(t * 41) * 0.02 * k, 1.58 - 0.04 * k + Math.sin(t * 33) * 0.015 * k, z);
-        cam.rotation.set(-0.035 - 0.07 * k + Math.sin(t * 31) * 0.03 * k, 0.02 + Math.sin(t * 27) * 0.045 * k, Math.sin(t * 29) * 0.085 * k + 0.15 * k);
-        if (t > 1.72 && !ev.has('whoosh')) { ev.add('whoosh'); g.audio.playWhoosh(0.72); }
-        cam.fov = lerp(62, 82, k);
-        cam.updateProjectionMatrix();
-      } else {
-        cam.fov = 62;
-        cam.updateProjectionMatrix();
-      }
-      if (t >= T_TEAR) {
-        this._phase = 'lobby';
-        this._tl = 0;
-        this.ownScene = false;
-        cam.fov = 62;
-        cam.updateProjectionMatrix();
-        g.camera.fov = 72;
-        g.camera.updateProjectionMatrix();
-        g.fadeColor = [0.02, 0.016, 0.012];
-        g.fadeValue = 1;
-        g.flash = 0.3;
-        g.flashColor = [1, 0.86, 0.5];
-        g.shake = 0.4;
-        this.setOverlay({ cam: '', cap: '', skip: true });
-      }
-      return;
+  _updateOffice(t, time) {
+    const g = this.game;
+    const cam = this.camera;
+    this._cueOffice(t);
+
+    const tearK = this._tearAt(t);
+    const bulge = this._bulgeAt(t);
+    const knock = this._knockAt(t);
+    const pull = smoothstep(21.2, 24.2, t);
+
+    if (this._wallMat) {
+      this._wallMat.uniforms.uTear.value = tearK;
+      this._wallMat.uniforms.uBulge.value = bulge;
+      this._wallMat.uniforms.uTime.value = time;
+    }
+    this._animateFlaps(t, tearK, time);
+    this._animateOfficePapers(t);
+    this._animateOfficeDust(t);
+    this._animateLobby(t, time, tearK);
+
+    // Office lights: ballast flutter on knocks, then the lamps die.
+    let ceilFlick = 1;
+    for (const [t0, dur] of [[4.4, 0.4], [8.18, 0.5], [10.58, 0.55], [12.43, 0.6], [14.05, 0.68]]) {
+      if (t > t0 && t < t0 + dur) ceilFlick *= 0.25 + 0.65 * Math.abs(Math.sin((t - t0) * 38));
+    }
+    if (t > 15.2) {
+      const k = smoothstep(15.2, 17.4, t);
+      ceilFlick = k >= 1 ? 0 : (1 - k) * (0.35 + 0.65 * Math.abs(Math.sin(t * 41)));
+    }
+    if (this._ceilLight) this._ceilLight.intensity = 2.9 * Math.max(0, ceilFlick);
+    if (this._domeMat) this._domeMat.emissiveIntensity = 2.4 * Math.max(0.03, ceilFlick);
+    let deskFlick = 1;
+    if (t > 11.9) {
+      deskFlick = Math.max(0, 1 - smoothstep(11.9, 13.1, t)) * (0.55 + 0.45 * Math.abs(Math.sin(t * 33)));
+    }
+    if (this._deskLight) this._deskLight.intensity = 3.4 * deskFlick;
+    if (this._cool) this._cool.intensity = 0.34 * (1 - 0.82 * tearK) * (1 - 0.45 * smoothstep(15, 18.5, t));
+    if (this._lobbyGlow) {
+      this._lobbyGlow.intensity = 10.5 * smoothstep(0.03, 0.72, tearK) * (0.9 + 0.1 * Math.sin(t * 27)) * (1 + 0.5 * pull);
+    }
+    // Chair rattles on every knock and drags toward the wall during the pull.
+    if (this._chair) {
+      const r = knock + pull * 0.9;
+      this._chair.position.set(-1.05 + Math.sin(t * 53) * 0.012 * r, 0, -0.2 + pull * 0.16 + Math.cos(t * 47) * 0.02 * r);
+      this._chair.rotation.set(Math.sin(t * 61) * 0.015 * r, 0.12 + Math.sin(t * 43) * 0.07 * r, Math.sin(t * 57) * 0.03 * r);
     }
 
-    // ---- falling out of the ceiling into the Lobby, then getting up --------
-    this._tl += dt;
-    const tl = this._tl;
-    const FALL = 1.35;
-    const BOUNCE = 0.3;
-    const HOLD = 0.22;
-    const RISE = 1.35;
-    const SETTLE = 0.85;
-    const camG = g.camera;
+    // ---- camera: approach, lean in, get pulled through and spun into the Lobby ----
+    const walkK = smoothstep(1.2, 8.0, t);
+    let px = lerp(0.14, 0.035, walkK);
+    let pz = lerp(1.86, 0.95, walkK);
+    pz = lerp(pz, 0.72, smoothstep(8.0, 13.2, t));
+    pz = lerp(pz, 0.34, smoothstep(13.2, 17.6, t));
+    pz = lerp(pz, 0.05, smoothstep(17.6, 21.8, t));
+    pz = lerp(pz, -0.82, pull * pull);
+    const plunge = smoothstep(24.2, 25.7, t);
+    pz = lerp(pz, -4.9, plunge);
+    px = lerp(px, HOLE.x, smoothstep(20.5, 24.4, t));
+    let py = 1.58;
+    const bobA = (1 - smoothstep(7.4, 8.6, t)) * smoothstep(1.0, 1.9, t);
+    if (walkK > 0 && bobA > 0.001) {
+      const ph = t * 6.9;
+      py += Math.abs(Math.sin(ph)) * 0.018 * bobA - 0.007 * bobA;
+      px += Math.sin(ph) * 0.018 * bobA;
+    }
+    py = lerp(py, 1.35, smoothstep(21.5, 24.3, t));
+    if (t > 24.2) {
+      const wh = smoothstep(24.2, 25.0, t);
+      py += Math.sin(t * 7.5) * 0.05 * wh;
+      px += Math.sin(t * 5.1) * 0.13 * wh;
+    }
+    const shakeAmp = 0.0032 + 0.003 * smoothstep(8, 13, t) + knock * 0.013 + smoothstep(22, 24, t) * 0.045 + (t > 24.2 ? 0.055 : 0);
+    px += (Math.sin(t * 39.1) + 0.5 * Math.sin(t * 61.7)) * shakeAmp;
+    py += (Math.sin(t * 43.7 + 1.3) + 0.5 * Math.sin(t * 71.3)) * shakeAmp;
+
+    const inside = smoothstep(23.6, 24.8, t);
+    const tx = lerp(HOLE.x, Math.sin(t * 2.3) * 0.15, inside);
+    const ty = lerp(1.36 + 0.04 * Math.sin(t * 1.2), 2.15 + 0.35 * Math.sin(t * 2.1), inside);
+    const tz = lerp(HOLE.z, -9.5, inside);
+    let yaw = Math.atan2(-(tx - px), -(tz - pz));
+    let pitch = Math.atan2(ty - py, Math.max(0.4, Math.hypot(tx - px, tz - pz)));
+    yaw += Math.sin(t * 0.83) * 0.012 + Math.sin(t * 0.41 + 1.2) * 0.01 + Math.sin(t * 47.3) * shakeAmp * 0.9;
+    pitch += Math.sin(t * 0.67 + 0.4) * 0.008 + Math.cos(t * 53.1) * shakeAmp * 0.8;
+    let roll = Math.sin(t * 0.9) * 0.006 + Math.sin(t * 37.1) * shakeAmp * 0.5;
+    roll += smoothstep(22.4, 24.3, t) * (0.2 + 0.14 * Math.sin(t * 6.3));
+    if (t > 24.0) {
+      const spinK = smoothstep(24.0, 27.4, t);
+      roll += spinK * (1.15 + 0.75 * Math.sin(t * 1.7 + 0.5));
+      pitch += spinK * 0.25 * Math.sin(t * 2.3);
+      yaw += spinK * 0.32 * Math.sin(t * 1.9 + 1.0);
+    }
+    const fov = 62 + 4 * smoothstep(13.5, 21.5, t) + 16 * smoothstep(21.8, 24.6, t) + 12 * smoothstep(24.6, 26.8, t);
+    cam.position.set(px, py, pz);
+    cam.rotation.set(pitch, yaw, roll);
+    if (Math.abs(cam.fov - fov) > 0.01) {
+      cam.fov = fov;
+      cam.updateProjectionMatrix();
+    }
+
+    g.fadeValue = 1 - smoothstep(0, 1.9, t);
+    if (t >= T_SWITCH) {
+      this._enterFall(time);
+      return;
+    }
+    const camTxt = tearK > 0.5 && Math.sin(t * 19) > 0.35 ? 'REC · SIGNAL UNSTABLE' : 'REC · OFFICE 6B · 02:14 AM';
+    this.setOverlay({ cam: camTxt, cap: this._captionAt(t), skip: true, flash: this._flashAt(t), title: '', sub: '' });
+  }
+
+  _enterFall(time) {
+    const g = this.game;
+    this._phase = 'fall';
+    this._tl = 0;
+    this.ownScene = false;
+    this._events.add('switch');
+    if (this._wallMat) {
+      this._wallMat.uniforms.uTear.value = 1;
+      this._wallMat.uniforms.uBulge.value = 0;
+    }
+    if (this._lobbyGlow) this._lobbyGlow.intensity = 0;
+    for (const L of this._lobbyLights) L.light.intensity = 0;
+    for (const f of this._flaps) f.group.visible = false;
+    if (this._officeDust) this._officeDust.visible = false;
+    for (const p of this._papers) { p.mesh.visible = false; p.mesh.position.y = -50; }
+    for (const p of this._streamPapers) p.mesh.visible = false;
+    this._ensureFallDebris();
+    if (this._debris) {
+      this._debris.visible = true;
+      if (g.scene) g.scene.add(this._debris);
+    }
+    if (this._landDust) {
+      this._landDust.visible = false;
+      if (g.scene) g.scene.add(this._landDust);
+    }
     g.fadeColor = [0.02, 0.016, 0.012];
-    g.fadeValue = 1 - smoothstep(0, 0.55, tl);
-    const x0 = s.x - 1.2;
-    const z0 = s.z - 0.9;
-    const landYaw = s.yaw + 0.5;
+    g.fadeValue = 0;
+    g.flash = 1;
+    g.flashColor = [1, 0.9, 0.62];
+    g.camera.fov = 84;
+    g.camera.updateProjectionMatrix();
+    this._landed = false;
+    g.audio.cue('static', { gain: 0.5 });
+    g.audio.playWhoosh(0.58);
+    // Set the Lobby camera now so this frame already renders the fall.
+    this._updateFall(time);
+  }
+
+  _updateFall(time) {
+    const g = this.game;
+    const s = this._spawn;
+    const camG = g.camera;
+    const tl = this._tl;
+    g.fadeValue = 0;
+    g.fadeColor = [0, 0, 0];
     let px = s.x, py = 1.62, pz = s.z, yaw = s.yaw, pitch = 0.015, roll = 0;
+    let flashOverlay = 0;
+    let fov = 72;
 
     if (tl < FALL) {
       const e = clamp(tl / FALL, 0, 1);
-      const ef = Math.pow(e, 2.15);
-      px = lerp(x0, s.x, smoothstep(0, 1, e));
-      pz = lerp(z0, s.z, smoothstep(0, 1, e));
-      py = lerp(2.64, 0.34, ef);
+      const es = Math.pow(e, 1.55);
+      px = lerp(s.x - 1.15, s.x, smoothstep(0, 1, e));
+      pz = lerp(s.z - 0.85, s.z, smoothstep(0, 1, e));
+      py = lerp(2.68, 0.36, es);
       const tum = 1 - e;
-      yaw = s.yaw + tum * Math.cos(e * 5.4 + 0.3) * 2.5;
-      pitch = lerp(-0.9, 0.16, e) + Math.sin(e * 8.6) * 0.32 * tum;
-      roll = Math.sin(e * 6.4 + 0.4) * 0.7 * tum + tum * 0.45;
-      if (e > 0.04 && !ev.has('fall')) { ev.add('fall'); g.audio.playWhoosh(0.4); }
-    } else if (tl < FALL + BOUNCE) {
-      const k = (tl - FALL) / BOUNCE;
-      px = s.x; pz = s.z;
-      py = 0.34 - 0.09 * Math.sin(k * Math.PI);
-      yaw = landYaw;
-      pitch = 0.16 - 0.04 * k;
-      roll = 0.32 * (1 - k);
-      if (!ev.has('land')) {
-        ev.add('land');
-        g.shake = 0.95;
-        g.flash = 0.2;
-        g.flashColor = [1, 0.9, 0.68];
-        g.audio.playStep('sprint', true);
-        g.audio.playStep('crouch', false);
+      yaw = s.yaw + tum * (1.9 + 1.4 * Math.cos(e * 6.8 + 0.4));
+      pitch = lerp(0.62, 0.2, e) + Math.sin(e * 8.8) * 0.34 * tum;
+      roll = lerp(1.05, 0.64, e) + Math.sin(e * 6.4 + 0.5) * 0.62 * tum;
+      fov = lerp(84, 76, e);
+      flashOverlay = Math.pow(1 - Math.min(1, tl / 0.9), 2.1);
+      if (tl > 0.3 && !this._events.has('fallWhoosh')) {
+        this._events.add('fallWhoosh');
+        g.audio.playWhoosh(0.36);
       }
-    } else if (tl < FALL + BOUNCE + HOLD) {
+    } else if (tl < FALL + 0.3) {
+      const k = (tl - FALL) / 0.3;
       px = s.x; pz = s.z;
-      py = 0.34;
-      yaw = landYaw; pitch = 0.14; roll = 0.24;
-    } else if (tl < FALL + BOUNCE + HOLD + RISE) {
-      const k = smoothstep(0, 1, (tl - FALL - BOUNCE - HOLD) / RISE);
+      py = 0.36 + 0.12 * Math.sin(k * Math.PI);
+      yaw = s.yaw; pitch = 0.2; roll = lerp(0.64, 0.95, k);
+      fov = 76;
+      flashOverlay = 0.42 * (1 - k);
+    } else if (tl < FALL + LIE) {
+      const k = (tl - FALL) / LIE;
+      const kk = smoothstep(0, 1, k);
       px = s.x; pz = s.z;
-      py = lerp(0.34, 1.62, k) + Math.sin(k * Math.PI * 3) * 0.02;
-      yaw = lerp(landYaw, s.yaw, k);
-      pitch = lerp(0.14, 0.015, k);
-      roll = lerp(0.22, 0, k) + Math.sin(k * Math.PI * 2) * 0.03;
-      if (!ev.has('rise') && k > 0.05) { ev.add('rise'); g.audio.playStep('crouch', false); }
+      py = lerp(0.36, 0.33, kk) + 0.004 * Math.sin(time * 3.1);
+      yaw = s.yaw + Math.sin(k * Math.PI) * 0.06;
+      pitch = lerp(0.2, 0.26, kk) + 0.015 * Math.sin(time * 1.7);
+      roll = lerp(0.95, 1.06, kk) - smoothstep(0.72, 1, k) * 0.22;
+      fov = lerp(76, 72, kk);
+    } else if (tl < FALL + LIE + RISE) {
+      const k = clamp((tl - FALL - LIE) / RISE, 0, 1);
+      const kk = smoothstep(0, 1, k);
+      px = s.x; pz = s.z;
+      py = lerp(0.33, 1.62, kk) + Math.sin(k * Math.PI * 2) * 0.018;
+      yaw = s.yaw;
+      pitch = lerp(0.26, 0.015, kk) + Math.sin(k * Math.PI) * 0.05;
+      roll = lerp(0.84, 0, Math.pow(k, 0.8)) + Math.sin(k * Math.PI * 2) * 0.035 * (1 - k);
+      fov = 72;
+      if (!this._events.has('riseCue') && k > 0.02) {
+        this._events.add('riseCue');
+        g.audio.cue('push', { gain: 0.9 });
+      }
+      if (!this._events.has('riseStep1') && k > 0.42) { this._events.add('riseStep1'); g.audio.playStep('crouch', false); }
+      if (!this._events.has('riseStep2') && k > 0.78) { this._events.add('riseStep2'); g.audio.playStep('walk', false); }
     } else {
-      const k = smoothstep(0, 1, (tl - FALL - BOUNCE - HOLD - RISE) / SETTLE);
+      const ks = tl - (FALL + LIE + RISE);
+      const kk = smoothstep(0, 1, ks / SETTLE);
       px = s.x; pz = s.z;
       py = 1.62 + Math.sin(time * 1.8) * 0.006;
-      yaw = s.yaw; pitch = 0.015 + Math.sin(k * Math.PI) * 0.01; roll = 0;
+      yaw = s.yaw + Math.sin(time * 0.41) * 0.022 * kk;
+      pitch = 0.015 + Math.sin(ks * Math.PI) * 0.012 + Math.sin(time * 0.7) * 0.004;
+      roll = Math.sin(time * 0.5) * 0.004;
+      fov = 72;
+    }
+    const shakeEnv = tl >= FALL ? Math.max(0, 1 - (tl - FALL) / 0.7) : 0;
+    if (shakeEnv > 0.001) {
+      const a = 0.07 * shakeEnv * shakeEnv;
+      px += Math.sin(time * 57.1) * a;
+      py += Math.sin(time * 63.7 + 1.1) * a * 0.8;
+      roll += Math.sin(time * 49.3) * a * 0.5;
     }
     camG.position.set(px, py, pz);
     camG.rotation.set(pitch, yaw, roll);
+    if (Math.abs(camG.fov - fov) > 0.01) {
+      camG.fov = fov;
+      camG.updateProjectionMatrix();
+    }
 
-    if (tl >= FALL + BOUNCE + HOLD + RISE + SETTLE) this._finishIntro(false);
+    if (!this._landed && tl >= FALL) {
+      this._landed = true;
+      g.shake = 1.0;
+      g.flash = 0.5;
+      g.flashColor = [1, 0.9, 0.66];
+      g.audio.cue('impact', { gain: 1.0 });
+      g.audio.playStep('sprint', true);
+      g.audio.cue('tinnitus', { gain: 0.5 });
+    }
+    this._updateFallDebris(tl, time);
+
+    let title = '', sub = '', cap = '', titleBig = false;
+    let camTxt = 'REC · SIGNAL LOST';
+    if (tl >= FALL) {
+      camTxt = 'REC · LEVEL 0';
+      if (tl < FALL + LIE + 0.5) cap = 'THE FLOOR IS CARPET. IT GOES ON FOREVER.';
+      else if (tl < T_TITLE - T_SWITCH) cap = 'YOU ARE NOT IN THE OFFICE ANYMORE.';
+    }
+    if (tl >= T_TITLE - T_SWITCH) {
+      title = 'LEVEL 0';
+      sub = 'THE LOBBY';
+      cap = 'FIND THE FLICKERING WALL.';
+      titleBig = true;
+      camTxt = 'REC · LEVEL 0';
+      if (!this._events.has('titleCue')) {
+        this._events.add('titleCue');
+        g.audio.fadeToExplore();
+        g.audio.cue('rumble', { gain: 0.3 });
+      }
+    }
+    if (tl >= T_UNTITLE - T_SWITCH) { title = ''; sub = ''; cap = ''; }
+    const hiding = tl >= T_OVERLAY_OUT - T_SWITCH;
+    this.setOverlay({ show: !hiding, cam: camTxt, cap, title, sub, skip: true, flash: flashOverlay, titleBig });
+    if (tl >= T_END - T_SWITCH) this._finishIntro(false);
   }
 
   _finishIntro(skipped) {
@@ -846,11 +1651,18 @@ export class Cinematics {
     this.active = false;
     this.ownScene = false;
     this.mode = null;
+    this._phase = null;
     this.camera.fov = 62;
     this.camera.updateProjectionMatrix();
-    if (this._wallMat) this._wallMat.uniforms.uTear.value = 0;
+    if (this._wallMat) {
+      this._wallMat.uniforms.uTear.value = 0;
+      this._wallMat.uniforms.uBulge.value = 0;
+    }
     if (this._lobbyGlow) this._lobbyGlow.intensity = 0;
-    this.setOverlay({ show: false });
+    for (const L of this._lobbyLights) L.light.intensity = 0;
+    this._cleanupFallFx();
+    this.setOverlay({ show: false, flash: 0, cam: '', cap: '', title: '', sub: '' });
+    if (g.audio && g.audio.fadeToExplore) g.audio.fadeToExplore();
     g.enterFromIntro(!!skipped);
   }
 

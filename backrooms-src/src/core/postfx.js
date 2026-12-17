@@ -198,7 +198,7 @@ export class PostFX {
     this.renderPass = new RenderPass(scene, camera);
     this.composer.addPass(this.renderPass);
 
-    this.bloomPass = new UnrealBloomPass(new THREE.Vector2(window.innerWidth, window.innerHeight), 0.15, 0.36, 1.05);
+    this.bloomPass = new UnrealBloomPass(new THREE.Vector2(window.innerWidth, window.innerHeight), 0.13, 0.34, 1.18);
     this.bloomPass.enabled = true;
     this.composer.addPass(this.bloomPass);
 
@@ -234,7 +234,7 @@ export class PostFX {
   setQuality(quality) {
     this.quality = quality;
     this.fxaaPass.enabled = quality !== 'low';
-    this.bloomPass.strength = quality === 'low' ? 0.11 : 0.15;
+    this.bloomPass.strength = quality === 'low' ? 0.09 : 0.13;
   }
 
   render(time, p = {}) {

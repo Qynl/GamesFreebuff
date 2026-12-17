@@ -64,6 +64,8 @@ export class Hound {
     this._tmp = { x: 0, z: 0 };
     this._chaseTime = 0;
     this._orbitAngle = 0;
+    this._wedgeTime = 0;
+    this._directBlocked = 0;
   }
 
   get active() {
@@ -247,8 +249,11 @@ export class Hound {
   }
 
   triggerFinalChase(player) {
-    if (this.state === 'attack') return;
     const wasActive = this.activated && this.state !== 'dormant';
+    this.attackTimer = 0;
+    this.attackEmitted = false;
+    this._directBlocked = 0;
+    this._wedgeTime = 0;
     if (!this.activated) {
       this.activated = true;
       this.root.visible = true;
@@ -305,6 +310,8 @@ export class Hound {
     this.attackEmitted = false;
     this.waypoints = [];
     this.speed = 0;
+    this._directBlocked = 0;
+    this._wedgeTime = 0;
     this.onEvent('attack', { x: this.x, z: this.z });
   }
 
@@ -423,10 +430,20 @@ export class Hound {
         this.stepAccum = 0;
         this.onEvent('step', { x: this.x, z: this.z, speed: this.speed });
       }
-      if (isDirect && moved < step * 0.25 && this.speed > 1) {
-        // Wedged against geometry: force a fresh path next tick.
+      if (isDirect && move > 0.01 && moved < step * 0.3 && this.speed > 1) {
+        // Wedged against geometry: force a fresh path and stop steering direct for a moment.
         this.repathTimer = 0;
+        this._wedgeTime += dt;
+        if (this._wedgeTime > 0.28) {
+          this._wedgeTime = 0;
+          this._directBlocked = 0.9;
+          this.waypoints = [];
+        }
+      } else if (isDirect) {
+        this._wedgeTime = 0;
       }
+    } else if (isDirect) {
+      this._wedgeTime = 0;
     }
   }
 
@@ -621,7 +638,8 @@ export class Hound {
           this._startAttack();
           break;
         }
-        const direct = this.los && dist < 18;
+        this._directBlocked = Math.max(0, this._directBlocked - dt);
+        const direct = this.los && dist < 18 && this._directBlocked <= 0;
         if (direct) {
           this.waypoints = [];
           this._moveToward(dt, { x: player.x, z: player.z }, 4.05, { x: player.x, z: player.z }, true);
@@ -750,6 +768,28 @@ export class Hound {
         if (!this.attackEmitted) {
           this.attackEmitted = true;
           // Model lunges forward during the first third of a second.
+        }
+        if (playerSafe) {
+          // Dragged itself to the Manila threshold: give up and retreat.
+          this._startRetreat(player, 6.2, true);
+          break;
+        }
+        if (this.attackTimer > 0.88) {
+          // The lunge missed (player backed off or broke line of sight).
+          this.attackEmitted = false;
+          this.attackTimer = 0;
+          this.gazeImmune = Math.max(this.gazeImmune, 1.2);
+          this.waypoints = [];
+          this.repathTimer = 0;
+          this.lostTimer = 0;
+          this.lastKnown = { x: player.x, z: player.z };
+          if (this.los && dist < 12) {
+            this.state = 'chase';
+          } else {
+            this.state = 'investigate';
+            this.investigateTimer = 0;
+          }
+          break;
         }
         rearTarget = 1.0;
         jawTarget = 1.0;

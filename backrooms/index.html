@@ -10,8 +10,8 @@
   <meta property="og:description" content="A realistic, chunk-generated Backrooms Level 0 horror game. Entity 8 — the Hound — hunts by sight and sound. Built on the Backrooms Wiki.">
   <meta property="og:image" content="https://qynl.github.io/GamesFreebuff/backrooms/card.jpg">
   <link rel="icon" type="image/svg+xml" href="./favicon.svg">
-  <script type="module" crossorigin src="./assets/index-Cmk0jTsr.js"></script>
-  <link rel="stylesheet" crossorigin href="./assets/index-Byp86HLG.css">
+  <script type="module" crossorigin src="./assets/index-CXmFhjqP.js"></script>
+  <link rel="stylesheet" crossorigin href="./assets/index-DxGucd1M.css">
 </head>
 <body>
 <div id="app">
@@ -20,6 +20,7 @@
   <!-- Cinematic overlay: letterbox, camcorder label, captions and white flash -->
   <div id="cine" class="hidden" aria-hidden="true">
     <div class="cine-bars"><i></i><i></i></div>
+    <div class="cine-fx" aria-hidden="true"></div>
     <div class="cine-cam" id="cine-cam"></div>
     <div class="cine-center">
       <div class="cine-title" id="cine-title"></div>
@@ -165,6 +166,7 @@
             <output id="out-sens">1.00</output>
           </label>
         </div>
+        <p class="music-credit">MUSIC — “Ossuary 6 - Air” &amp; “The House of Leaves” by <a href="https://incompetech.com" target="_blank" rel="noopener noreferrer">Kevin MacLeod (incompetech.com)</a> · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener noreferrer">CC BY 4.0</a>. Loops edited for this game.</p>
         <details class="title-brief">
           <summary>HOW TO SURVIVE</summary>
           <div class="brief-body">
@@ -221,6 +223,7 @@
       <div class="pause-controls">
         <span><b>WASD</b> move</span><span><b>MOUSE</b> look</span><span><b>SHIFT</b> sprint</span><span><b>C</b> crouch</span><span><b>F</b> camcorder light</span><span><b>E</b> read / take / hold at wall</span><span><b>R</b> cover ears</span><span><b>Q</b> drink Almond Water</span><span><b>TAB</b> field log</span><span><b>ESC</b> pause</span>
       </div>
+      <p class="pause-music">MUSIC — “Ossuary 6 - Air” &amp; “The House of Leaves” by <a href="https://incompetech.com" target="_blank" rel="noopener noreferrer">Kevin MacLeod (incompetech.com)</a> · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener noreferrer">CC BY 4.0</a>. Loops edited for this game.</p>
       <p class="pause-credit" id="pause-credit">Runs save when you first enter the Manila Room, and after that on the rooms you have already cleared. Restart clears the save. Built on the Backrooms Wiki (CC BY-SA 3.0); see the title screen for full credit.</p>
     </div>
   </section>
@@ -292,7 +295,7 @@
         <button id="btn-ending-new" class="btn btn-primary"><span>DESCEND AGAIN — NEW SEED</span><small>ENTER</small></button>
         <button id="btn-ending-title" class="btn btn-ghost">BACK TO TITLE</button>
       </div>
-      <p class="ending-credit"><b>Engine note:</b> this build is a multi-level engine. Level 1 has a registry slot, but no map module yet. <b>Credits:</b> Backrooms Wiki — Level 0 (The Lobby / Threshold), Entity 8 (Hound), archived Howlers. CC BY-SA 3.0. Fan-made; not affiliated with the wiki or its authors.</p>
+      <p class="ending-credit"><b>Music:</b> “Ossuary 6 - Air” &amp; “The House of Leaves” by <a href="https://incompetech.com" target="_blank" rel="noopener noreferrer">Kevin MacLeod (incompetech.com)</a>, licensed <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener noreferrer">CC BY 4.0</a>; loops edited for this game. <b>Engine note:</b> this build is a multi-level engine. Level 1 has a registry slot, but no map module yet. <b>Credits:</b> Backrooms Wiki — Level 0 (The Lobby / Threshold), Entity 8 (Hound), archived Howlers. CC BY-SA 3.0. Fan-made; not affiliated with the wiki or its authors.</p>
     </div>
   </section>
 

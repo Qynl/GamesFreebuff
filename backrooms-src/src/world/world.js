@@ -612,7 +612,7 @@ export class World {
         const dz = f.z - playerPos.z;
         const d2 = dx * dx + dz * dz;
         if (d2 > 26 * 26) continue;
-        if (!this.hasLOS(f.x, f.z, playerPos.x, playerPos.z, false)) continue;
+        if (!this.hasLOS(f.x, f.z, playerPos.x, playerPos.z, true, { ignoreProps: true })) continue;
         candidates.push({ f, d2 });
       }
     }
@@ -640,7 +640,7 @@ export class World {
   }
 
   _updatePoolLights(time, buzz) {
-    const BASE = { 1: 17, 2: 17, 3: 14, 4: 12 };
+    const BASE = { 1: 8.2, 2: 8.4, 3: 7.0, 4: 6.2 };
     for (let i = 0; i < LIGHT_POOL_SIZE; i++) {
       const f = this.pool[i];
       const light = this.poolLights[i];
@@ -845,11 +845,71 @@ export class World {
     return hit;
   }
 
-  // Returns true when a line between two floor points is not blocked by walls.
-  hasLOS(x0, z0, x1, z1, allowPortalGaps = false) {
+  // Switches draw distance and fog. The caller prunes/preloads around the player.
+  setQuality(quality) {
+    const q = quality === 'low' ? 'low' : 'high';
+    const R = q === 'low' ? 2 : 3;
+    const changed = this.quality !== q || this.viewRadius !== R;
+    this.quality = q;
+    this.viewRadius = R;
+    this.fogScale = R >= 3 ? 1 : 0.72;
+    if (changed) this.poolTimer = 0;
+    return changed;
+  }
+
+  pruneChunks(x, z) {
+    const ccx = Math.floor(x / CHUNK);
+    const ccz = Math.floor(z / CHUNK);
+    const R = this.viewRadius;
+    for (const key of [...this.chunks.keys()]) {
+      const [cx, cz] = key.split(',').map(Number);
+      if (Math.abs(cx - ccx) > R || Math.abs(cz - ccz) > R) this._unloadChunk(key);
+    }
+    this.poolTimer = 0;
+  }
+
+  _segmentBlockedByBox(x0, z0, dx, dz, box) {
+    let t0 = 0;
+    let t1 = 1;
+    const eps = 0.02;
+    const minX = box.minX - eps;
+    const maxX = box.maxX + eps;
+    const minZ = box.minZ - eps;
+    const maxZ = box.maxZ + eps;
+    if (Math.abs(dx) < 1e-7) {
+      if (x0 < minX || x0 > maxX) return false;
+    } else {
+      let a = (minX - x0) / dx;
+      let b = (maxX - x0) / dx;
+      if (a > b) { const tmp = a; a = b; b = tmp; }
+      t0 = Math.max(t0, a);
+      t1 = Math.min(t1, b);
+      if (t0 >= t1) return false;
+    }
+    if (Math.abs(dz) < 1e-7) {
+      if (z0 < minZ || z0 > maxZ) return false;
+    } else {
+      let a = (minZ - z0) / dz;
+      let b = (maxZ - z0) / dz;
+      if (a > b) { const tmp = a; a = b; b = tmp; }
+      t0 = Math.max(t0, a);
+      t1 = Math.min(t1, b);
+      if (t0 >= t1) return false;
+    }
+    return t1 > 0.015 && t0 < 0.985;
+  }
+
+  // Returns true when a line between two floor points is not blocked by walls
+  // (and, unless ignored, by solid props such as pillars, crates and tables).
+  hasLOS(x0, z0, x1, z1, allowPortalGaps = false, opts = {}) {
     const dx = x1 - x0;
     const dz = z1 - z0;
     if (Math.abs(dx) + Math.abs(dz) < 1e-4) return true;
+    if (!opts.ignoreProps) {
+      for (const prop of this.layout.solidProps || []) {
+        if (this._segmentBlockedByBox(x0, z0, dx, dz, prop)) return false;
+      }
+    }
     let cx = Math.floor(x0 / CELL);
     let cz = Math.floor(z0 / CELL);
     const stepX = dx > 0 ? 1 : dx < 0 ? -1 : 0;

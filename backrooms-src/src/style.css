@@ -1148,3 +1148,67 @@ kbd {
   opacity: 0;
   pointer-events: none;
 }
+#cine.cine-flash-only .cine-bars i { height: 0; }
+#cine.cine-flash-only .cine-fx { opacity: 0 !important; animation: none; }
+#cine.cine-flash-only .cine-cam,
+#cine.cine-flash-only .cine-cap,
+#cine.cine-flash-only .cine-skip { opacity: 0 !important; }
+
+.cine-fx {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background:
+    radial-gradient(ellipse at 50% 50%, transparent 48%, rgba(0, 0, 0, 0.48) 100%),
+    repeating-linear-gradient(0deg, rgba(0, 0, 0, 0.055) 0 1px, transparent 1px 4px);
+  mix-blend-mode: multiply;
+  opacity: 0.8;
+  animation: cine-fx-flicker 3.1s steps(23, end) infinite;
+}
+@keyframes cine-fx-flicker {
+  0%, 100% { opacity: 0.76; }
+  31% { opacity: 0.84; }
+  32% { opacity: 0.7; }
+  64% { opacity: 0.82; }
+  65% { opacity: 0.72; }
+}
+.cine-cap { text-transform: uppercase; }
+.cine-title.big { letter-spacing: 0.14em; text-shadow: 0 0 60px rgba(240, 198, 92, 0.3), 0 0 6px rgba(0, 0, 0, 0.95); }
+.cine-title.big.on { animation: cine-title-in 1.5s cubic-bezier(0.2, 0.7, 0.2, 1) both; }
+@keyframes cine-title-in {
+  from { opacity: 0; letter-spacing: 0.3em; }
+  to { opacity: 0.97; letter-spacing: 0.14em; }
+}
+
+/* ==========================================================================
+   Music credits & HUD stacking fixes
+   ========================================================================== */
+
+.music-credit,
+.pause-music {
+  margin: 0;
+  font-family: var(--font-mono);
+  font-size: 9.5px;
+  line-height: 1.65;
+  letter-spacing: 0.05em;
+  color: var(--muted-2);
+}
+.music-credit { padding-top: 10px; border-top: 1px solid rgba(240, 198, 92, 0.16); }
+.pause-music { margin: -4px 0 10px; padding-top: 10px; border-top: 1px solid rgba(240, 198, 92, 0.14); color: var(--muted); }
+.music-credit a,
+.pause-music a,
+.ending-credit a {
+  color: var(--amber);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.music-credit a:hover,
+.pause-music a:hover,
+.ending-credit a:hover { color: var(--amber-hot); }
+
+#hud.spike-on .hud-toasts { top: clamp(214px, 29vh, 260px); }
+#hud.spike-on .hud-ears { top: clamp(176px, 23.5vh, 224px); }
+@media (max-height: 700px) {
+  #hud.spike-on .hud-toasts { top: 214px; }
+  #hud.spike-on .hud-ears { top: 176px; }
+}

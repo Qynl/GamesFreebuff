@@ -1,8 +1,10 @@
 import { clamp, lerp, mulberry32, smoothstep, TAU } from './utils.js';
 
 // ---------------------------------------------------------------------------
-// Fully procedural audio. Every hum, footstep, howl and growl is synthesized
-// into an AudioBuffer at boot so the game ships no audio downloads.
+// Sound effects and ambience are procedural (synthesized into AudioBuffers at
+// boot). The music is recorded human-composed work by Kevin MacLeod
+// (incompetech.com, CC BY 4.0) streamed from ./music/ and mixed through this
+// graph so it can loop, crossfade, duck and muffle with the game state.
 // ---------------------------------------------------------------------------
 
 function normalize(data, peak = 0.92) {
@@ -34,13 +36,22 @@ function stack(phase, harmonics, tilt = 1.05) {
   return s;
 }
 
-function makeBuffer(ctx, seconds, fn, { peak = 0.92, loopable = false } = {}) {
+function makeBuffer(ctx, seconds, fn, { peak = 0.92, loopable = false, seam = 0.04 } = {}) {
   const sr = ctx.sampleRate;
   const len = Math.floor(seconds * sr);
   const buf = ctx.createBuffer(1, len, sr);
   const data = buf.getChannelData(0);
   for (let i = 0; i < len; i++) data[i] = fn(i / sr, i, sr, len);
-  if (!loopable) {
+  if (loopable) {
+    // Equal-power crossfade from the tail into the opening samples so the
+    // loop point has no step or click.
+    const xf = Math.min(Math.floor(sr * seam), Math.floor(len / 3));
+    for (let i = 0; i < xf; i++) {
+      const j = len - xf + i;
+      const k = i / xf;
+      data[j] = data[j] * Math.cos(k * Math.PI * 0.5) + data[i] * Math.sin(k * Math.PI * 0.5);
+    }
+  } else {
     // Tiny fades to stop clicks.
     const fade = Math.min(Math.floor(sr * 0.006), Math.floor(len / 4));
     for (let i = 0; i < fade; i++) {
@@ -76,6 +87,9 @@ export class AudioEngine {
     this._eventTimer = 9;
     this._stepFlip = 0;
     this._lastZone = 'normal';
+    this._tracks = null;
+    this._prevMusicMode = null;
+    this._preExplore = false;
   }
 
   async prepare(onProgress = () => {}) {
@@ -90,12 +104,14 @@ export class AudioEngine {
     onProgress('Synthesizing fluorescent hum');
     await new Promise((r) => setTimeout(r, 0));
     this._buildGraph();
+    this._initMusic();
     const steps = [
       ['Wiring the hum', () => this._makeHum()],
       ['Recording corridor air', () => this._makeAmbience()],
       ['Laying damp carpet', () => this._makeFootsteps()],
       ['Distant throat sounds', () => this._makeHoundSounds()],
       ['Tuning the dread', () => this._makeMisc()],
+      ['Scoring the dark', () => this._makeCinema()],
     ];
     for (const [label, fn] of steps) {
       onProgress(label);
@@ -111,16 +127,16 @@ export class AudioEngine {
     this.master = ctx.createGain();
     this.master.gain.value = this.volume;
     this.compressor = ctx.createDynamicsCompressor();
-    this.compressor.threshold.value = -16;
-    this.compressor.knee.value = 22;
-    this.compressor.ratio.value = 5;
+    this.compressor.threshold.value = -9;
+    this.compressor.knee.value = 16;
+    this.compressor.ratio.value = 3;
     this.compressor.attack.value = 0.006;
-    this.compressor.release.value = 0.22;
+    this.compressor.release.value = 0.25;
     this.master.connect(this.compressor);
     this.compressor.connect(ctx.destination);
 
     this.sfxBus = ctx.createGain();
-    this.sfxBus.gain.value = 0.95;
+    this.sfxBus.gain.value = 0.9;
     this.sfxBus.connect(this.master);
 
     // Corridor reverb.
@@ -167,39 +183,38 @@ export class AudioEngine {
 
   _makeHum() {
     const ctx = this.ctx;
-    const sr = ctx.sampleRate;
     // 60 Hz ballast harmonics; all frequencies complete whole cycles in 4 s.
+    // Kept warm and low so it sits under the music instead of whining over it.
     const freqs = [];
-    for (let k = 1; k <= 96; k++) {
+    for (let k = 1; k <= 72; k++) {
       const f = 60 * k;
-      let amp = 0.16 / Math.pow(k, 0.72);
-      if (k % 2 === 0) amp *= 1.25;
-      // Boost the harsh 2–5 kHz ballast band.
-      if (f > 1500 && f < 5600) amp *= 2.1;
-      if (f > 7000) amp *= 0.35;
+      let amp = 0.16 / Math.pow(k, 0.95);
+      if (k % 2 === 0) amp *= 1.12;
+      if (f > 1500 && f < 5600) amp *= 0.85;
+      if (f > 7000) amp *= 0.28;
       freqs.push({ f, amp, phase: (k * 1.618) % TAU });
     }
     const hum = makeBuffer(ctx, 4.0, (t) => {
       let x = 0;
       for (const p of freqs) x += p.amp * Math.sin(TAU * p.f * t + p.phase);
-      const am = 0.86 + 0.09 * Math.sin(TAU * 0.5 * t) + 0.05 * Math.sin(TAU * 7.25 * t + 1.0);
+      const am = 0.84 + 0.1 * Math.sin(TAU * 0.5 * t) + 0.06 * Math.sin(TAU * 7.25 * t + 1.0);
       return x * am;
-    }, { peak: 0.85, loopable: true });
+    }, { peak: 0.85, loopable: true, seam: 0.45 });
 
     const spike = makeBuffer(ctx, 4.0, (t) => {
       let x = 0;
       for (let k = 2; k <= 110; k += 2) {
         const f = 60 * k;
-        const amp = 0.12 / Math.pow(k, 0.45) * (f > 2200 && f < 6200 ? 3.4 : 1);
+        const amp = 0.12 / Math.pow(k, 0.5) * (f > 2200 && f < 6200 ? 2.6 : 1);
         x += amp * Math.sin(TAU * f * t + k * 0.7);
       }
-      // Piercing whine layers.
-      x += 0.22 * Math.sin(TAU * 3540 * t + Math.sin(TAU * 30 * t));
-      x += 0.16 * Math.sin(TAU * 4720 * t + Math.sin(TAU * 20 * t + 1));
-      x += 0.1 * Math.sin(TAU * 6600 * t + Math.sin(TAU * 31 * t));
+      // Screaming whine layers.
+      x += 0.14 * Math.sin(TAU * 3540 * t + Math.sin(TAU * 30 * t));
+      x += 0.1 * Math.sin(TAU * 4720 * t + Math.sin(TAU * 20 * t + 1));
+      x += 0.07 * Math.sin(TAU * 6600 * t + Math.sin(TAU * 31 * t));
       const am = 0.7 + 0.3 * Math.sin(TAU * 30 * t);
       return x * am;
-    }, { peak: 0.9, loopable: true });
+    }, { peak: 0.9, loopable: true, seam: 0.45 });
 
     this.buffers.hum = hum;
     this.buffers.spike = spike;
@@ -212,29 +227,33 @@ export class AudioEngine {
     const state = { v: 0 };
     const amb = makeBuffer(ctx, 6.0, (t) => {
       state.in = rng() * 2 - 1;
-      const low = onePoleLP(state, 130, sr);
-      const mod = 0.72 + 0.2 * Math.sin(TAU * 0.1666667 * t) + 0.08 * Math.sin(TAU * 0.5 * t + 2);
-      // A slow, hollow pressure tone.
-      const tone = 0.1 * Math.sin(TAU * 42 * t + Math.sin(TAU * 0.25 * t) * 0.6) + 0.06 * Math.sin(TAU * 63 * t + 0.4);
-      return (low * 2.2 * mod + tone) * (0.9 + 0.1 * Math.sin(TAU * 0.3333333 * t));
-    }, { peak: 0.6, loopable: true });
+      const low = onePoleLP(state, 110, sr);
+      const mod = 0.7 + 0.22 * Math.sin(TAU * 0.1666667 * t) + 0.08 * Math.sin(TAU * 0.5 * t + 2);
+      // Hollow pressure tones: slow beating minor-second / tritone cluster.
+      const tone = 0.11 * Math.sin(TAU * 36 * t + Math.sin(TAU * 0.1666667 * t) * 0.7) +
+        0.07 * Math.sin(TAU * 38.2 * t + 0.4) +
+        0.05 * Math.sin(TAU * 53.9 * t + Math.sin(TAU * 0.25 * t) * 0.5) +
+        0.03 * Math.sin(TAU * 80.6 * t + 1.1);
+      return (low * 2.1 * mod + tone) * (0.86 + 0.14 * Math.sin(TAU * 0.3333333 * t));
+    }, { peak: 0.62, loopable: true, seam: 1.2 });
 
     const chase = makeBuffer(ctx, 4.0, (t) => {
-      const beat = 0.55 + 0.45 * Math.sin(TAU * 2 * t);
-      const sub = 0.5 * Math.sin(TAU * 38.5 * t) + 0.35 * Math.sin(TAU * 57.75 * t + 0.6) + 0.18 * Math.sin(TAU * 77 * t);
+      const swell = 0.55 + 0.45 * Math.sin(TAU * 0.25 * t);
+      const beat = 0.6 + 0.4 * Math.sin(TAU * 1.0 * t + 0.4);
+      const sub = 0.46 * Math.sin(TAU * 41 * t) + 0.34 * Math.sin(TAU * 43.5 * t + 0.7) + 0.2 * Math.sin(TAU * 58.2 * t + 0.3);
       const air = rng() * 2 - 1;
-      return sub * beat + air * 0.05 * (0.5 + 0.5 * Math.sin(TAU * 4 * t));
-    }, { peak: 0.75, loopable: true });
+      return sub * beat * swell + air * 0.045 * (0.5 + 0.5 * Math.sin(TAU * 0.5 * t));
+    }, { peak: 0.75, loopable: true, seam: 0.8 });
 
     const manila = makeBuffer(ctx, 4.0, (t) => {
       const swell = 0.75 + 0.25 * Math.sin(TAU * 0.25 * t);
       return swell * (
-        0.34 * Math.sin(TAU * 110 * t) +
-        0.25 * Math.sin(TAU * 164.75 * t + 0.5) +
-        0.16 * Math.sin(TAU * 220.5 * t + 1.1) +
-        0.08 * Math.sin(TAU * 330 * t + 0.2)
+        0.34 * Math.sin(TAU * 98 * t) +
+        0.22 * Math.sin(TAU * 146.75 * t + 0.5) +
+        0.16 * Math.sin(TAU * 196 * t + 1.1) +
+        0.07 * Math.sin(TAU * 261.75 * t + 0.2)
       );
-    }, { peak: 0.55, loopable: true });
+    }, { peak: 0.55, loopable: true, seam: 0.6 });
 
     this.buffers.amb = amb;
     this.buffers.chase = chase;
@@ -253,11 +272,11 @@ export class AudioEngine {
         const thump = Math.sin(TAU * (64 + variant * 5) * t * (1 - t * 0.6)) * Math.exp(-t * 24);
         lp.in = rng() * 2 - 1;
         const carpet = onePoleLP(lp, 780 + variant * 120, sr) * 2.6;
-        // Short wet squelch around 900 Hz.
-        const squelch = Math.sin(TAU * (860 + variant * 90) * t + Math.sin(TAU * 45 * t) * 2.2) * Math.exp(-Math.pow((t - 0.055) / 0.045, 2)) * 0.16;
-        const grit = (rng() * 2 - 1) * Math.exp(-t * 70) * 0.18;
-        return (thump * 0.5 + carpet * 0.5 + squelch + grit) * env;
-      }, { peak: 0.7 }));
+        // Soft damp-carpet squash.
+        const squelch = Math.sin(TAU * (700 + variant * 70) * t + Math.sin(TAU * 45 * t) * 2.2) * Math.exp(-Math.pow((t - 0.06) / 0.05, 2)) * 0.075;
+        const grit = (rng() * 2 - 1) * Math.exp(-t * 70) * 0.14;
+        return (thump * 0.55 + carpet * 0.55 + squelch + grit) * env;
+      }, { peak: 0.64 }));
     }
     this.buffers.steps = steps;
   }
@@ -380,7 +399,7 @@ export class AudioEngine {
         if (x < 0) return 0;
         return amp * Math.exp(-x * 19) * Math.sin(TAU * (58 - 12 * x) * x) * smoothstep(0, 0.012, x);
       };
-      this.buffers.heart = makeBuffer(ctx, 1.0, (t) => beat(t, 0.02, 1.0) + beat(t, 0.29, 0.72), { peak: 0.82, loopable: true });
+      this.buffers.heart = makeBuffer(ctx, 1.0, (t) => beat(t, 0.02, 1.0) + beat(t, 0.29, 0.72), { peak: 0.82, loopable: true, seam: 0.04 });
     }
 
     // Whispers.
@@ -507,34 +526,347 @@ export class AudioEngine {
     }
   }
 
+  // ---- cutscene cue buffers --------------------------------------------------
+
+  _makeCinema() {
+    const ctx = this.ctx;
+    const sr = ctx.sampleRate;
+
+    // Dull knocks from inside the wall: three spaced hits.
+    {
+      const rng = mulberry32(4101);
+      this.buffers.knock = makeBuffer(ctx, 1.35, (t) => {
+        let x = 0;
+        for (const [at, amp, pitch] of [[0.02, 1.0, 62], [0.3, 0.8, 57], [0.6, 0.92, 67]]) {
+          const d = t - at;
+          if (d < 0 || d > 0.6) continue;
+          const thump = Math.sin(TAU * pitch * d * (1 - d * 0.35)) * Math.exp(-d * 16);
+          const body = Math.sin(TAU * pitch * 1.9 * d) * Math.exp(-d * 30) * 0.4;
+          const knockNoise = (rng() * 2 - 1) * Math.exp(-d * 80) * 0.35;
+          x += (thump + body + knockNoise) * amp * smoothstep(0, 0.004, d);
+        }
+        return x;
+      }, { peak: 0.82 });
+    }
+
+    // Sub-bass rumble under the opening wall.
+    {
+      const rng = mulberry32(4207);
+      const lp1 = { v: 0 };
+      const lp2 = { v: 0 };
+      this.buffers.rumble = makeBuffer(ctx, 3.4, (t, _i, _sr, len) => {
+        const n = t / (len / sr);
+        const env = smoothstep(0, 0.22, n) * (1 - smoothstep(0.78, 1, n));
+        lp1.in = rng() * 2 - 1;
+        const low = onePoleLP(lp1, 64, sr) * 3.0;
+        lp2.in = rng() * 2 - 1;
+        const mid = onePoleLP(lp2, 180, sr) * 0.8;
+        const sub = Math.sin(TAU * 29 * t + Math.sin(TAU * 0.7 * t) * 0.6) * 0.55 + Math.sin(TAU * 43.5 * t + 0.8) * 0.25;
+        return (low + mid * 0.5 + sub * (0.55 + 0.45 * Math.sin(TAU * 0.5 * t + 1))) * env;
+      }, { peak: 0.85 });
+    }
+
+    // Wallpaper and drywall ripping open.
+    {
+      const rng = mulberry32(4303);
+      const lo = { v: 0 };
+      const hi = { v: 0 };
+      this.buffers.tear = makeBuffer(ctx, 2.8, (t, _i, _sr, len) => {
+        const n = t / (len / sr);
+        const env = smoothstep(0, 0.05, n) * (0.55 + 0.45 * Math.pow(Math.sin(Math.PI * Math.min(1, n * 1.08)), 0.55)) * (1 - smoothstep(0.9, 1, n));
+        const w = rng() * 2 - 1;
+        lo.in = w;
+        hi.in = w;
+        const band = onePoleLP(hi, 2600, sr) - onePoleLP(lo, 420, sr);
+        const flutter = Math.pow(0.5 + 0.5 * Math.sin(TAU * 23 * t + Math.sin(TAU * 7 * t) * 2), 1.6);
+        const crackle = rng() > 0.965 ? (rng() * 2 - 1) * 1.6 : 0;
+        return (band * (1.7 + 2.0 * flutter) + crackle * 0.5) * env;
+      }, { peak: 0.88 });
+    }
+
+    // Heavy landing on the Lobby carpet.
+    {
+      const rng = mulberry32(4409);
+      const lp = { v: 0 };
+      this.buffers.impact = makeBuffer(ctx, 2.4, (t) => {
+        const env = smoothstep(0, 0.006, t);
+        const f = 78 * Math.exp(-t * 4.2) + 32;
+        const boom = Math.sin(TAU * f * t) * Math.exp(-t * 3.6);
+        const sub = Math.sin(TAU * 41 * t) * Math.exp(-t * 2.2) * 0.4;
+        lp.in = rng() * 2 - 1;
+        const thud = onePoleLP(lp, 220, sr) * Math.exp(-t * 8) * 2.4;
+        const debris = (rng() * 2 - 1) * Math.exp(-t * 4.5) * smoothstep(0.06, 0.2, t) * 0.16;
+        return (boom + sub + thud + debris) * env;
+      }, { peak: 0.95 });
+    }
+
+    // Camcorder tracking burst.
+    {
+      const rng = mulberry32(4513);
+      this.buffers.static = makeBuffer(ctx, 0.5, (t) => {
+        const env = smoothstep(0, 0.01, t) * (1 - smoothstep(0.38, 0.5, t));
+        const gate = Math.sin(TAU * 47 * t) > -0.2 ? 1 : 0.25;
+        const w = rng() * 2 - 1;
+        return (w * 0.8 + Math.sin(TAU * 118 * t) * 0.25) * gate * env;
+      }, { peak: 0.6 });
+    }
+
+    // Rising pressure sweep before the pull.
+    {
+      const rng = mulberry32(4611);
+      const lp = { v: 0 };
+      this.buffers.riser = makeBuffer(ctx, 3.2, (t, _i, _sr, len) => {
+        const n = t / (len / sr);
+        const env = Math.pow(n, 1.7) * (1 - smoothstep(0.965, 1, n));
+        const f = 92 * Math.pow(2, n * 2.35);
+        const trem = 0.7 + 0.3 * Math.sin(TAU * (5 + 16 * n) * t);
+        const tone = Math.sin(TAU * f * t + 0.8 * Math.sin(TAU * f * 0.5 * t)) * 0.48 + Math.sin(TAU * f * 1.5 * t + 0.4) * 0.18;
+        lp.in = rng() * 2 - 1;
+        const air = onePoleLP(lp, 260 + 3600 * n * n, sr) * 2.2;
+        return (tone * 0.6 + air * 0.55) * trem * env;
+      }, { peak: 0.82 });
+    }
+
+    // Ears ringing on the carpet.
+    this.buffers.tinnitus = makeBuffer(ctx, 5.2, (t, _i, _sr, len) => {
+      const n = t / (len / sr);
+      const env = smoothstep(0, 0.15, t) * Math.pow(1 - n, 1.35);
+      return (Math.sin(TAU * 3940 * t) * 0.5 + Math.sin(TAU * 5210 * t + 0.6) * 0.26 + Math.sin(TAU * 6170 * t + 1.3) * 0.12) * env;
+    }, { peak: 0.32 });
+
+    // Cloth and carpet as you push yourself up.
+    {
+      const rng = mulberry32(4733);
+      const lp = { v: 0 };
+      this.buffers.push = makeBuffer(ctx, 1.4, (t) => {
+        const rustle = Math.exp(-Math.pow((t - 0.42) / 0.24, 2)) * 0.7 + Math.exp(-Math.pow((t - 0.86) / 0.2, 2)) * 0.45;
+        lp.in = rng() * 2 - 1;
+        const air = onePoleLP(lp, 1300, sr) * 2.0 * rustle;
+        const thump = Math.sin(TAU * 58 * t) * Math.exp(-Math.pow((t - 0.28) / 0.09, 2)) * 0.7;
+        return air * 0.55 + thump;
+      }, { peak: 0.55 });
+    }
+  }
+
+  // ---- recorded music -------------------------------------------------------
+
+  _initMusic() {
+    if (this._tracks || !this.ctx) return;
+    const ctx = this.ctx;
+    this.musicBus = ctx.createGain();
+    this.musicBus.gain.value = 0.95;
+    this.musicBus.connect(this.master);
+    this.musicFilter = ctx.createBiquadFilter();
+    this.musicFilter.type = 'lowpass';
+    this.musicFilter.frequency.value = 20000;
+    this.musicFilter.Q.value = 0.5;
+    this.musicFilter.connect(this.musicBus);
+
+    this._tracks = {};
+    const defs = [
+      { key: 'intro', file: 'music/house-of-leaves-intro.mp3', loop: false },
+      { key: 'explore', file: 'music/ossuary6-air-loop.mp3', loop: true },
+    ];
+    for (const d of defs) {
+      const el = new Audio();
+      el.preload = 'auto';
+      el.loop = d.loop;
+      el.src = new URL(`./${d.file}`, document.baseURI).href;
+      el.setAttribute('playsinline', '');
+      const gain = ctx.createGain();
+      gain.gain.value = 0;
+      try {
+        const srcNode = ctx.createMediaElementSource(el);
+        srcNode.connect(gain);
+        gain.connect(this.musicFilter);
+      } catch (err) {
+        console.warn('Music graph fallback', err);
+      }
+      try { el.load(); } catch { /* ignore */ }
+      this._tracks[d.key] = { el, gain, wanted: false, stopAt: 0, lastTry: -10 };
+    }
+  }
+
+  _tryPlayTrack(key) {
+    const tr = this._tracks && this._tracks[key];
+    if (!tr || !this.ctx) return;
+    if (!tr.el.paused) return;
+    const now = this.ctx.currentTime;
+    if (now - tr.lastTry < 0.35) return;
+    tr.lastTry = now;
+    try {
+      const p = tr.el.play();
+      if (p && typeof p.catch === 'function') p.catch(() => {});
+    } catch {
+      /* retry on the next frame or user gesture */
+    }
+  }
+
+  // Called at the intro title card (or on skip) so the exploration loop fades in.
+  fadeToExplore() {
+    this._preExplore = true;
+    const it = this._tracks && this._tracks.intro;
+    if (it) {
+      it.wanted = false;
+      it.stopAt = this._now() + 3.2;
+    }
+  }
+
+  _updateMusic(dt, state) {
+    if (!this.ready || !this.ctx || !this._tracks || !this.started) return;
+    const ctx = this.ctx;
+    const now = ctx.currentTime;
+    const mode = state.musicMode || 'none';
+    if (mode !== 'intro' && mode !== 'cutscene') this._preExplore = false;
+    const inIntro = mode === 'intro' && !this._preExplore;
+    const playish = ['play', 'pause', 'dying', 'sighting'].includes(mode);
+    const wantIntro = inIntro;
+    const wantExplore = (mode === 'intro' && this._preExplore) || playish;
+
+    const it = this._tracks.intro;
+    if (it) {
+      if (wantIntro) {
+        it.wanted = true;
+        it.stopAt = 0;
+        if (this._prevMusicMode !== 'intro' || it.el.ended) {
+          try { it.el.currentTime = 0; } catch { /* ignore */ }
+        }
+        this._tryPlayTrack('intro');
+        it.gain.gain.setTargetAtTime(0.95, now, 0.45);
+      } else {
+        it.wanted = false;
+        it.gain.gain.setTargetAtTime(0, now, 0.8);
+        if (!it.stopAt) it.stopAt = now + 3.4;
+        if (now >= it.stopAt && !it.el.paused) {
+          try { it.el.pause(); it.el.currentTime = 0; } catch { /* ignore */ }
+        }
+      }
+    }
+
+    let filterTarget = 20000;
+    const ex = this._tracks.explore;
+    if (ex) {
+      if (wantExplore) {
+        ex.wanted = true;
+        ex.stopAt = 0;
+        this._tryPlayTrack('explore');
+        const zone = state.zone || 'normal';
+        const danger = clamp(state.danger || 0, 0, 1);
+        let g = 0.88;
+        if (mode === 'intro') {
+          g = 0.9;
+        } else if (mode === 'play') {
+          g = 0.86 + 0.08 * danger;
+          if (zone === 'manila') { g *= 0.55; filterTarget = 6800; }
+          else if (zone === 'blackout' || zone === 'dark') { g *= 0.78; filterTarget = 4200; }
+          else if (zone === 'red') { g *= 0.95; filterTarget = 9000; }
+          else if (zone === 'wet') { g *= 0.92; filterTarget = 11000; }
+          else if (zone === 'storage') { g *= 0.9; filterTarget = 10000; }
+          else if (zone === 'exit') { g *= 1.0; filterTarget = 15000; }
+          if (danger > 0.55 && filterTarget > 12000) filterTarget = 18000;
+        } else if (mode === 'pause') {
+          g = 0.34; filterTarget = 1100;
+        } else if (mode === 'sighting') {
+          g = 0.46; filterTarget = 750;
+        } else if (mode === 'dying') {
+          g = 0.6; filterTarget = 1400;
+        }
+        const tc = inIntro ? 0.75 : mode === 'pause' ? 0.3 : mode === 'sighting' ? 0.4 : 0.55;
+        ex.gain.gain.setTargetAtTime(g, now, tc);
+      } else {
+        ex.wanted = false;
+        ex.gain.gain.setTargetAtTime(0, now, 0.6);
+        if (!ex.stopAt) ex.stopAt = now + 3.0;
+        if (now >= ex.stopAt && !ex.el.paused) {
+          try { ex.el.pause(); } catch { /* ignore */ }
+        }
+      }
+    }
+
+    if (this.musicFilter) {
+      if (inIntro || mode === 'intro' || mode === 'play') {
+        if (mode === 'play' && filterTarget === 20000) filterTarget = 16000;
+      } else if (mode === 'pause') filterTarget = 1100;
+      else if (mode === 'sighting') filterTarget = 750;
+      else if (mode === 'dying') filterTarget = 1400;
+      else filterTarget = 700;
+      this.musicFilter.frequency.setTargetAtTime(clamp(filterTarget, 200, 20000), now, 0.4);
+    }
+    this._prevMusicMode = mode;
+  }
+
+  debugMusic() {
+    if (!this._tracks) return null;
+    const out = {
+      mode: this._prevMusicMode,
+      preExplore: this._preExplore,
+      ctx: this.ctx ? this.ctx.state : 'none',
+      started: this.started,
+      filter: this.musicFilter ? Math.round(this.musicFilter.frequency.value) : null,
+    };
+    for (const [k, tr] of Object.entries(this._tracks)) {
+      out[k] = {
+        paused: tr.el.paused,
+        currentTime: Number(tr.el.currentTime.toFixed(2)),
+        duration: Number.isFinite(tr.el.duration) ? Number(tr.el.duration.toFixed(1)) : null,
+        gain: Number(tr.gain.gain.value.toFixed(3)),
+        wanted: tr.wanted,
+        readyState: tr.el.readyState,
+        error: tr.el.error ? tr.el.error.code : null,
+      };
+    }
+    return out;
+  }
+
+  cue(kind, opts = {}) {
+    if (!this.ready) return;
+    const buf = this.buffers[kind];
+    if (!buf) return;
+    this.playBuffer(buf, {
+      gain: opts.gain ?? 0.85,
+      rate: opts.rate ?? 1,
+      pan: opts.pan ?? 0,
+      reverb: opts.reverb ?? 0.2,
+      when: opts.when ?? 0,
+    });
+  }
+
   async start() {
     if (!this.ctx) await this.prepare();
-    if (!this.ctx) return false;
+    if (!this.ctx || !this.ready) return false;
     try {
-      if (this.ctx.state === 'suspended') await this.ctx.resume();
+      if (this.ctx.state === 'suspended') this.ctx.resume().catch(() => {});
     } catch {
       /* resume will be retried on a later gesture */
     }
-    if (this.started || !this.ready) return true;
-    this.started = true;
-    const ctx = this.ctx;
-    const mkLoop = (key, dest, gain = 1) => {
-      const src = ctx.createBufferSource();
-      src.buffer = this.buffers[key];
-      src.loop = true;
-      const g = ctx.createGain();
-      g.gain.value = gain;
-      src.connect(g);
-      g.connect(dest);
-      src.start(0);
-      return { src, gain: g };
-    };
-    this.loops.hum = mkLoop('hum', this.humFilter, 1);
-    this.loops.spike = mkLoop('spike', this.spikeGain, 1);
-    this.loops.amb = mkLoop('amb', this.ambGain, 1);
-    this.loops.chase = mkLoop('chase', this.chaseGain, 1);
-    this.loops.heart = mkLoop('heart', this.heartGain, 1);
-    this.loops.manila = mkLoop('manila', this.manilaGain, 1);
+    if (!this.started) {
+      this.started = true;
+      const ctx = this.ctx;
+      const mkLoop = (key, dest, gain = 1) => {
+        const src = ctx.createBufferSource();
+        src.buffer = this.buffers[key];
+        src.loop = true;
+        const g = ctx.createGain();
+        g.gain.value = gain;
+        src.connect(g);
+        g.connect(dest);
+        src.start(0);
+        return { src, gain: g };
+      };
+      this.loops.hum = mkLoop('hum', this.humFilter, 1);
+      this.loops.spike = mkLoop('spike', this.spikeGain, 1);
+      this.loops.amb = mkLoop('amb', this.ambGain, 1);
+      this.loops.chase = mkLoop('chase', this.chaseGain, 1);
+      this.loops.heart = mkLoop('heart', this.heartGain, 1);
+      this.loops.manila = mkLoop('manila', this.manilaGain, 1);
+    }
+    // If an intro or loop is waiting for a user gesture, start it now.
+    for (const tr of Object.values(this._tracks || {})) {
+      if (tr.wanted) {
+        tr.lastTry = -10;
+        this._tryPlayTrack(tr === this._tracks.intro ? 'intro' : 'explore');
+      }
+    }
     return true;
   }
 
@@ -742,8 +1074,9 @@ export class AudioEngine {
 
   update(dt, state) {
     if (!this.ready || !this.ctx) return;
-    const active = state.active;
     if (!this.started) return;
+    this._updateMusic(dt, state || {});
+    const active = state.active;
     const t = this.ctx.currentTime;
     const zone = state.zone || 'normal';
     const buzz = clamp(state.buzz || 0, 0, 1);
@@ -754,30 +1087,30 @@ export class AudioEngine {
     const pauseMul = paused || !active ? 0.25 : 1;
 
     // Hum.
-    let humBase = 0.15;
-    if (zone === 'blackout') humBase = 0.025;
-    else if (zone === 'manila') humBase = 0.055;
-    else if (zone === 'red') humBase = 0.12;
-    else if (zone === 'exit') humBase = 0.13;
-    const coverMul = ears ? 0.18 : 1;
-    this._set(this.humGain.gain, humBase * (1 + 1.7 * buzz) * coverMul * pauseMul, 0.09);
-    this._set(this.spikeGain.gain, buzz * 0.42 * (ears ? 0.08 : 1) * pauseMul, 0.07);
-    this._set(this.humFilter.frequency, ears ? 380 : buzz > 0.04 ? 7200 : 16000, 0.08);
-    if (this.loops.hum) this._set(this.loops.hum.src.playbackRate, 1.0 + 0.035 * buzz + 0.004 * Math.sin(t * 0.7), 0.15);
+    let humBase = 0.09;
+    if (zone === 'blackout') humBase = 0.018;
+    else if (zone === 'manila') humBase = 0.035;
+    else if (zone === 'red') humBase = 0.075;
+    else if (zone === 'exit') humBase = 0.08;
+    const coverMul = ears ? 0.14 : 1;
+    this._set(this.humGain.gain, humBase * (1 + 1.5 * buzz) * coverMul * pauseMul, 0.09);
+    this._set(this.spikeGain.gain, buzz * 0.28 * (ears ? 0.06 : 1) * pauseMul, 0.07);
+    this._set(this.humFilter.frequency, ears ? 320 : buzz > 0.04 ? 6500 : 15000, 0.08);
+    if (this.loops.hum) this._set(this.loops.hum.src.playbackRate, 1.0 + 0.03 * buzz + 0.004 * Math.sin(t * 0.7), 0.15);
 
     // Bed.
-    let ambBase = zone === 'blackout' ? 0.42 : zone === 'red' ? 0.3 : zone === 'manila' ? 0.13 : 0.24;
+    let ambBase = zone === 'blackout' ? 0.36 : zone === 'red' ? 0.27 : zone === 'manila' ? 0.1 : zone === 'normal' ? 0.2 : 0.21;
     this._set(this.ambGain.gain, ambBase * pauseMul, 0.2);
-    this._set(this.chaseGain.gain, (0.05 + 0.19 * danger) * (paused || !active ? 0 : 1) * smoothstep(0.05, 0.6, danger + 0.02), 0.25);
-    this._set(this.manilaGain.gain, (zone === 'manila' ? 0.24 : 0.0) * pauseMul, 0.3);
+    this._set(this.chaseGain.gain, (0.03 + 0.16 * danger) * (paused || !active ? 0 : 1) * smoothstep(0.06, 0.62, danger + 0.02), 0.25);
+    this._set(this.manilaGain.gain, (zone === 'manila' ? 0.22 : 0.0) * pauseMul, 0.3);
 
     // Heartbeat.
-    const heartTarget = active && !paused ? clamp((danger * 0.72 + (1 - sanity / 100) * 0.24) * (danger > 0.12 || sanity < 32 ? 1 : 0), 0, 0.62) : 0;
+    const heartTarget = active && !paused ? clamp((danger * 0.68 + (1 - sanity / 100) * 0.22) * (danger > 0.12 || sanity < 32 ? 1 : 0), 0, 0.58) : 0;
     this._set(this.heartGain.gain, heartTarget, 0.18);
     if (this.loops.heart) this._set(this.loops.heart.src.playbackRate, 0.95 + 0.55 * danger + (sanity < 30 ? 0.12 : 0), 0.3);
 
     // Occasional environmental voice / scratching.
-    if (active && !paused) {
+    if (active && !paused && state.events !== false) {
       this._eventTimer -= dt;
       if (this._eventTimer <= 0) {
         const low = sanity < 45;
