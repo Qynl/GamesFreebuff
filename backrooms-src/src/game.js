@@ -567,11 +567,8 @@ export class Game {
         if (this._mouseSkipEvent) { this._mouseSkipEvent = false; return; }
         const amt = Math.max(Math.abs(mx), Math.abs(my));
         const limit = Math.max(150, this._mouseAvg * 11);
-        if (amt > limit) {
-          this._mouseAvg = this._mouseAvg * 0.9 + Math.min(amt, 80) * 0.1;
-          return;
-        }
         this._mouseAvg = this._mouseAvg * 0.9 + Math.min(amt, 80) * 0.1;
+        if (amt > limit) return;
       }
       const k = this.settings.sensitivity * 0.00165;
       this.yaw -= mx * k;
@@ -1304,6 +1301,9 @@ export class Game {
     this.shake = 0; this.flash = 0;
     this.zoneDamp = { red: 0, blackout: 0, manila: 0 };
     this.fadeValue = 1;
+    this.fadeColor = [0, 0, 0];
+    this.flashColor = [1, 0.96, 0.86];
+    this.postDanger = 0;
     el.hud.classList.remove('hidden');
     this.state = 'playing';
     this.last = performance.now();
@@ -2094,7 +2094,7 @@ export class Game {
     this._el.lockhint.classList.add('hidden');
     if (this.cine) this.cine.setOverlay({ show: true, cam: 'REC · LEVEL 0 · 02:47 AM', cap: '', skip: true, flash: 0 });
     if (this.audio) {
-      this.audio.playHound('attack', null);
+      // The attack growl already fired from _startAttack; only add the body hit.
       this.audio.cue('impact', { gain: 0.55, rate: 1.15 });
     }
   }

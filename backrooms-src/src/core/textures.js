@@ -989,51 +989,10 @@ function makeHoundTextures(aniso) {
     ctx.fill();
   }
 
-  // Hair card: kept as a compact matted-strand sheet for any tufted detail.
-  const HW = 256;
-  const HH = 512;
-  const [hairC, hctx2] = makeCanvas(HW, HH);
-  hctx2.lineCap = 'round';
-  const rng2 = mulberry32(6661);
-  for (let i = 0; i < 70; i++) {
-    const rootX = 14 + rng2() * (HW - 28);
-    const len = HH * (0.7 + rng2() * 0.3);
-    const drift = (rng2() - 0.5) * 140;
-    hctx2.strokeStyle = `rgba(5,4,3,${0.72 + rng2() * 0.26})`;
-    hctx2.lineWidth = 3.5 + rng2() * 4.5;
-    hctx2.beginPath();
-    hctx2.moveTo(rootX, -4);
-    hctx2.bezierCurveTo(rootX + 12, len * 0.3, rootX + drift - 14, len * 0.7, rootX + drift, len);
-    hctx2.stroke();
-  }
-  for (let i = 0; i < 220; i++) {
-    const rootX = 10 + rng2() * (HW - 20);
-    const len = HH * (0.36 + rng2() * 0.62);
-    const drift = (rng2() - 0.5) * 160;
-    const shade = Math.floor(4 + rng2() * 34);
-    hctx2.strokeStyle = `rgba(${shade + 7},${shade + 4},${shade},${0.6 + rng2() * 0.4})`;
-    hctx2.lineWidth = 0.7 + rng2() * 2.0;
-    hctx2.beginPath();
-    hctx2.moveTo(rootX, -3);
-    hctx2.bezierCurveTo(rootX + 10, len * 0.28, rootX + drift - 12, len * 0.66, rootX + drift, len);
-    hctx2.stroke();
-  }
-  for (let i = 0; i < 60; i++) {
-    const rootX = 16 + rng2() * (HW - 32);
-    const len = HH * (0.3 + rng2() * 0.4);
-    const drift = (rng2() - 0.5) * 90;
-    hctx2.strokeStyle = `rgba(${84 + rng2() * 34},${78 + rng2() * 30},${66 + rng2() * 24},${0.2 + rng2() * 0.24})`;
-    hctx2.lineWidth = 0.6 + rng2() * 0.8;
-    hctx2.beginPath();
-    hctx2.moveTo(rootX, 0);
-    hctx2.quadraticCurveTo(rootX + drift * 0.4, len * 0.5, rootX + drift, len);
-    hctx2.stroke();
-  }
   return {
     skinAlbedo: canvasTexture(c, { srgb: true, aniso }),
     skinNormal: canvasTexture(heightToNormalFromCanvas(grayCanvas(hgt, W, W)), { aniso }),
     skinRough: canvasTexture(rc, { aniso }),
-    hairCard: canvasTexture(hairC, { srgb: true, repeat: false, aniso }),
   };
 }
 
