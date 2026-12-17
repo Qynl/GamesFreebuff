@@ -359,6 +359,9 @@ export class Level1Layout {
       z: (L1_EXIT_CELL.z + 0.5) * CELL,
     };
     this.landmark = { label: 'M.E.G. landmark', wallX: -22.0, wallZ: 12.0, x: -22.0, z: 13.6, lamp: { x: -22.0, z: 12.75, y: 2.55 } };
+    // Corridor cells that carry a hanging green EXIT sign; the mesh builder and
+    // the green pool-light fixtures both read this one list.
+    this.corridorSigns = { row: [10, 5, -1, -6], col: [-8, -2, 3, 7] };
   }
 
   // ---- pillars, crate stacks, collision ------------------------------------
@@ -530,9 +533,12 @@ export class Level1Layout {
       this._addExtra(hall ? hx : cx, hall ? hz : cz, hDef);
       this._addExtra(corr ? cx : hx, corr ? cz : hz, hDef);
     }
-    // Hanging green signs along the corridors.
-    for (const [x, z, rot] of [[-22, -50, 0], [-2, -50, 0], [22, -50, 0], [42, -50, 0], [46, -30, 1], [46, -8, 1], [46, 12, 1], [46, 30, 1]]) {
-      this._addExtra(x, z, { y: 2.72, mode: 4, sign: true, rot });
+    // Hanging green signs along the corridors (cells shared with l1Dress).
+    for (const cx of this.corridorSigns.row) {
+      this._addExtra((cx + 0.5) * CELL, (L1_CORRIDOR_ROW_Z + 0.5) * CELL, { y: 2.72, mode: 4, sign: true, rot: 0 });
+    }
+    for (const cz of this.corridorSigns.col) {
+      this._addExtra((L1_CORRIDOR_COL_X + 0.5) * CELL, (cz + 0.5) * CELL, { y: 2.72, mode: 4, sign: true, rot: 1 });
     }
     // Sign over the Base Alpha door, corridor side.
     this._addExtra(45.55, 2.0, { y: 2.62, mode: 4, sign: true, rot: 1 });
@@ -664,11 +670,6 @@ export class Level1Layout {
     return { strength: clamp(1 - d / span), steps: d, near: hall ? d <= 2 : d <= 3, target: hall ? 'exit-door' : 'level2' };
   }
 
-  describeCell(cx, cz) {
-    const type = this.cellType(cx, cz);
-    return { cx, cz, type, zone: L1_ZONE_NAMES[type] || type, idx: undefined };
-  }
-
   _buildDebugSpots() {
     const rooms = Object.fromEntries(this.rooms.map((r) => [r.type, r]));
     const sp = {};
@@ -689,10 +690,6 @@ export class Level1Layout {
     this.debugSpots = sp;
   }
 
-  // Every door cell / sign position the chunk builder needs, for convenience.
-  doorList() {
-    return this.doors;
-  }
 }
 
 export function createLevel1(seed) {

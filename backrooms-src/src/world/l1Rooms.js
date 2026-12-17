@@ -125,7 +125,9 @@ function buildRubberRoom(buckets, c, cx, cz) {
       B.push(boxGeo(0.045, 0.78, 0.86, minX, y, zz, C.rubber));
       if (zz > c.z - 1.2 && zz < c.z + 0.8) B.push(boxGeo(0.045, 0.78, 0.86, maxX, y, zz, C.rubber));
     }
-    for (const xx of [1.3, 2.5, 5.4, 6.8]) {
+    // North wall and the open stretches of the south wall. The doorway on the
+    // south wall sits at x 1.25–2.75, so no pad may cross that span.
+    for (const xx of [0.5, 4.2, 5.4, 6.8]) {
       B.push(boxGeo(0.86, 0.78, 0.045, xx, y, minZ, C.rubber));
       B.push(boxGeo(0.86, 0.78, 0.045, xx, y, maxZ, C.rubber));
     }

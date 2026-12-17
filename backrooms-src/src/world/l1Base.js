@@ -99,7 +99,6 @@ export function buildBaseAlpha1(buckets, world, cx, cz) {
     D.push(boxGeo(0.5, 0.36, 0.72, 49.2, 0.18, -1.2, C.wood, 0.04));
     D.push(boxGeo(0.46, 0.03, 0.68, 49.2, 0.37, -1.2, C.woodBatten, 0.04));
   }
-  void WALL_H;
 }
 
 // ---- Level 2 service passage (exit2 cells at x 44..48, z 32..40) ----------
@@ -206,5 +205,4 @@ export function buildExit2(buckets, world, cx, cz) {
   buckets.decals.push(decalGeo(4, 2.0, 0.36, 46.0, 0.018, 39.45, 0, [1, 1, 1], { floor: true }));
   buckets.decals.push(decalGeo(5, 0.85, 0.48, 46.0, 0.018, 37.4, Math.PI / 2, [0.78, 0.9, 0.9], { floor: true }));
   buckets.decals.push(decalGeo(4, 1.6, 0.3, 46.0, 2.55, 35.9, 0, [1, 1, 1]));
-  void D;
 }

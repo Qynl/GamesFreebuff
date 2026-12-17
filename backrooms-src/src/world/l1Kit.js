@@ -80,10 +80,6 @@ export function makeBuckets1() {
   };
 }
 
-export function chunkOf(x, z) {
-  return { cx: Math.floor(x / CHUNK), cz: Math.floor(z / CHUNK) };
-}
-
 export function ownedBy(x, z, cx, cz) {
   return Math.floor(x / CHUNK) === cx && Math.floor(z / CHUNK) === cz;
 }
@@ -145,14 +141,6 @@ export function pipeGeo(axis, x, y, z, len, r, color, seg = 8) {
 
 export function sphereGeo(r, x, y, z, color, seg = 8) {
   const g = new THREE.SphereGeometry(r, seg, Math.max(4, seg - 2));
-  g.translate(x, y, z);
-  return setGeoColor(g, color);
-}
-
-export function planeGeo(w, h, x, y, z, yaw, color, pitch = 0) {
-  const g = new THREE.PlaneGeometry(w, h);
-  if (pitch) g.rotateX(pitch);
-  if (yaw) g.rotateY(yaw);
   g.translate(x, y, z);
   return setGeoColor(g, color);
 }

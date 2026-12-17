@@ -201,7 +201,6 @@ export class Game {
     this.flickerDark = 0;
     this.crateTimer = 3;
     this._enterFx = 0;
-    this._flickWarn = '';
     this._spikeWarn = '';
 
     // Input / pointer lock.
@@ -372,7 +371,7 @@ export class Game {
   }
 
   async buildSession(seed, levelId = 'level0', onProgress = () => {}) {
-    const entry = getLevelEntry(levelId) || getLevelEntry('level0');
+    const entry = getLevelEntry(levelId);
     if (!entry || !entry.available) throw new Error(`Level registry has no playable ${levelId} entry.`);
     const layout = createLevel(levelId, seed);
     if (!layout) throw new Error(`Could not create ${levelId} layout.`);
@@ -898,7 +897,6 @@ export class Game {
     this.flickerDark = 0;
     this.crateTimer = 2.5;
     this._enterFx = 0;
-    this._flickWarn = '';
     this._spikeWarn = '';
     if (this.shades) this.shades.reset();
     this.simZone = 'normal'; this.postDanger = 0; this.eyelockGlow = 0;
@@ -1004,13 +1002,23 @@ export class Game {
     this.run = run;
     this.resetSystems();
     this.items.syncFromRun(run);
+    // Restore crate state (0 gone, 1 closed, 2 opened) saved in Level 1.
+    if (l1 && Array.isArray(saved.crates) && Array.isArray(this.layout.crates)) {
+      saved.crates.forEach((v, i) => {
+        const c = this.layout.crates[i];
+        if (!c) return;
+        c.opened = v === 2;
+        c.active = v === 1 || v === 2;
+      });
+      if (this.layout._refreshCrateProps) this.layout._refreshCrateProps();
+    }
     this.items.syncCrates();
     this._el['toasts'].textContent = '';
 
     const cp = run.checkpoint;
     this._placePlayerAt(cp.x, cp.z, cp.yaw ?? 0);
     if (l1) {
-      this.flicker.timer = 13 + Math.random() * 6;
+      this.flicker.cooldown = 13 + Math.random() * 6;
       this.crateTimer = 1.5;
     } else {
       this.houndTriggered = true;
@@ -1083,6 +1091,9 @@ export class Game {
       time: Math.round(run.time),
       cratesOpened: run.cratesOpened || 0,
       flickers: run.flickers || 0,
+      crates: Array.isArray(this.layout && this.layout.crates)
+        ? this.layout.crates.map((c) => (c.opened ? 2 : c.active ? 1 : 0))
+        : undefined,
       checkpoint: { ...run.checkpoint, level: run.checkpoint.level || run.level || 'level0' },
       savedAt: Date.now(),
     };
@@ -2025,7 +2036,7 @@ export class Game {
     }
 
     // ---- Level 1 exit to Level 2: walk into the service passage threshold ----
-    if (l1 && ex && ex.type === 'level2' && zone === 'exit2' && !(run.exitLock > 0)) {
+    if (l1 && ex && ex.type === 'level2' && zone === 'exit2') {
       const td = Math.hypot(this.player.x - ex.x, this.player.z - ex.z);
       if (td < 1.75) { this.finishLevel1(); return; }
     }
@@ -2112,9 +2123,6 @@ export class Game {
   updateFlicker(dt, zone, run) {
     const f = this.flicker;
     const inBase = zone === 'base';
-    if (run.exitLock > 0) {
-      run.exitLock = Math.max(0, run.exitLock - dt);
-    }
     switch (f.phase) {
       case 'idle': {
         f.dark = 0;
@@ -2124,7 +2132,6 @@ export class Game {
             f.phase = 'warn';
             f.timer = 4.2;
             f.cue1 = false;
-            this._flickWarn = '';
             this.audio.playWhoosh(0.45);
             this.toast('THE LIGHTS STUTTER — FLICKERING INCOMING. FIND A GREEN EXIT SIGN. DO NOT RUN.', { kind: 'warn', duration: 4200 });
           }
@@ -2134,9 +2141,16 @@ export class Game {
         break;
       }
       case 'warn': {
+        // Base Alpha's lamps never fail: a Flickering that starts outside is cut
+        // short the moment you get inside.
+        if (inBase) {
+          f.phase = 'idle'; f.dark = 0; f.cue1 = false;
+          f.cooldown = 9 + Math.random() * 5;
+          break;
+        }
         f.timer -= dt;
         const k = clamp(1 - f.timer / 4.2, 0, 1);
-        // Escalating light stutter; buzz rises, panels flicker (world reads uBlackout only).
+        // Escalating light stutter; the panels dim harder as the timer runs out.
         f.dark = k * 0.22 * (Math.sin(this.time * (9 + k * 22)) > 0 ? 0.4 + 0.6 * k : 0.15 + 0.5 * k);
         if (k > 0.45 && !f.cue1) {
           f.cue1 = true;
@@ -2238,7 +2252,7 @@ export class Game {
     const px = this.player.x, pz = this.player.z;
     const spots = layout.crates.filter((c) => !c.active);
     if (!spots.length) return;
-    // Shuffle deterministically with Math.random for variety between flickers.
+    // Shuffle with Math.random for variety between flickers.
     for (let i = spots.length - 1; i > 0; i--) {
       const j = Math.floor(Math.random() * (i + 1));
       [spots[i], spots[j]] = [spots[j], spots[i]];
@@ -3056,7 +3070,7 @@ export class Game {
         sub = `LIGHTS FAILING — ${Math.max(0, fk.timer).toFixed(1)} SEC`;
         fill = clamp(1 - fk.timer / 4.2, 0, 1) * 0.5;
       } else if (fk.phase === 'dark') {
-        warn = zone === 'hall' ? 'BLACKOUT — NO LIGHT · NO RUNNING' : 'BLACKOUT — THE CORRIDORS HOLD';
+        warn = zone === 'hall' ? 'BLACKOUT — NO LIGHT · NO RUNNING' : zone === 'base' ? 'BLACKOUT OUTSIDE — THE LAMPS HOLD HERE' : 'BLACKOUT — THE CORRIDORS HOLD';
         sub = `DARK — ${Math.max(0, fk.timer).toFixed(1)} SEC`;
         fill = 1;
         safe = false;

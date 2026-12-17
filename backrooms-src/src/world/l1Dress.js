@@ -219,9 +219,11 @@ export function buildCorridorDressing1(buckets, world, cx, cz) {
         buckets.metal.push(pipeGeo('z', mx + side * wallOut, 1.86, mz, CELL, 0.032, pcol, 6));
         for (const sz of [-1.3, 1.3]) buckets.metal.push(boxGeo(0.08, 0.1, 0.06, mx + side * (wallOut + 0.05), 1.86, mz + sz, C.steelDark));
       }
-      // Hanging green signs at fixed corridor cells (also the green pool lights).
-      const hangRow = !alongX ? false : [10, 5, -1, -6].includes(ccx);
-      const hangCol = alongX ? false : [-2, 3, 7].includes(ccz);
+      // Hanging green signs at the corridor cells listed by the layout (the
+      // same list also places their green pool-light fixtures).
+      const signs = layout.corridorSigns || { row: [10, 5, -1, -6], col: [-8, -2, 3, 7] };
+      const hangRow = !alongX ? false : signs.row.includes(ccx);
+      const hangCol = alongX ? false : signs.col.includes(ccz);
       if (hangRow || hangCol) {
         const y = 2.72;
         addExitSignMesh(buckets, mx, y, mz, alongX ? 'x' : 'z');
@@ -340,10 +342,4 @@ export function buildFixtureMeshes1(buckets, panels, world, fixtures) {
   }
 }
 
-// Green light strips / sign face helpers used by furniture (base, exit2).
-export function faceQuadsAround(buckets, kind, k, i, sign, idx, w, h, along, y, color) {
-  const p = facePoint(kind, k, i, sign, along, y, 0.012);
-  const yaw = kind === 'v' ? (sign > 0 ? Math.PI / 2 : -Math.PI / 2) : (sign > 0 ? 0 : Math.PI);
-  buckets.decals.push(decalGeo(idx, w, h, p.x, p.y, p.z, yaw, color));
-}
 
