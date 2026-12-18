@@ -113,6 +113,7 @@ export class AudioEngine {
       ['Laying damp carpet', () => this._makeFootsteps()],
       ['Distant throat sounds', () => this._makeHoundSounds()],
       ['Tuning the dread', () => this._makeMisc()],
+      ['Pressurising Level 2\u2019s pipes', () => this._makeLevel2()],
       ['Scoring the dark', () => this._makeCinema()],
     ];
     for (const [label, fn] of steps) {
@@ -178,6 +179,9 @@ export class AudioEngine {
     this.manilaGain = ctx.createGain();
     this.manilaGain.gain.value = 0;
     this.manilaGain.connect(this.master);
+    this.l2Gain = ctx.createGain();
+    this.l2Gain.gain.value = 0;
+    this.l2Gain.connect(this.master);
     this.whisperTap = ctx.createGain();
     this.whisperTap.gain.value = 1;
     this.whisperTap.connect(this.sfxBus);
@@ -528,6 +532,65 @@ export class AudioEngine {
     }
   }
 
+  // ---- Level 2: pipes, steam and metal --------------------------------------
+
+  _makeLevel2() {
+    const ctx = this.ctx;
+    const sr = ctx.sampleRate;
+    // Low pipe rumble loop (4 s, loopable): distant pumps and water in pipes.
+    {
+      const rng = mulberry32(5101);
+      const lp1 = { v: 0 };
+      const lp2 = { v: 0 };
+      this.buffers.l2Rumble = makeBuffer(ctx, 4.0, (t) => {
+        lp1.in = rng() * 2 - 1;
+        lp2.in = rng() * 2 - 1;
+        const low = onePoleLP(lp1, 90, sr) * 2.6;
+        const mid = onePoleLP(lp2, 260, sr) * 0.9;
+        const am = 0.72 + 0.18 * Math.sin(TAU * 0.5 * t) + 0.1 * Math.sin(TAU * 1.25 * t + 1.3);
+        const drone = Math.sin(TAU * 50 * t) * 0.22 + Math.sin(TAU * 75 * t + 0.4) * 0.1;
+        return (low + mid + drone) * am;
+      }, { peak: 0.8, loopable: true, seam: 0.4 });
+    }
+    // Warning hiss before a steam burst.
+    {
+      const rng = mulberry32(5203);
+      const hp = { v: 0 };
+      this.buffers.steamWarn = makeBuffer(ctx, 1.0, (t, _i, _s, len) => {
+        const n = t / (len / sr);
+        const env = smoothstep(0, 0.12, n) * (0.65 + 0.35 * n) * (1 - smoothstep(0.9, 1, n));
+        const w = rng() * 2 - 1;
+        hp.in = w;
+        const hi = w - onePoleLP(hp, 2400, sr);
+        return hi * env * (0.8 + 0.2 * Math.sin(TAU * 31 * t));
+      }, { peak: 0.6 });
+    }
+    // Steam burst: pressure blow-off roar.
+    {
+      const rng = mulberry32(5307);
+      const lp = { v: 0 };
+      this.buffers.steamBurst = makeBuffer(ctx, 1.8, (t, _i, _s, len) => {
+        const n = t / (len / sr);
+        const env = smoothstep(0, 0.05, n) * (1 - smoothstep(0.55, 1, n)) * (0.85 + 0.15 * Math.sin(TAU * 19 * t));
+        const w = rng() * 2 - 1;
+        lp.in = w;
+        const body = (w - onePoleLP(lp, 900, sr)) * 0.9 + onePoleLP(lp, 3200, sr) * 0.35;
+        return body * env;
+      }, { peak: 0.85 });
+    }
+    // Metal clank / pipe knock somewhere in the tunnels.
+    {
+      const rng = mulberry32(5401);
+      this.buffers.clank = makeBuffer(ctx, 1.1, (t) => {
+        const env = Math.exp(-t * 6.5);
+        const ring = Math.sin(TAU * 392 * t) * 0.5 + Math.sin(TAU * 587 * t + 0.4) * 0.3 + Math.sin(TAU * 931 * t + 1.1) * 0.18 + Math.sin(TAU * 1476 * t) * 0.1;
+        const hit = (rng() * 2 - 1) * Math.exp(-t * 90) * 0.7;
+        const thud = Math.sin(TAU * 118 * t) * Math.exp(-t * 26) * 0.6;
+        return (ring * env * 0.7 + hit + thud) * smoothstep(0, 0.002, t);
+      }, { peak: 0.65 });
+    }
+  }
+
   // ---- cutscene cue buffers --------------------------------------------------
 
   _makeCinema() {
@@ -785,6 +848,9 @@ export class AudioEngine {
           else if (zone === 'wet') { g *= 0.92; filterTarget = 11000; }
           else if (zone === 'storage') { g *= 0.9; filterTarget = 10000; }
           else if (zone === 'exit') { g *= 1.0; filterTarget = 15000; }
+          else if (zone === 'brownout') { g *= 0.86; filterTarget = 7600; }
+          else if (zone === 'hot' || zone === 'pump') { g *= 0.92; filterTarget = 11000; }
+          else if (zone === 'camp') { g *= 0.8; filterTarget = 9000; }
           if (danger > 0.55 && filterTarget > 12000) filterTarget = 18000;
         } else if (mode === 'pause') {
           g = 0.34; filterTarget = 1100;
@@ -881,6 +947,7 @@ export class AudioEngine {
       this.loops.chase = mkLoop('chase', this.chaseGain, 1);
       this.loops.heart = mkLoop('heart', this.heartGain, 1);
       this.loops.manila = mkLoop('manila', this.manilaGain, 1);
+      this.loops.l2 = mkLoop('l2Rumble', this.l2Gain, 1);
     }
     // If an intro or loop is waiting for a user gesture, start it now.
     for (const tr of Object.values(this._tracks || {})) {
@@ -1015,6 +1082,21 @@ export class AudioEngine {
     this.playBuffer(this.buffers.drip, { gain, rate: 0.85 + Math.random() * 0.3, pan, reverb: 0.45 });
   }
 
+  playSteamWarn(pan = 0, gain = 0.5) {
+    if (!this.ready) return;
+    this.playBuffer(this.buffers.steamWarn, { gain, rate: 0.95 + Math.random() * 0.1, pan, reverb: 0.25 });
+  }
+
+  playSteamBurst(pan = 0, gain = 0.75) {
+    if (!this.ready) return;
+    this.playBuffer(this.buffers.steamBurst, { gain, rate: 0.92 + Math.random() * 0.16, pan, reverb: 0.3 });
+  }
+
+  playClank(pan = 0, gain = 0.4) {
+    if (!this.ready) return;
+    this.playBuffer(this.buffers.clank, { gain, rate: 0.8 + Math.random() * 0.45, pan, reverb: 0.4 });
+  }
+
   // ---- Hound ----------------------------------------------------------------
 
   playHound(kind, position = null, opts = {}) {
@@ -1107,6 +1189,7 @@ export class AudioEngine {
     const sanity = clamp(state.sanity ?? 100, 0, 100);
     const paused = !!state.paused;
     const pauseMul = paused || !active ? 0.25 : 1;
+    const l2 = state.level === 'level2';
 
     // Hum.
     let humBase = 0.09;
@@ -1119,6 +1202,10 @@ export class AudioEngine {
     else if (zone === 'corridor' || zone === 'office' || zone === 'rubber' || zone === 'brick' || zone === 'infirmary' || zone === 'art') humBase = 0.06;
     else if (zone === 'exit2') humBase = 0.055;
     else if (zone === 'hall') humBase = 0.095;
+    if (l2) {
+      const H = { arrival: 0.07, tunnel: 0.07, junction: 0.07, brick: 0.065, hot: 0.05, pump: 0.085, cool: 0.08, brownout: 0.022, storage: 0.07, control: 0.09, camp: 0.032, tram: 0.06, exit3: 0.05 };
+      humBase = H[zone] ?? 0.07;
+    }
     const coverMul = ears ? 0.14 : 1;
     this._set(this.humGain.gain, humBase * (1 + 1.5 * buzz) * coverMul * pauseMul, 0.09);
     this._set(this.spikeGain.gain, buzz * 0.28 * (ears ? 0.06 : 1) * pauseMul, 0.07);
@@ -1131,7 +1218,13 @@ export class AudioEngine {
     else if (zone === 'corridor' || zone === 'office' || zone === 'rubber' || zone === 'brick' || zone === 'infirmary' || zone === 'art') ambBase = 0.17;
     else if (zone === 'hall') ambBase = 0.24;
     else if (zone === 'exit2') ambBase = 0.26;
+    if (l2) {
+      const A = { arrival: 0.2, tunnel: 0.2, junction: 0.2, brick: 0.22, hot: 0.32, pump: 0.3, cool: 0.3, brownout: 0.16, storage: 0.18, control: 0.14, camp: 0.2, tram: 0.26, exit3: 0.22 };
+      ambBase = A[zone] ?? 0.2;
+    }
     this._set(this.ambGain.gain, ambBase * pauseMul, 0.2);
+    const l2Bed = l2 ? (zone === 'hot' || zone === 'pump' ? 0.55 : zone === 'cool' ? 0.42 : zone === 'brownout' || zone === 'control' ? 0.2 : zone === 'camp' ? 0.1 : 0.34) : 0;
+    this._set(this.l2Gain.gain, l2Bed * pauseMul, 0.35);
     this._set(this.chaseGain.gain, (0.03 + 0.16 * danger) * (paused || !active ? 0 : 1) * smoothstep(0.06, 0.62, danger + 0.02), 0.25);
     this._set(this.manilaGain.gain, (zone === 'manila' ? 0.22 : zone === 'base' ? 0.16 : 0.0) * pauseMul, 0.3);
 
@@ -1147,7 +1240,13 @@ export class AudioEngine {
         const low = sanity < 45;
         const r = Math.random();
         const pan = (Math.random() - 0.5) * 1.6;
-        if (low && r < 0.42) this.playWhisper(pan, 0.28 + (1 - sanity / 100) * 0.2);
+        if (l2) {
+          if (r < 0.34) this.playClank(pan, 0.3 + Math.random() * 0.14);
+          else if (r < 0.58) this.playSteamWarn(pan, 0.14 + Math.random() * 0.1);
+          else if (r < 0.82) this.playDrip(pan, 0.3);
+          else this.playCreak(pan, 0.3);
+          this._eventTimer = 7 + Math.random() * 8;
+        } else if (low && r < 0.42) this.playWhisper(pan, 0.28 + (1 - sanity / 100) * 0.2);
         else if (r < 0.58) this.playScratch(pan, 0.3);
         else if ((zone === 'blackout' || zone === 'hall' || zone === 'exit2' || zone === 'corridor') && r < 0.8) this.playDrip(pan, 0.3);
         else this.playCreak(pan, 0.34);

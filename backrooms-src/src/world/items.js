@@ -64,8 +64,12 @@ export class ItemManager {
   _buildCrates() {
     const crates = this.layout.crates;
     if (!crates || !crates.length) return;
-    const crateTex = this.textures.level1 && this.textures.level1.crate;
-    this._crateMat = new THREE.MeshStandardMaterial({ map: crateTex || null, color: crateTex ? 0xffffff : 0x8d7045, roughness: 0.86, metalness: 0.0, envMapIntensity: 0.25 });
+    // Level 2 has its own crate texture (rusty tool chests, not L1's wood).
+    const l2 = this.layout.id === 'level2';
+    const crateTex = l2
+      ? (this.textures.level2 && this.textures.level2.crate)
+      : (this.textures.level1 && this.textures.level1.crate);
+    this._crateMat = new THREE.MeshStandardMaterial({ map: crateTex || null, color: crateTex ? 0xffffff : (l2 ? 0x53604f : 0x8d7045), roughness: 0.86, metalness: 0.0, envMapIntensity: 0.25 });
     this._crateLidMat = new THREE.MeshStandardMaterial({ map: crateTex || null, color: crateTex ? 0xf2e6cf : 0x7d6038, roughness: 0.86, metalness: 0.0, envMapIntensity: 0.25 });
     this._crateInnerMat = new THREE.MeshStandardMaterial({ color: 0x2b2213, roughness: 0.95, metalness: 0.0 });
     this._crateStrawMat = new THREE.MeshStandardMaterial({ color: 0xa08a55, roughness: 0.95, metalness: 0.0 });

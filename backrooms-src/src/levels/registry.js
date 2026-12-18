@@ -1,9 +1,10 @@
 import { createLevel0 } from './level0.js';
 import { createLevel1 } from './level1.js';
+import { createLevel2 } from './level2.js';
 
-// The engine loads levels through this registry. Adding Level 1 later means
-// adding one module here; streaming, collision, lighting, HUD, notes, audio and
-// entity rules are all driven by the level object.
+// The engine loads levels through this registry. Streaming, collision,
+// lighting, HUD, notes, audio and entity rules are all driven by the level
+// object.
 export const LEVELS = [
   {
     id: 'level0',
@@ -27,7 +28,16 @@ export const LEVELS = [
     id: 'level2',
     number: 2,
     name: 'Abandoned Utility Halls',
-    alias: 'Unmapped',
+    alias: 'Pipe Dreams',
+    tagline: 'Hot pipes, dead machinery and the road to Level 3',
+    available: true,
+    create: (seed) => createLevel2(seed),
+  },
+  {
+    id: 'level3',
+    number: 3,
+    name: 'Electrical Station',
+    alias: 'Power Station',
     tagline: 'Registered — not yet mapped',
     available: false,
     create: null,

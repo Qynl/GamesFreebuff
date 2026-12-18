@@ -5,6 +5,7 @@ import {
 } from '../levels/level0.js';
 import { buildChunkGroup } from './chunkBuilder.js';
 import { buildChunkGroup1 } from './chunkBuilder1.js';
+import { buildChunkGroup2 } from './chunkBuilder2.js';
 import { clamp, damp, lerp, flickerValue, hash2, smoothstep, TAU } from '../core/utils.js';
 
 const PANEL_VERT = /* glsl */ `
@@ -370,6 +371,246 @@ const L1_ATMOS = {
   },
 };
 
+// ---- Level 2 shaders and atmosphere ---------------------------------------
+
+const L2_PANEL_VERT = /* glsl */ `
+  attribute float aSeed;
+  attribute float aMode;
+  attribute float aRot;
+  attribute float aHang;
+  varying vec2 vUv;
+  varying float vSeed;
+  varying float vMode;
+  varying float vRot;
+  varying float vHang;
+  void main() {
+    vUv = uv;
+    vSeed = aSeed;
+    vMode = aMode;
+    vRot = aRot;
+    vHang = aHang;
+    gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+  }
+`;
+
+// Level 2 fixture modes: 0 dead, 1 cold white, 2 failing cold white,
+// 3 warm orange, 4 cool blue-white (vent passages), 5 violet emergency
+// (brownouts), 6 red exit lamp. Hanging fixtures draw a round bulb halo.
+const L2_PANEL_FRAG = /* glsl */ `
+  uniform float uTime;
+  varying vec2 vUv;
+  varying float vSeed;
+  varying float vMode;
+  varying float vRot;
+  varying float vHang;
+  float hash(float n) { return fract(sin(n) * 43758.5453123); }
+  float stutter(float seed, float t) {
+    float x = t * 7.1 + seed * 29.0;
+    float a = hash(floor(x) + seed * 91.7 + 3.0);
+    float b = hash(floor(x * 0.37) + seed * 17.3 + 9.0);
+    if (b < 0.34) return a > 0.8 ? 0.98 : 0.05;
+    return 0.9 + 0.1 * sin(t * 31.0 + seed * 13.0);
+  }
+  void main() {
+    float dead = 0.0;
+    vec3 col = vec3(0.0);
+    float b = 1.0;
+    vec3 tint = vec3(0.84, 0.95, 0.93);
+    if (vMode < 0.5) { dead = 1.0; }
+    else if (vMode < 1.5) {
+      tint = vec3(0.84, 0.95, 0.93);
+      b = 0.94 + 0.04 * sin(uTime * 2.4 + vSeed * 14.0) + 0.02 * sin(uTime * 41.0 + vSeed * 30.0);
+    } else if (vMode < 2.5) {
+      tint = vec3(0.82, 0.94, 0.92);
+      b = max(0.04, stutter(vSeed, uTime));
+    } else if (vMode < 3.5) {
+      tint = vec3(1.0, 0.62, 0.26);
+      b = 0.92 + 0.08 * sin(uTime * 5.4 + vSeed * 11.0);
+    } else if (vMode < 4.5) {
+      tint = vec3(0.62, 0.82, 1.0);
+      b = 0.9 + 0.08 * sin(uTime * 1.9 + vSeed * 8.0);
+    } else if (vMode < 5.5) {
+      tint = vec3(0.62, 0.4, 1.0);
+      b = 0.62 + 0.3 * (0.5 + 0.5 * sin(uTime * 2.2 + vSeed * 21.0));
+    } else {
+      tint = vec3(1.0, 0.36, 0.16);
+      b = 0.86 + 0.1 * sin(uTime * 3.4 + vSeed * 9.0);
+    }
+    if (vHang > 0.5) {
+      float r = length((vUv - vec2(0.5)) * vec2(2.4, 1.0));
+      float core = exp(-r * r * 5.5);
+      float halo = exp(-r * r * 1.6) * 0.35;
+      if (dead > 0.5) col = vec3(0.08, 0.075, 0.065) * (0.5 + core);
+      else col = tint * (core * 2.4 + halo) * b + vec3(0.08, 0.06, 0.04);
+      gl_FragColor = vec4(col, 1.0);
+      return;
+    }
+    vec2 p = vRot < 0.5 ? vUv : vec2(vUv.y, 1.0 - vUv.x);
+    float a1 = (p.y - 0.3) / 0.16;
+    float a2 = (p.y - 0.7) / 0.16;
+    float tubes = clamp(exp(-a1 * a1) + exp(-a2 * a2), 0.0, 1.0);
+    float ends = smoothstep(0.0, 0.07, p.x) * smoothstep(1.0, 0.93, p.x);
+    float grime = 0.82 + 0.18 * sin(p.x * 11.0 + vSeed * 20.0) * sin(p.y * 7.0 + vSeed * 13.0);
+    if (dead > 0.5) {
+      col = vec3(0.13, 0.12, 0.1) * (0.5 + 0.5 * tubes) * ends * grime + vec3(0.03, 0.03, 0.028);
+    } else {
+      col = vec3(0.05, 0.045, 0.035) + tint * (tubes * 2.3 + 0.12) * ends * grime * b;
+      col += tint * 0.25 * b * smoothstep(0.0, 0.25, tubes) * ends;
+    }
+    gl_FragColor = vec4(col, 1.0);
+  }
+`;
+
+const STEAM_VERT = /* glsl */ `
+  attribute float aSeed;
+  attribute float aPeriod;
+  attribute float aPhase;
+  attribute float aOn;
+  attribute float aTone;
+  attribute float aAmp;
+  uniform float uTime;
+  varying vec2 vUv;
+  varying float vSeed;
+  varying float vTone;
+  varying float vAmp;
+  varying float vHarm;
+  varying float vBurst;
+  varying float vDist;
+  void main() {
+    vUv = uv;
+    vSeed = aSeed;
+    vTone = aTone;
+    vAmp = aAmp;
+    vHarm = step(0.01, aOn);
+    float burst = 0.0;
+    if (aOn > 0.01) {
+      float ph = mod(uTime + aPhase, aPeriod);
+      // The burst starts at phase 0 and runs for onTime, then dies out.
+      float env = smoothstep(0.0, 0.2, ph) * (1.0 - smoothstep(aOn, aOn + 0.4, ph));
+      // Warning hiss in the 0.85 s before the next burst.
+      float warnStart = aPeriod - 0.85;
+      float warn = smoothstep(warnStart, aPeriod, ph);
+      burst = env + warn * 0.2;
+    }
+    vBurst = burst;
+    vec4 mv = modelViewMatrix * vec4(position, 1.0);
+    vDist = -mv.z;
+    gl_Position = projectionMatrix * mv;
+  }
+`;
+
+const STEAM_FRAG = /* glsl */ `
+  uniform float uTime;
+  uniform vec3 uFogColor;
+  uniform float uFogNear;
+  uniform float uFogFar;
+  varying vec2 vUv;
+  varying float vSeed;
+  varying float vTone;
+  varying float vAmp;
+  varying float vHarm;
+  varying float vBurst;
+  varying float vDist;
+  float hash21(vec2 p) {
+    p = fract(p * vec2(123.34, 456.21));
+    p += dot(p, p + 45.32);
+    return fract(p.x * p.y);
+  }
+  float noise2(vec2 p) {
+    vec2 i = floor(p), f = fract(p);
+    f = f * f * (3.0 - 2.0 * f);
+    return mix(mix(hash21(i), hash21(i + vec2(1.0, 0.0)), f.x),
+               mix(hash21(i + vec2(0.0, 1.0)), hash21(i + vec2(1.0, 1.0)), f.x), f.y);
+  }
+  float fbm2(vec2 p) {
+    return noise2(p) * 0.58 + noise2(p * 2.1 + 4.7) * 0.28 + noise2(p * 4.3 + 9.1) * 0.14;
+  }
+  void main() {
+    if (vHarm > 0.5 && vBurst < 0.012) discard;
+    float t = uTime;
+    vec2 q = vec2(vUv.x * 1.6 - t * 0.42, vUv.y * 1.25 - t * 0.16) + vec2(vSeed * 3.7, vSeed * 1.9);
+    float n = fbm2(q * 1.4);
+    float n2 = fbm2(q * 2.9 + vec2(3.1, -t * 0.2));
+    float body = smoothstep(0.34, 0.72, n * 0.72 + n2 * 0.28);
+    float edgeU = smoothstep(0.0, 0.12, vUv.x) * smoothstep(1.0, 0.78, vUv.x);
+    float edgeV = smoothstep(0.0, 0.1, vUv.y) * smoothstep(1.0, 0.86, vUv.y);
+    float along = pow(1.0 - vUv.x * 0.55, 1.4);
+    float baseA;
+    vec3 col;
+    if (vHarm > 0.5) {
+      baseA = body * edgeU * edgeV * along * min(1.0, vBurst * 1.2);
+      col = mix(vec3(0.86, 0.9, 0.93), vec3(1.0, 0.62, 0.3), vTone * 0.5 * (1.0 - vUv.x * 0.5));
+    } else {
+      float a = body * edgeU * edgeV;
+      baseA = a * 0.34 * vAmp * (0.8 + 0.2 * sin(t * 0.9 + vSeed * 30.0));
+      col = mix(vec3(0.8, 0.87, 0.92), vec3(0.96, 0.82, 0.66), vTone * 0.5);
+    }
+    if (baseA < 0.008) discard;
+    col = mix(col, uFogColor, smoothstep(uFogNear, uFogFar, vDist) * 0.9);
+    gl_FragColor = vec4(col, clamp(baseA, 0.0, 0.86));
+  }
+`;
+
+// Level 2 atmosphere per zone. Tunnels are dim and close; hot zones burn
+// orange, vent passages are cold blue, brownouts drop to violet dark and the
+// camp and the fire exit glow amber-red.
+const L2_TUNNEL_ATMOS = {
+  fog: [0.05, 0.058, 0.054], fogNear: 4, fogFar: 34,
+  ambientColor: 0xcfd8d2, ambient: 0.38, hemi: 0.24, dust: 0.2, exposure: 1.02,
+};
+
+const L2_ATMOS = {
+  arrival: {
+    fog: [0.065, 0.068, 0.056], fogNear: 4.5, fogFar: 32,
+    ambientColor: 0xe4dcc6, ambient: 0.42, hemi: 0.28, dust: 0.24, exposure: 1.02,
+  },
+  tunnel: L2_TUNNEL_ATMOS,
+  junction: {
+    fog: [0.06, 0.066, 0.06], fogNear: 4, fogFar: 32,
+    ambientColor: 0xd8dcd2, ambient: 0.4, hemi: 0.26, dust: 0.22, exposure: 1.02,
+  },
+  brick: {
+    fog: [0.075, 0.056, 0.038], fogNear: 3.6, fogFar: 28,
+    ambientColor: 0xe8c9a0, ambient: 0.36, hemi: 0.22, dust: 0.26, exposure: 1.02,
+  },
+  hot: {
+    fog: [0.16, 0.068, 0.028], fogNear: 2.8, fogFar: 21,
+    ambientColor: 0xffa868, ambient: 0.44, hemi: 0.3, dust: 0.24, exposure: 1.04,
+  },
+  pump: {
+    fog: [0.145, 0.075, 0.036], fogNear: 3, fogFar: 21,
+    ambientColor: 0xffb070, ambient: 0.46, hemi: 0.3, dust: 0.26, exposure: 1.04,
+  },
+  cool: {
+    fog: [0.028, 0.068, 0.095], fogNear: 4, fogFar: 36,
+    ambientColor: 0x9fc8ee, ambient: 0.44, hemi: 0.32, dust: 0.26, exposure: 1.02,
+  },
+  brownout: {
+    fog: [0.022, 0.018, 0.052], fogNear: 2.6, fogFar: 20,
+    ambientColor: 0x8f74dc, ambient: 0.32, hemi: 0.18, dust: 0.12, exposure: 1.06,
+  },
+  storage: {
+    fog: [0.052, 0.046, 0.032], fogNear: 4, fogFar: 30,
+    ambientColor: 0xe6d2b0, ambient: 0.42, hemi: 0.26, dust: 0.22, exposure: 1.02,
+  },
+  control: {
+    fog: [0.024, 0.044, 0.05], fogNear: 3.5, fogFar: 26,
+    ambientColor: 0x9fd0d8, ambient: 0.42, hemi: 0.27, dust: 0.14, exposure: 1.02,
+  },
+  camp: {
+    fog: [0.09, 0.058, 0.03], fogNear: 4, fogFar: 28,
+    ambientColor: 0xffc888, ambient: 0.52, hemi: 0.34, dust: 0.3, exposure: 1.02,
+  },
+  tram: {
+    fog: [0.058, 0.042, 0.03], fogNear: 4, fogFar: 40,
+    ambientColor: 0xf0c090, ambient: 0.4, hemi: 0.25, dust: 0.26, exposure: 1.02,
+  },
+  exit3: {
+    fog: [0.13, 0.034, 0.02], fogNear: 3.2, fogFar: 26,
+    ambientColor: 0xff7a48, ambient: 0.48, hemi: 0.28, dust: 0.16, exposure: 1.04,
+  },
+};
+
 const LIGHT_POOL_SIZE = 6;
 
 export class World {
@@ -392,9 +633,10 @@ export class World {
     this.breachMesh = null;
     this.breachSurge = 0;
     this.levelId = layout.id || 'level0';
-    this.atmos = this.levelId === 'level1' ? L1_ATMOS : ZONE_ATMOS;
+    this.atmos = this.levelId === 'level1' ? L1_ATMOS : this.levelId === 'level2' ? L2_ATMOS : ZONE_ATMOS;
     this.currentZone = layout.initialZone || 'spawn';
-    const startAtmos = this.atmos[this.currentZone] || this.atmos[this.levelId === 'level1' ? 'hall' : 'spawn'];
+    const startAtmos = this.atmos[this.currentZone]
+      || this.atmos[this.levelId === 'level1' ? 'hall' : this.levelId === 'level2' ? 'tunnel' : 'spawn'];
     this._zoneMix = { ...startAtmos, fog: [...startAtmos.fog] };
     this.fogScale = this.viewRadius >= 3 ? 1 : 0.72;
     this.buzz = 0;
@@ -473,9 +715,75 @@ export class World {
     this.materials = { floor, wall, brick, ceil, detail, metal, decals, puddle, panels, mist, exitSign, flag, bulb };
   }
 
+  _buildL2Materials() {
+    const t = this.textures.level2;
+    const std = (opts) => new THREE.MeshStandardMaterial(opts);
+    const floor = std({
+      map: t.floor.map, normalMap: t.floor.normalMap, roughnessMap: t.floor.roughnessMap,
+      roughness: 1.0, metalness: 0.0, vertexColors: true,
+      normalScale: new THREE.Vector2(0.95, 0.95), envMapIntensity: 0.5,
+    });
+    const wall = std({
+      map: t.wall.map, normalMap: t.wall.normalMap, roughnessMap: t.wall.roughnessMap,
+      roughness: 1.0, metalness: 0.0, vertexColors: true,
+      normalScale: new THREE.Vector2(0.9, 0.9), envMapIntensity: 0.3,
+    });
+    const brick = std({
+      map: t.brick.map, normalMap: t.brick.normalMap, roughnessMap: t.brick.roughnessMap,
+      roughness: 1.0, metalness: 0.0, vertexColors: true,
+      normalScale: new THREE.Vector2(0.9, 0.9), envMapIntensity: 0.22,
+    });
+    const ceil = std({
+      map: t.ceiling.map, normalMap: t.ceiling.normalMap, roughnessMap: t.ceiling.roughnessMap,
+      roughness: 1.0, metalness: 0.0, vertexColors: true,
+      normalScale: new THREE.Vector2(0.8, 0.8), envMapIntensity: 0.2,
+    });
+    const detail = std({ vertexColors: true, roughness: 0.8, metalness: 0.05, envMapIntensity: 0.35 });
+    const metal = std({ vertexColors: true, roughness: 0.48, metalness: 0.55, envMapIntensity: 0.75 });
+    const decals = std({
+      map: t.signs, transparent: true, depthWrite: false, vertexColors: true,
+      roughness: 0.92, metalness: 0.0, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2,
+      alphaTest: 0.02,
+    });
+    const puddle = new THREE.MeshPhysicalMaterial({
+      color: 0x0e1315, roughness: 0.08, metalness: 0.0, clearcoat: 0.75, clearcoatRoughness: 0.1,
+      transparent: true, opacity: 0.42, depthWrite: false, envMapIntensity: 0.55,
+      polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3,
+    });
+    const board = std({ map: t.board, roughness: 0.9, metalness: 0.0, envMapIntensity: 0.2 });
+    const exitSign = std({
+      map: t.exitSign, emissive: 0xff7a30, emissiveMap: t.exitSign, emissiveIntensity: 1.9,
+      roughness: 0.55, metalness: 0.0,
+    });
+    const glow = new THREE.MeshBasicMaterial({ vertexColors: true });
+    const panels = new THREE.ShaderMaterial({
+      vertexShader: L2_PANEL_VERT,
+      fragmentShader: L2_PANEL_FRAG,
+      uniforms: { uTime: { value: 0 } },
+    });
+    const steam = new THREE.ShaderMaterial({
+      vertexShader: STEAM_VERT,
+      fragmentShader: STEAM_FRAG,
+      uniforms: {
+        uTime: { value: 0 },
+        uFogColor: { value: new THREE.Color(0.05, 0.058, 0.054) },
+        uFogNear: { value: 4 },
+        uFogFar: { value: 34 },
+      },
+      transparent: true,
+      depthWrite: false,
+      side: THREE.DoubleSide,
+    });
+    this.materials = { floor, wall, brick, ceil, detail, metal, decals, puddle, board, exitSign, glow, panels, steam };
+  }
+
   _buildMaterials() {
     if (this.levelId === 'level1' && this.textures.level1) {
       this._buildL1Materials();
+      return;
+    }
+    if (this.levelId === 'level2' && this.textures.level2) {
+      this._buildL2Materials();
       return;
     }
     const t = this.textures;
@@ -636,13 +944,14 @@ export class World {
 
   _buildLights() {
     const l1 = this.levelId === 'level1';
-    this.ambient = new THREE.AmbientLight(l1 ? 0xdfeaf2 : 0xfff3d4, l1 ? 0.44 : 0.54);
-    this.hemi = new THREE.HemisphereLight(l1 ? 0xdfe9f0 : 0xfff6e0, l1 ? 0x232a2e : 0x6b5c36, l1 ? 0.34 : 0.27);
+    const l2 = this.levelId === 'level2';
+    this.ambient = new THREE.AmbientLight(l1 ? 0xdfeaf2 : l2 ? 0xd6d2c4 : 0xfff3d4, l1 ? 0.44 : l2 ? 0.38 : 0.54);
+    this.hemi = new THREE.HemisphereLight(l1 ? 0xdfe9f0 : l2 ? 0xd8d0c0 : 0xfff6e0, l1 ? 0x232a2e : l2 ? 0x241c16 : 0x6b5c36, l1 ? 0.34 : l2 ? 0.24 : 0.27);
     this.scene.add(this.ambient, this.hemi);
 
     this.poolLights = [];
     for (let i = 0; i < LIGHT_POOL_SIZE; i++) {
-      const light = new THREE.PointLight(l1 ? 0xdfeef2 : 0xfff4da, 0, 16, 2);
+      const light = new THREE.PointLight(l1 ? 0xdfeef2 : l2 ? 0xffe8cc : 0xfff4da, 0, l2 ? 12 : 16, 2);
       light.castShadow = false;
       this.scene.add(light);
       this.poolLights.push(light);
@@ -667,8 +976,8 @@ export class World {
     geo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
     const mat = new THREE.PointsMaterial({
       map: this.textures.glow,
-      color: this.levelId === 'level1' ? 0xcfe0e2 : 0xfff0c8,
-      size: 0.036,
+      color: this.levelId === 'level1' ? 0xcfe0e2 : this.levelId === 'level2' ? 0xf0d6b4 : 0xfff0c8,
+      size: this.levelId === 'level2' ? 0.042 : 0.036,
       sizeAttenuation: true,
       transparent: true,
       opacity: 0.24,
@@ -719,7 +1028,9 @@ export class World {
   _buildChunk(cx, cz) {
     try {
       if (!this._hasContent(cx, cz)) return null;
-      return this.levelId === 'level1' ? buildChunkGroup1(this, cx, cz) : buildChunkGroup(this, cx, cz);
+      return this.levelId === 'level1' ? buildChunkGroup1(this, cx, cz)
+        : this.levelId === 'level2' ? buildChunkGroup2(this, cx, cz)
+          : buildChunkGroup(this, cx, cz);
     } catch (err) {
       console.error('chunk build failed', cx, cz, err);
       return null;
@@ -820,6 +1131,16 @@ export class World {
         else { light.color.setHex(0xe9f4ee); light.distance = 17; }
         continue;
       }
+      if (this.levelId === 'level2') {
+        light.position.set(f.x, (f.y ?? 2.62) - 0.24, f.z);
+        if (f.mode === 1 || f.mode === 2) { light.color.setHex(0xd8efe8); light.distance = 10.5; }
+        else if (f.mode === 3) { light.color.setHex(0xffb060); light.distance = 11; }
+        else if (f.mode === 4) { light.color.setHex(0x9fc8ff); light.distance = 10.5; }
+        else if (f.mode === 5) { light.color.setHex(0x8f6cff); light.distance = 9; }
+        else if (f.mode === 6) { light.color.setHex(0xff5a2a); light.distance = 8.5; }
+        else { light.color.setHex(0xffe6c8); light.distance = 9; }
+        continue;
+      }
       light.position.set(f.x, 2.05, f.z);
       if (f.mode === 3) {
         light.color.setHex(0xff2c16);
@@ -859,6 +1180,23 @@ export class World {
       }
       return;
     }
+    if (this.levelId === 'level2') {
+      const BL = { 1: 5.4, 2: 6.0, 3: 6.4, 4: 5.0, 5: 4.2, 6: 4.4 };
+      for (let i = 0; i < LIGHT_POOL_SIZE; i++) {
+        const f = this.pool[i];
+        const light = this.poolLights[i];
+        if (!f) { light.intensity = 0; continue; }
+        let k = 1;
+        if (f.mode === 1) k = 0.96 + 0.04 * Math.sin(time * 2.1 + f.seed * 12);
+        else if (f.mode === 2) k = 0.5 + 0.5 * Math.max(0.04, flickerValue(f.seed, time * 1.1));
+        else if (f.mode === 3) k = 0.9 + 0.1 * Math.sin(time * 4.3 + f.seed * 17);
+        else if (f.mode === 4) k = 0.93 + 0.07 * Math.sin(time * 2.6 + f.seed * 9);
+        else if (f.mode === 5) k = 0.72 + 0.28 * (0.5 + 0.5 * Math.sin(time * 2.2 + f.seed * 21));
+        else if (f.mode === 6) k = 0.88 + 0.12 * Math.sin(time * 3.4 + f.seed * 9);
+        light.intensity = (BL[f.mode] ?? 5.6) * k;
+      }
+      return;
+    }
     const BASE = { 1: 8.2, 2: 8.4, 3: 7.0, 4: 6.2 };
     for (let i = 0; i < LIGHT_POOL_SIZE; i++) {
       const f = this.pool[i];
@@ -879,7 +1217,7 @@ export class World {
 
   _updateAtmosphere(dt, zone) {
     const table = this.atmos;
-    const base = table[zone] || table[this.levelId === 'level1' ? 'hall' : 'normal'];
+    const base = table[zone] || table[this.levelId === 'level1' ? 'hall' : this.levelId === 'level2' ? 'tunnel' : 'normal'];
     const ac = new THREE.Color(base.ambientColor);
     const darkK = this.levelId === 'level1' && zone !== 'base' ? this.blackout : 0;
     let target;
@@ -954,6 +1292,9 @@ export class World {
       this.materials.breachVoid.uniforms.uTime.value = time;
       this.materials.breachVoid.uniforms.uSurge.value = this.breachSurge;
     }
+    if (this.materials.steam) {
+      this.materials.steam.uniforms.uTime.value = time;
+    }
 
     // Exit breach light: cold, failing, and much brighter as the wall is crossed.
     if (this.breachActive && this.layout.exit && this.layout.exit.breach) {
@@ -972,6 +1313,12 @@ export class World {
     }
 
     const mix = this._updateAtmosphere(dt, zone);
+    if (this.materials.steam) {
+      const su = this.materials.steam.uniforms;
+      su.uFogColor.value.setRGB(mix.fog[0], mix.fog[1], mix.fog[2]);
+      su.uFogNear.value = mix.fogNear;
+      su.uFogFar.value = mix.fogFar;
+    }
     // Keep the breach paper's fog in step with the zone atmosphere.
     const bu = this.materials.breach && this.materials.breach.uniforms;
     if (bu) {

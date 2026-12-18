@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { TAU, clamp, lerp, smoothstep, hash2, hash3, mulberry32, tileNoise, fbmTile, mod } from './utils.js';
+import { TAU, clamp, lerp, smoothstep, hash2, hash3, hashString, mulberry32, tileNoise, fbmTile, mod } from './utils.js';
 
 // ---------------------------------------------------------------------------
 // Procedural photo-leaning texture set. Everything is generated locally so the
@@ -1457,6 +1457,548 @@ function makeLevel1Textures(aniso) {
   return { floor, wall, ceiling, brick, crate, exitSign, signs, flag, mist };
 }
 
+// --- Level 2: the Abandoned Utility Halls ("Pipe Dreams") -------------------
+// Dark damp concrete, chalky plaster flaking off a grey undercoat, muddy brown
+// brick, peeling red-brown ceiling paint, a B.N.T.G. freight crate, the red
+// LEVEL 3 fire exit sign, its own 4x4 stencil atlas and the camp noticeboard.
+
+function makeLevel2Textures(aniso) {
+  // ---- floor: dark damp concrete slab --------------------------------------
+  const floor = (() => {
+    const W = 512;
+    const [c, ctx] = makeCanvas(W, W);
+    const img = ctx.createImageData(W, W);
+    const d = img.data;
+    const hgt = new Float32Array(W * W);
+    const rgh = new Float32Array(W * W);
+    const S = 7200;
+    for (let y = 0; y < W; y++) {
+      const v = y / W;
+      for (let x = 0; x < W; x++) {
+        const u = x / W;
+        const n1 = fbmTile(u, v, 3, S + 1, 3);
+        const n2 = fbmTile(u, v, 9, S + 2, 2);
+        const n3 = fbmTile(u, v, 5, S + 3, 2);
+        const n4 = fbmTile(u, v, 2, S + 4, 3);
+        const grain = hash2(x, y, S + 5);
+        const fleck = hash2(x >> 1, y >> 1, S + 6);
+        const e = Math.min(u, 1 - u, v, 1 - v);
+        const joint = 1 - smoothstep(0.006, 0.02, e);
+        const jointLip = (1 - smoothstep(0.02, 0.05, e)) * (1 - joint);
+        const ridge = 1 - Math.abs(2 * fbmTile(u, v, 4, S + 7, 3) - 1);
+        const crack = smoothstep(0.958, 0.992, ridge) * smoothstep(0.46, 0.64, n4);
+        // Low areas hold water and oil: darker and glossier.
+        const wet = smoothstep(0.52, 0.7, n4 * 0.6 + n3 * 0.4);
+        const oil = smoothstep(0.62, 0.78, fbmTile(u, v, 3, S + 8, 2) * 0.7 + n1 * 0.3) * smoothstep(0.4, 0.6, n3);
+        const grit = smoothstep(0.55, 0.85, n2) * (1 - wet);
+        let lum = 0.33 + (n1 - 0.5) * 0.12 + (n2 - 0.5) * 0.075 + (grain - 0.5) * 0.06;
+        lum += (fleck > 0.94 ? 0.07 : 0) - (fleck < 0.06 ? 0.07 : 0);
+        lum -= joint * 0.14 + crack * 0.13 + wet * 0.065 + oil * 0.075 - jointLip * 0.025 - grit * 0.02;
+        let r = lum, g = lum * 0.955, b = lum * 0.865;
+        r += oil * 0.035; g += oil * 0.012; b -= oil * 0.03;
+        r -= wet * 0.012; b += wet * 0.022;
+        hgt[y * W + x] = clamp(0.5 + (n2 - 0.5) * 0.16 + (grain - 0.5) * 0.1 - joint * 0.4 - crack * 0.3 - wet * 0.04);
+        rgh[y * W + x] = clamp(0.84 - wet * 0.42 - oil * 0.2 + (n2 - 0.5) * 0.12 + grit * 0.08, 0.22, 0.96);
+        const i = (y * W + x) * 4;
+        d[i] = clamp(r) * 255; d[i + 1] = clamp(g) * 255; d[i + 2] = clamp(b) * 255; d[i + 3] = 255;
+      }
+    }
+    ctx.putImageData(img, 0, 0);
+    return {
+      map: canvasTexture(c, { srgb: true, aniso }),
+      normalMap: canvasTexture(heightToNormal(hgt, W, W, 2.3), { aniso }),
+      roughnessMap: canvasTexture(grayCanvas(rgh, W, W), { aniso }),
+    };
+  })();
+
+  // ---- wall: chalky plaster over a grey undercoat --------------------------
+  const wall = (() => {
+    const W = 512;
+    const [c, ctx] = makeCanvas(W, W);
+    const img = ctx.createImageData(W, W);
+    const d = img.data;
+    const hgt = new Float32Array(W * W);
+    const rgh = new Float32Array(W * W);
+    const S = 7600;
+    for (let y = 0; y < W; y++) {
+      const v = y / W;
+      for (let x = 0; x < W; x++) {
+        const u = x / W;
+        const n1 = fbmTile(u, v, 3, S + 1, 3);
+        const n2 = fbmTile(u, v, 9, S + 2, 2);
+        const n3 = fbmTile(u, v, 2, S + 3, 3);
+        const n4 = fbmTile(u, v, 5, S + 4, 2);
+        const grain = hash2(x, y, S + 5);
+        // Vertically smoothed fine noise becomes drip streaks that tile in u and v.
+        const st = (tileNoise(u, v, 22, S + 6) + tileNoise(u, v + 0.06, 22, S + 6) + tileNoise(u, v + 0.12, 22, S + 6)) / 3;
+        const streak = smoothstep(0.55, 0.74, st) * smoothstep(0.35, 0.62, n1);
+        const rustSt = (tileNoise(u, v, 26, S + 8) + tileNoise(u, v + 0.07, 26, S + 8)) / 2;
+        const rust = smoothstep(0.66, 0.82, rustSt) * smoothstep(0.3, 0.55, n3) * 0.7;
+        const chalk = smoothstep(0.44, 0.68, n3 * 0.55 + n1 * 0.45);
+        const flakeEdge = n4 * 0.5 + fbmTile(u, v, 4, S + 9, 3) * 0.5;
+        const flake = smoothstep(0.57, 0.635, flakeEdge);
+        const flakeRim = smoothstep(0.545, 0.585, flakeEdge) * (1 - flake);
+        const ridge = 1 - Math.abs(2 * fbmTile(u, v, 4, S + 11, 3) - 1);
+        const crack = smoothstep(0.955, 0.992, ridge) * smoothstep(0.5, 0.66, n4);
+        // Chalky plaster.
+        const lum = 0.56 + (n1 - 0.5) * 0.1 + (n2 - 0.5) * 0.05 + (grain - 0.5) * 0.05 + chalk * 0.07;
+        let r = lum, g = lum * 0.975, b = lum * 0.925;
+        // Exposed grey undercoat where the plaster has fallen away.
+        const ul = 0.36 + (n2 - 0.5) * 0.12 + (grain - 0.5) * 0.07 + smoothstep(0.5, 0.9, tileNoise(u, v, 10, S + 10)) * 0.04;
+        r = lerp(r, ul * 0.96, flake); g = lerp(g, ul * 0.955, flake); b = lerp(b, ul * 0.93, flake);
+        r += flakeRim * 0.06; g += flakeRim * 0.055; b += flakeRim * 0.045;
+        const dirt = 1 - 0.22 * streak - 0.18 * crack;
+        r = r * dirt + rust * 0.085 - streak * 0.012;
+        g = g * dirt + rust * 0.032 - streak * 0.006;
+        b = b * dirt - rust * 0.016 - streak * 0.002;
+        hgt[y * W + x] = clamp(0.5 + (n2 - 0.5) * 0.16 + (grain - 0.5) * 0.1 - flake * 0.22 + flakeRim * 0.06 - crack * 0.3 + chalk * 0.03);
+        rgh[y * W + x] = clamp(0.9 - streak * 0.2 - rust * 0.15 + (n2 - 0.5) * 0.08, 0.5, 0.97);
+        const i = (y * W + x) * 4;
+        d[i] = clamp(r) * 255; d[i + 1] = clamp(g) * 255; d[i + 2] = clamp(b) * 255; d[i + 3] = 255;
+      }
+    }
+    ctx.putImageData(img, 0, 0);
+    return {
+      map: canvasTexture(c, { srgb: true, aniso }),
+      normalMap: canvasTexture(heightToNormal(hgt, W, W, 2.5), { aniso }),
+      roughnessMap: canvasTexture(grayCanvas(rgh, W, W), { aniso }),
+    };
+  })();
+
+  // ---- muddy brown brick ----------------------------------------------------
+  const brick = (() => {
+    const W = 512;
+    const [c, ctx] = makeCanvas(W, W);
+    const img = ctx.createImageData(W, W);
+    const d = img.data;
+    const hgt = new Float32Array(W * W);
+    const rgh = new Float32Array(W * W);
+    const rows = 12, cols = 6;
+    const S = 8100;
+    for (let y = 0; y < W; y++) {
+      const v = y / W;
+      for (let x = 0; x < W; x++) {
+        const u = x / W;
+        const row = Math.floor(v * rows);
+        const off = row & 1 ? 0.5 : 0;
+        const bx = (u * cols + off) % 1;
+        const by = (v * rows) % 1;
+        const mortar = bx < 0.04 || bx > 0.96 || by < 0.08 || by > 0.92;
+        const id = Math.floor(u * cols + off) + row * 11;
+        const tint = hash2(id, row, 83);
+        const t2 = hash2(id + 7, row, 91);
+        const grain = hash2(x, y, 87);
+        const n1 = fbmTile(u, v, 3, S + 1, 3);
+        const n2 = fbmTile(u, v, 7, S + 2, 2);
+        let r, g, b, h, ro;
+        if (mortar) {
+          const m = 0.2 + grain * 0.07 + (n2 - 0.5) * 0.05;
+          r = m; g = m * 0.97; b = m * 0.9; h = 0.28 + grain * 0.07; ro = 0.95;
+        } else {
+          const l = 0.82 + (tint - 0.5) * 0.42 + (grain - 0.5) * 0.14;
+          r = 0.37 * l; g = 0.225 * l; b = 0.155 * l;
+          if (t2 < 0.28) { const k = 0.62 + t2; r *= k; g *= k; b *= k; }
+          const moss = smoothstep(0.7, 0.86, t2 * 0.5 + n2 * 0.5);
+          r = lerp(r, 0.2 + (grain - 0.5) * 0.06, moss * 0.35);
+          g = lerp(g, 0.26 + (grain - 0.5) * 0.06, moss * 0.4);
+          b = lerp(b, 0.16 + (grain - 0.5) * 0.05, moss * 0.3);
+          const chip = hash2(Math.floor(bx * 9), Math.floor(by * 5) + row * 13, 93);
+          h = 0.62 + (grain - 0.5) * 0.2 + (tint - 0.5) * 0.08;
+          if (chip > 0.9) { r *= 0.8; g *= 0.8; b *= 0.8; h -= 0.12; }
+          ro = 0.9 - moss * 0.1 + (grain - 0.5) * 0.1;
+        }
+        const gr = 0.86 + (n1 - 0.5) * 0.26 + (n2 - 0.5) * 0.12;
+        r *= gr; g *= gr; b *= gr;
+        hgt[y * W + x] = clamp(h);
+        rgh[y * W + x] = clamp(ro, 0.55, 0.98);
+        const i = (y * W + x) * 4;
+        d[i] = clamp(r) * 255; d[i + 1] = clamp(g) * 255; d[i + 2] = clamp(b) * 255; d[i + 3] = 255;
+      }
+    }
+    ctx.putImageData(img, 0, 0);
+    return {
+      map: canvasTexture(c, { srgb: true, aniso }),
+      normalMap: canvasTexture(heightToNormal(hgt, W, W, 2.6), { aniso }),
+      roughnessMap: canvasTexture(grayCanvas(rgh, W, W), { aniso }),
+    };
+  })();
+
+  // ---- ceiling: peeling red-brown paint over a grey slab --------------------
+  const ceiling = (() => {
+    const W = 256;
+    const [c, ctx] = makeCanvas(W, W);
+    const img = ctx.createImageData(W, W);
+    const d = img.data;
+    const hgt = new Float32Array(W * W);
+    const rgh = new Float32Array(W * W);
+    const S = 8400;
+    for (let y = 0; y < W; y++) {
+      const v = y / W;
+      for (let x = 0; x < W; x++) {
+        const u = x / W;
+        const n1 = fbmTile(u, v, 3, S + 1, 3);
+        const n2 = fbmTile(u, v, 8, S + 2, 2);
+        const n3 = fbmTile(u, v, 2, S + 3, 3);
+        const n4 = fbmTile(u, v, 5, S + 4, 2);
+        const grain = hash2(x, y, S + 5);
+        const peelField = n3 * 0.45 + n4 * 0.3 + n2 * 0.25;
+        const peel = smoothstep(0.56, 0.62, peelField);
+        const peelRim = smoothstep(0.535, 0.575, peelField) * (1 - peel);
+        const curl = 1 - smoothstep(0.0, 0.07, Math.abs(peelField - 0.585));
+        const l = 0.92 + (n1 - 0.5) * 0.3 + (grain - 0.5) * 0.1;
+        let r = 0.36 * l + (n2 - 0.5) * 0.05;
+        let g = 0.19 * l + (n2 - 0.5) * 0.025;
+        let b = 0.122 * l + (n2 - 0.5) * 0.02;
+        const el = 0.44 + (n2 - 0.5) * 0.16 + (grain - 0.5) * 0.07;
+        const fu = (u * 2) % 1, fv = (v * 2) % 1;
+        const seam = Math.max(1 - smoothstep(0.01, 0.03, Math.min(fu, 1 - fu)), 1 - smoothstep(0.008, 0.028, Math.min(fv, 1 - fv)));
+        const er = el * 0.99 - seam * 0.07, eg = el * 0.975 - seam * 0.07, eb = el * 0.94 - seam * 0.06;
+        r = lerp(r, er, peel); g = lerp(g, eg, peel); b = lerp(b, eb, peel);
+        r += peelRim * 0.08; g += peelRim * 0.07; b += peelRim * 0.06;
+        const soot = smoothstep(0.6, 0.8, n1 * 0.5 + n4 * 0.5);
+        const shade = (1 - curl * 0.1) * (1 - soot * 0.25);
+        r *= shade; g *= shade; b *= shade * 1.01;
+        hgt[y * W + x] = clamp(0.5 + (n2 - 0.5) * 0.14 - peel * 0.1 + peelRim * 0.08 + (grain - 0.5) * 0.05);
+        rgh[y * W + x] = clamp(0.86 - peel * 0.12 + soot * 0.06, 0.5, 0.97);
+        const i = (y * W + x) * 4;
+        d[i] = clamp(r) * 255; d[i + 1] = clamp(g) * 255; d[i + 2] = clamp(b) * 255; d[i + 3] = 255;
+      }
+    }
+    ctx.putImageData(img, 0, 0);
+    return {
+      map: canvasTexture(c, { srgb: true, aniso }),
+      normalMap: canvasTexture(heightToNormal(hgt, W, W, 2.2), { aniso }),
+      roughnessMap: canvasTexture(grayCanvas(rgh, W, W), { aniso }),
+    };
+  })();
+
+  // ---- B.N.T.G. supply crate face -------------------------------------------
+  const crate = (() => {
+    const W = 512;
+    const [c, ctx] = makeCanvas(W, W);
+    const rng = mulberry32(7712);
+    ctx.fillStyle = '#4b5446';
+    ctx.fillRect(0, 0, W, W);
+    // Painted boards with seams.
+    for (let p = 0; p < 6; p++) {
+      const y0 = p * (W / 6);
+      const l = 0.88 + rng() * 0.24;
+      ctx.fillStyle = `rgb(${Math.round(75 * l)},${Math.round(86 * l)},${Math.round(70 * l)})`;
+      ctx.fillRect(0, y0, W, W / 6);
+      ctx.fillStyle = 'rgba(18,24,18,0.55)';
+      ctx.fillRect(0, y0, W, 3);
+      ctx.fillStyle = 'rgba(255,255,240,0.05)';
+      ctx.fillRect(0, y0 + 4, W, 3);
+    }
+    // Dark steel band frame and corner plates.
+    const plate = (x, y, w, h, col) => { ctx.fillStyle = col; ctx.fillRect(x, y, w, h); };
+    plate(0, 0, W, 38, '#2c322c'); plate(0, W - 38, W, 38, '#2c322c');
+    plate(0, 0, 38, W, '#2c322c'); plate(W - 38, 0, 38, W, '#2c322c');
+    for (const [x, y] of [[0, 0], [W - 78, 0], [0, W - 78], [W - 78, W - 78]]) plate(x, y, 78, 78, '#353c35');
+    // Vertical straps.
+    plate(96, 38, 34, W - 76, '#39423a'); plate(W - 130, 38, 34, W - 76, '#39423a');
+    // Rivets.
+    for (let k = 0; k < 9; k++) {
+      for (const rx of [18, 58, W - 58, W - 18, 113, W - 113]) {
+        const ry = 18 + k * ((W - 36) / 8);
+        if (rx > 40 && rx < W - 40 && k > 0 && k < 8 && rx !== 113 && rx !== W - 113) continue;
+        ctx.fillStyle = '#1a1e1a'; ctx.beginPath(); ctx.arc(rx, ry, 6, 0, TAU); ctx.fill();
+        ctx.fillStyle = 'rgba(230,230,215,0.25)'; ctx.beginPath(); ctx.arc(rx - 2, ry - 2, 2, 0, TAU); ctx.fill();
+      }
+    }
+    // Stencilled B.N.T.G. freight mark.
+    ctx.save();
+    ctx.translate(W / 2, W / 2 - 16);
+    ctx.fillStyle = 'rgba(226,214,176,0.86)';
+    ctx.font = '700 96px "Barlow Condensed", "Arial Narrow", Arial, sans-serif';
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText('B.N.T.G.', 0, 0);
+    ctx.font = '600 34px "IBM Plex Mono", ui-monospace, monospace';
+    ctx.fillText('SUPPLY · L2', 0, 66);
+    ctx.strokeStyle = 'rgba(226,214,176,0.7)'; ctx.lineWidth = 8;
+    ctx.strokeRect(-176, -74, 352, 172);
+    ctx.restore();
+    // Arrow stamp.
+    ctx.fillStyle = 'rgba(214,196,150,0.7)';
+    ctx.beginPath(); ctx.moveTo(W / 2, 74); ctx.lineTo(W / 2 + 34, 112); ctx.lineTo(W / 2 + 12, 112); ctx.lineTo(W / 2 + 12, 138); ctx.lineTo(W / 2 - 12, 138); ctx.lineTo(W / 2 - 12, 112); ctx.lineTo(W / 2 - 34, 112); ctx.closePath(); ctx.fill();
+    // Scratches, grime and rust runs.
+    for (let i = 0; i < 120; i++) {
+      ctx.strokeStyle = `rgba(200,200,180,${0.04 + rng() * 0.1})`;
+      ctx.lineWidth = 1 + rng() * 2;
+      const x = rng() * W, y = rng() * W;
+      ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + (rng() - 0.5) * 90, y + (rng() - 0.5) * 20); ctx.stroke();
+    }
+    for (let i = 0; i < 46; i++) {
+      const x = rng() * W, y = rng() * W;
+      const g = ctx.createLinearGradient(x, y, x + (rng() - 0.5) * 20, y + 40 + rng() * 80);
+      g.addColorStop(0, 'rgba(120,62,26,0.42)'); g.addColorStop(1, 'rgba(120,62,26,0)');
+      ctx.fillStyle = g;
+      ctx.fillRect(x - 6, y, 12 + rng() * 10, 60 + rng() * 90);
+    }
+    for (let i = 0; i < 90; i++) {
+      ctx.fillStyle = `rgba(22,22,16,${0.04 + rng() * 0.08})`;
+      ctx.beginPath(); ctx.ellipse(rng() * W, rng() * W, 6 + rng() * 26, 3 + rng() * 11, rng() * 3, 0, TAU); ctx.fill();
+    }
+    ctx.strokeStyle = 'rgba(0,0,0,0.4)'; ctx.lineWidth = 8; ctx.strokeRect(4, 4, W - 8, W - 8);
+    return canvasTexture(c, { srgb: true, repeat: false, aniso });
+  })();
+
+  // ---- red-orange fire exit sign: EXIT to LEVEL 3 ---------------------------
+  const exitSign = (() => {
+    const [c, ctx] = makeCanvas(512, 192);
+    ctx.fillStyle = '#1b0804';
+    ctx.fillRect(0, 0, 512, 192);
+    ctx.strokeStyle = '#5c1f0d';
+    ctx.lineWidth = 10;
+    ctx.strokeRect(6, 6, 500, 180);
+    ctx.save();
+    ctx.shadowColor = '#ff7a2c';
+    ctx.shadowBlur = 22;
+    ctx.fillStyle = '#ffd0a0';
+    ctx.font = '700 108px "Barlow Condensed", "Arial Narrow", Arial, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('EXIT', 176, 82);
+    // Arrow block.
+    ctx.beginPath();
+    ctx.moveTo(356, 62); ctx.lineTo(392, 62); ctx.lineTo(392, 40); ctx.lineTo(470, 82); ctx.lineTo(392, 124); ctx.lineTo(392, 102); ctx.lineTo(356, 102); ctx.closePath();
+    ctx.fill();
+    ctx.fillStyle = '#ffb070';
+    ctx.font = '600 34px "IBM Plex Mono", ui-monospace, monospace';
+    ctx.fillText('LEVEL 3', 256, 160);
+    ctx.restore();
+    // Slight grime so it does not look like a clean UI plate.
+    const rng = mulberry32(7713);
+    for (let i = 0; i < 26; i++) {
+      ctx.fillStyle = `rgba(20,8,4,${0.08 + rng() * 0.14})`;
+      ctx.fillRect(rng() * 512, rng() * 192, 10 + rng() * 40, 2 + rng() * 6);
+    }
+    return canvasTexture(c, { srgb: true, repeat: false, aniso });
+  })();
+
+  // ---- Level 2 decal / stencil atlas (4 x 4) --------------------------------
+  const signs = (() => {
+    const S = 1024, C = 256;
+    const [c, ctx] = makeCanvas(S, S);
+    ctx.clearRect(0, 0, S, S);
+    const at = (i, fn, bg = null) => {
+      const x0 = (i % 4) * C, y0 = Math.floor(i / 4) * C;
+      ctx.save();
+      ctx.beginPath(); ctx.rect(x0, y0, C, C); ctx.clip();
+      ctx.translate(x0, y0);
+      if (bg) { ctx.fillStyle = bg; ctx.fillRect(0, 0, C, C); }
+      fn(ctx);
+      ctx.restore();
+    };
+    const erode = (g, seed, n = 60) => {
+      const rr = mulberry32(seed);
+      g.save();
+      g.globalCompositeOperation = 'destination-out';
+      for (let k = 0; k < n; k++) {
+        g.fillStyle = `rgba(0,0,0,${0.22 + rr() * 0.5})`;
+        g.fillRect(rr() * C, rr() * C, 2 + rr() * 12, 1.5 + rr() * 4);
+      }
+      g.restore();
+    };
+    const text = (g, str, x, y, size, color, seed, opt = {}) => {
+      const { weight = 700, align = 'center', family = '"Barlow Condensed", "Arial Narrow", Arial, sans-serif', spacing = 0 } = opt;
+      g.save();
+      g.fillStyle = color;
+      g.font = `${weight} ${size}px ${family}`;
+      g.textAlign = align;
+      g.textBaseline = 'middle';
+      try { g.letterSpacing = `${spacing}px`; } catch (e) { /* older canvas */ }
+      g.fillText(str, x, y);
+      g.restore();
+      erode(g, seed, Math.max(20, Math.round(size * 0.75)));
+    };
+    const plate = (g, l1, l2, col, seed) => {
+      g.strokeStyle = col; g.lineWidth = 8; g.strokeRect(12, 48, 232, 160);
+      text(g, l1, 128, 112, 46, col, seed);
+      text(g, l2, 128, 166, 24, col, seed + 1, { weight: 600, spacing: 1 });
+      erode(g, seed + 2, 70);
+    };
+    const cream = 'rgba(232,228,214,0.92)';
+    // 0: LEVEL 2 stencil.
+    at(0, (g) => {
+      text(g, 'LEVEL 2', 128, 100, 96, cream, 2001);
+      g.fillStyle = 'rgba(220,214,198,0.6)'; g.fillRect(44, 144, 168, 4);
+      text(g, 'ABANDONED UTILITY HALLS', 128, 178, 25, 'rgba(220,214,198,0.86)', 2002, { weight: 600, spacing: 1 });
+    });
+    // 1: LEVEL 3 stencil (amber-red).
+    at(1, (g) => {
+      text(g, 'LEVEL 3', 128, 100, 96, 'rgba(255,152,90,0.95)', 2003);
+      g.fillStyle = 'rgba(255,152,90,0.6)'; g.fillRect(44, 144, 168, 4);
+      text(g, 'ELECTRICAL STATION', 128, 178, 28, 'rgba(255,170,116,0.9)', 2004, { weight: 600, spacing: 1 });
+    });
+    // 2: HOT PIPES warning.
+    at(2, (g) => {
+      const yellow = 'rgba(240,196,64,0.95)';
+      g.strokeStyle = yellow; g.lineWidth = 12; g.lineJoin = 'round';
+      g.beginPath(); g.moveTo(128, 26); g.lineTo(216, 150); g.lineTo(40, 150); g.closePath(); g.stroke();
+      g.lineWidth = 9; g.lineCap = 'round';
+      for (const ox of [100, 128, 156]) {
+        g.beginPath();
+        g.moveTo(ox, 132); g.bezierCurveTo(ox - 12, 116, ox + 12, 106, ox, 90); g.bezierCurveTo(ox - 10, 78, ox + 8, 68, ox, 56);
+        g.stroke();
+      }
+      text(g, 'HOT PIPES', 128, 204, 52, yellow, 2005);
+      erode(g, 2006, 110);
+    });
+    // 3: M.E.G. survey stamp.
+    at(3, (g) => {
+      const col = 'rgba(196,214,218,0.85)';
+      g.strokeStyle = col; g.lineWidth = 8; g.beginPath(); g.arc(128, 128, 94, 0, TAU); g.stroke();
+      g.lineWidth = 2; g.beginPath(); g.arc(128, 128, 80, 0, TAU); g.stroke();
+      text(g, 'M.E.G.', 128, 114, 68, col, 2007);
+      text(g, 'SURVEY · L2', 128, 162, 26, col, 2008, { weight: 600, spacing: 2 });
+      erode(g, 2009, 90);
+    });
+    // 4: worn hazard stripes (any aspect ratio).
+    at(4, (g) => {
+      g.save(); g.translate(128, 128); g.rotate(-Math.PI / 4);
+      for (let k = -9; k < 9; k++) {
+        g.fillStyle = k & 1 ? 'rgba(24,23,18,0.93)' : 'rgba(214,170,42,0.95)';
+        g.fillRect(-250, k * 36, 500, 36);
+      }
+      g.restore();
+      erode(g, 2010, 210);
+      const rr = mulberry32(2011);
+      for (let k = 0; k < 26; k++) {
+        g.fillStyle = `rgba(40,36,28,${0.1 + rr() * 0.22})`;
+        g.beginPath(); g.ellipse(rr() * C, rr() * C, 4 + rr() * 22, 2 + rr() * 8, rr() * 3, 0, TAU); g.fill();
+      }
+    });
+    // 5: direction arrow (points up the cell; rotated by yaw where placed).
+    at(5, (g) => {
+      g.fillStyle = 'rgba(226,222,204,0.9)';
+      g.beginPath();
+      g.moveTo(128, 28); g.lineTo(222, 128); g.lineTo(164, 128); g.lineTo(164, 228); g.lineTo(92, 228); g.lineTo(92, 128); g.lineTo(34, 128); g.closePath();
+      g.fill();
+      erode(g, 2012, 110);
+    });
+    // 6: high voltage triangle.
+    at(6, (g) => {
+      g.fillStyle = 'rgba(232,188,44,0.95)';
+      g.beginPath(); g.moveTo(128, 20); g.lineTo(236, 210); g.lineTo(20, 210); g.closePath(); g.fill();
+      g.fillStyle = 'rgba(22,20,16,0.95)';
+      g.beginPath(); g.moveTo(128, 52); g.lineTo(208, 194); g.lineTo(48, 194); g.closePath(); g.fill();
+      g.fillStyle = 'rgba(240,198,52,0.97)';
+      g.beginPath(); g.moveTo(140, 72); g.lineTo(104, 140); g.lineTo(130, 140); g.lineTo(114, 188); g.lineTo(160, 120); g.lineTo(134, 120); g.lineTo(152, 72); g.closePath(); g.fill();
+      erode(g, 2013, 90);
+    });
+    // 7: PIPE DREAMS graffiti stencil.
+    at(7, (g) => {
+      text(g, 'PIPE', 128, 84, 94, 'rgba(222,218,204,0.88)', 2014);
+      text(g, 'DREAMS', 128, 166, 94, 'rgba(222,218,204,0.88)', 2015);
+      erode(g, 2016, 150);
+    });
+    // 8: level tag for crates and back rooms.
+    at(8, (g) => {
+      const col = 'rgba(214,208,190,0.86)';
+      g.strokeStyle = col; g.lineWidth = 5; g.setLineDash([14, 9]); g.strokeRect(30, 26, 196, 204); g.setLineDash([]);
+      text(g, 'L2', 128, 112, 108, col, 2017);
+      text(g, 'M.E.G. SURVEY', 128, 194, 26, col, 2018, { weight: 600, spacing: 1 });
+      erode(g, 2019, 80);
+    });
+    // 9-11: stain patches drawn per pixel.
+    const blobCell = (idx, seed, rgb, alphaMax, mode) => {
+      const x0 = (idx % 4) * C, y0 = Math.floor(idx / 4) * C;
+      const img = ctx.createImageData(C, C);
+      const d = img.data;
+      for (let y = 0; y < C; y++) {
+        const v = y / C;
+        for (let x = 0; x < C; x++) {
+          const u = x / C;
+          const n = fbmTile(u, v, 3, seed, 3);
+          const n2 = fbmTile(u, v, 8, seed + 5, 2);
+          let a = 0;
+          if (mode === 'streak') {
+            const st = (tileNoise(u, v, 14, seed + 2) + tileNoise(u, v + 0.08, 14, seed + 2) + tileNoise(u, v + 0.16, 14, seed + 2)) / 3;
+            const fall = smoothstep(0.02, 0.12, v) * (1 - smoothstep(0.3, 0.98, v));
+            a = smoothstep(0.55, 0.8, st) * fall * (0.6 + 0.4 * n2);
+          } else {
+            const dx = (u - 0.5) * 2, dy = (v - 0.5) * 2;
+            const rad = Math.hypot(dx, dy * (mode === 'oil' ? 0.86 : 1));
+            const edge = 0.66 + (n - 0.5) * 0.42 + (n2 - 0.5) * 0.18;
+            a = (1 - smoothstep(edge * 0.55, edge, rad)) * (0.55 + 0.45 * n2);
+            if (mode === 'oil') a *= 0.9;
+          }
+          a = clamp(a * alphaMax);
+          const i = (y * C + x) * 4;
+          d[i] = rgb[0] * 255; d[i + 1] = rgb[1] * 255; d[i + 2] = rgb[2] * 255; d[i + 3] = a * 255;
+        }
+      }
+      ctx.putImageData(img, x0, y0);
+    };
+    blobCell(9, 9101, [0.23, 0.2, 0.145], 0.62, 'blob');    // damp grime
+    blobCell(10, 9203, [0.045, 0.04, 0.035], 0.82, 'oil');   // oil stain
+    blobCell(11, 9307, [0.42, 0.21, 0.085], 0.55, 'streak'); // rust run
+    at(12, (g) => plate(g, 'PUMP ROOM', 'NO FLOW', 'rgba(238,212,128,0.92)', 2020));
+    at(13, (g) => {
+      text(g, 'B.N.T.G.', 128, 100, 68, 'rgba(238,212,128,0.94)', 2021);
+      g.fillStyle = 'rgba(238,212,128,0.6)'; g.fillRect(34, 142, 188, 4);
+      text(g, 'TRAM TERMINUS', 128, 176, 30, 'rgba(232,206,126,0.9)', 2022, { weight: 600, spacing: 1 });
+    });
+    at(14, (g) => plate(g, 'STORAGE BAY', 'BAY 2 · SUPPLIES', 'rgba(230,220,190,0.92)', 2023));
+    at(15, (g) => plate(g, 'CONTROL ROOM', 'M.E.G. SIGNALS', 'rgba(200,220,224,0.9)', 2024));
+    return canvasTexture(c, { srgb: true, repeat: false, aniso });
+  })();
+
+  // ---- Aiding Stragglers noticeboard face (UV 0..1, not tiled) -------------
+  const board = (() => {
+    const W = 512, H = 256;
+    const [c, ctx] = makeCanvas(W, H);
+    const rng = mulberry32(9401);
+    ctx.fillStyle = '#6a5033';
+    ctx.fillRect(0, 0, W, H);
+    for (let i = 0; i < 5200; i++) {
+      const x = rng() * W, y = rng() * H;
+      const l = rng();
+      ctx.fillStyle = l < 0.5 ? `rgba(30,20,10,${0.1 + rng() * 0.25})` : `rgba(170,130,80,${0.06 + rng() * 0.16})`;
+      ctx.fillRect(x, y, 1 + rng() * 3, 1 + rng() * 2);
+    }
+    const g = ctx.createRadialGradient(W / 2, H / 2, 60, W / 2, H / 2, 330);
+    g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(1, 'rgba(20,12,6,0.42)');
+    ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+    // Title banner.
+    ctx.save(); ctx.translate(W / 2, 32); ctx.rotate(-0.015);
+    ctx.fillStyle = 'rgba(0,0,0,0.28)'; ctx.fillRect(-148, -16, 302, 44);
+    ctx.fillStyle = '#e2d8bc'; ctx.fillRect(-150, -20, 300, 42);
+    ctx.fillStyle = '#243026';
+    ctx.font = '700 26px "Barlow Condensed", "Arial Narrow", Arial, sans-serif';
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText('AIDING STRAGGLERS', 0, 1);
+    ctx.restore();
+    const notes = [[86, 124, 70, 86, -0.06, '#d9cfb2'], [196, 140, 62, 78, 0.05, '#cfc4a4'], [318, 130, 74, 88, -0.03, '#ddd3b8'], [432, 138, 64, 80, 0.07, '#d2c8aa'], [130, 208, 78, 34, 0.03, '#c9bd9c'], [372, 208, 82, 36, -0.04, '#d6ccae']];
+    for (const [x, y, w, h, rot, col] of notes) {
+      ctx.save(); ctx.translate(x, y); ctx.rotate(rot);
+      ctx.fillStyle = 'rgba(0,0,0,0.28)'; ctx.fillRect(-w / 2 + 3, -h / 2 + 4, w, h);
+      ctx.fillStyle = col; ctx.fillRect(-w / 2, -h / 2, w, h);
+      ctx.fillStyle = 'rgba(46,40,30,0.5)';
+      for (let k = 0; k < Math.floor((h - 18) / 11); k++) {
+        ctx.fillRect(-w / 2 + 8, -h / 2 + 12 + k * 11, w * (0.5 + rng() * 0.32), 2.5);
+      }
+      ctx.fillStyle = '#8c2a1c'; ctx.beginPath(); ctx.arc(0, -h / 2 + 7, 3.2, 0, TAU); ctx.fill();
+      ctx.restore();
+    }
+    ctx.save(); ctx.translate(262, 56); ctx.rotate(0.04);
+    ctx.fillStyle = 'rgba(0,0,0,0.25)'; ctx.fillRect(-39, -17, 84, 40);
+    ctx.fillStyle = '#d8d0b6'; ctx.fillRect(-42, -20, 84, 40);
+    ctx.strokeStyle = '#5a3a2a'; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.moveTo(-32, 6); ctx.lineTo(-8, 6); ctx.lineTo(-8, -8); ctx.lineTo(14, -8); ctx.lineTo(14, 10); ctx.lineTo(32, 10); ctx.stroke();
+    ctx.restore();
+    for (const [x, y, r] of [[68, 54, -0.5], [448, 60, 0.45], [128, 224, 0.2], [392, 222, -0.3]]) {
+      ctx.save(); ctx.translate(x, y); ctx.rotate(r);
+      ctx.fillStyle = 'rgba(222,208,170,0.55)'; ctx.fillRect(-16, -6, 32, 12);
+      ctx.restore();
+    }
+    return canvasTexture(c, { srgb: true, repeat: false, aniso });
+  })();
+
+  return { floor, wall, ceiling, brick, crate, exitSign, signs, board };
+}
+
 export async function createTextureLibrary(aniso = 8, onProgress = () => {}) {
   const steps = [];
   const step = async (label, fn) => {
@@ -1479,10 +2021,11 @@ export async function createTextureLibrary(aniso = 8, onProgress = () => {}) {
   const almondLabel = await step('Labeling Almond Water', () => makeAlmondLabel(aniso));
   const hound = await step('Waking Entity 8', () => makeHoundTextures(aniso));
   const level1 = await step('Pouring Level 1\u2019s concrete', () => makeLevel1Textures(aniso));
+  const level2 = await step('Rusting Level 2\u2019s pipes', () => makeLevel2Textures(aniso));
   const glow = makeGlowTexture(aniso);
   const env = makeEnvironment(aniso);
 
   return {
-    wall, manila, carpet, ceiling, decals, trim, diffuser, notes, almondLabel, hound, level1, glow, env,
+    wall, manila, carpet, ceiling, decals, trim, diffuser, notes, almondLabel, hound, level1, level2, glow, env,
   };
 }
