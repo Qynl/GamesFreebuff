@@ -314,4 +314,3 @@ export function buildPanel2(panels, f, halfLong = 0.72, halfShort = 0.08) {
   panels.push(g);
 }
 
-export { CELL, CHUNK, CHUNK_CELLS, WALL_H, WALL_T, adjacentCells };

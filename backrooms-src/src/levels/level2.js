@@ -432,7 +432,7 @@ export class Level2Layout {
       level: 'level3',
       name: 'Electrical Station',
       cell: { ...L2_EXIT_CELL },
-      x: 54.9, z: 22.0,
+      x: 55.2, z: 22.0,
       edge: { kind: 'v', k: L2_EXIT_CELL.x + 1, i: L2_EXIT_CELL.z },
       door: { x: (L2_EXIT_CELL.x + 1) * CELL, z: (L2_EXIT_CELL.z + 0.5) * CELL },
     };
@@ -662,7 +662,7 @@ export class Level2Layout {
       push(cxw, czw, L2_H - 0.12, alongX ? 0 : 1, r2 < 0.3 ? 3 : 1);
     } else if (type === 'brick') {
       // Sparse lamps, but never a pitch-black brick cell: dim orange fallback.
-      push(cxw, czw, L2_H - 0.12, alongX ? 0 : 1, r < 0.62 ? (r2 < 0.3 ? 0 : 1) : 2);
+      push(cxw, czw, L2_H - 0.12, alongX ? 0 : 1, r < 0.62 ? (r2 < 0.3 ? 2 : 1) : 2);
     } else if (type === 'hot') {
       if (r < 0.84) push(cxw, czw, L2_H - 0.12, alongX ? 0 : 1, r2 < 0.18 ? 2 : 3);
     } else if (type === 'pump') {
@@ -790,7 +790,7 @@ export class Level2Layout {
     sp.tramSide = { x: 31.0, z: 25.0, yaw: -0.9 };
     sp.tramEast = { x: 45.0, z: 25.0, yaw: -1.2 };
     sp.exit = { x: 53.0, z: 22.0, yaw: -Math.PI / 2 };
-    sp.exitDoor = { x: 54.4, z: 22.0, yaw: -Math.PI / 2 };
+    sp.exitDoor = { x: 53.7, z: 22.0, yaw: -Math.PI / 2 };
     this.debugSpots = sp;
   }
 }

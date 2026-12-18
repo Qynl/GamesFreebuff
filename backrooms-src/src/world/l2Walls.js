@@ -3,10 +3,10 @@ import { CELL, WALL_T, adjacentCells } from '../levels/level0.js';
 import { hash2 } from '../core/utils.js';
 import {
   C2, T2, L2, faceYaw, facePoint2, wallFaceGeo2, edgeBoxGeo2, decalGeo, boxGeo, rodGeo,
-  pipeGeo, sphereGeo, setGeoColor, localBox, torusGeo,
+  pipeGeo, setGeoColor, localBox,
 } from './l2Kit.js';
 import {
-  addPipe2, addValveFace, addGaugeFace, addWallVent2, addCableRun2, addWallCollar2, addHangingCable2,
+  addPipe2, addValveFace, addGaugeFace, addWallVent2, addCableRun2, addHangingCable2,
 } from './l2Pipes.js';
 
 // Level 2 walls: chalky concrete and muddy brick, sealed steel doors, pipe
@@ -224,7 +224,6 @@ function dressWallFace2(buckets, world, kind, k, i, sign, s0, s1, type, seed) {
       faceBox(buckets.metal, kind, k, i, sign, mid + (r - 0.5) * 1.3, 1.52, 0.64, 0.5, 0.06, 0.1, C2.steelDark);
       faceBox(buckets.detail, kind, k, i, sign, mid + (r - 0.5) * 1.3, 1.53, 0.5, 0.36, 0.115, 0.02, C2.screen);
       faceBox(buckets.glow, kind, k, i, sign, mid + (r - 0.5) * 1.3, 1.53, 0.04, 0.04, 0.13, 0.02, C2.screenGlow);
-      void p;
     }
   } else if (type === 'camp') {
     if (lowOK && r < 0.4) {
@@ -390,11 +389,12 @@ export function buildL2Portal(buckets, world, kind, k, i, portal) {
     }
     const dec = PORTAL_DECALS[portal.id];
     if (dec !== undefined && dec >= 0) {
-      const p = facePoint2(kind, k, i, sign, c, H + 0.26, 0.014);
+      // Keep the plate under the low Level 2 ceiling.
+      const p = facePoint2(kind, k, i, sign, c, Math.min(H + 0.26, L2 - 0.44), 0.014);
       buckets.decals.push(decalGeo(dec, 0.84, 0.84, p.x, p.y, p.z, faceYaw(kind, sign), [0.9, 0.86, 0.76]));
     } else if (portal.type === 'timber') {
-      const p = facePoint2(kind, k, i, sign, c, H + 0.62, 0.014);
-      buckets.decals.push(decalGeo(7, 0.8, 0.8, p.x, p.y, p.z, faceYaw(kind, sign), [0.86, 0.8, 0.66]));
+      const p = facePoint2(kind, k, i, sign, c, L2 - 0.25, 0.014);
+      buckets.decals.push(decalGeo(7, 0.44, 0.44, p.x, p.y, p.z, faceYaw(kind, sign), [0.86, 0.8, 0.66]));
     }
   }
 }
@@ -405,7 +405,6 @@ export function buildL2Arch(buckets, world, kind, k, i) {
   const adj = adjacentCells(kind, k, i);
   if (world.layout.cellType(adj[0].x, adj[0].z) === 'void' || world.layout.cellType(adj[1].x, adj[1].z) === 'void') return;
   const c = (i + 0.5) * CELL;
-  const half = CELL / 2 - 0.08;
   // Steel portal rib sitting just inside the edge on both faces.
   for (const sign of [-1, 1]) {
     const lat = sign * 0.13;
@@ -421,7 +420,6 @@ export function buildL2Arch(buckets, world, kind, k, i) {
   }
   const yaw = kind === 'h' ? 0 : Math.PI / 2;
   buckets.decals.push(decalGeo(4, CELL - 0.34, 0.2, kind === 'v' ? k * CELL : c, 0.018, kind === 'v' ? c : k * CELL, yaw, [1, 1, 1], { floor: true }));
-  void half;
 }
 
 // ---- sealed arrival door (back to Level 1) --------------------------------
@@ -457,7 +455,6 @@ export function addArrivalDoor2(buckets, kind, k, i, sign) {
   for (const s of [-1, 1]) {
     const px = facePoint2(kind, k, i, sign, c + s * 1.12, 1.3, 0.13);
     buckets.metal.push(rodGeo(px.x, 0.05, px.z, px.x, 2.5, px.z, 0.055, s > 0 ? C2.pipeRust : C2.pipeTeal, 7));
-    void px;
   }
 }
 
@@ -510,5 +507,4 @@ export function buildL2ExitDoor2(buckets, world) {
   buckets.metal.push(edgeBoxGeo2(kind, k, c, 1.7, 0, 0.009, 0.018, WALL_T + 0.3, [0.22, 0.1, 0.08]));
   const fp = kind === 'v' ? { x: k * CELL - 0.9, z: c } : { x: c, z: k * CELL - 0.9 };
   buckets.decals.push(decalGeo(5, 0.9, 0.5, fp.x, 0.02, fp.z, kind === 'v' ? -Math.PI / 2 : Math.PI, [1, 0.8, 0.66], { floor: true }));
-  void lp;
 }

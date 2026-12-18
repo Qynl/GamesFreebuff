@@ -185,7 +185,6 @@ export function buildPumpRoom2(buckets, world) {
   M.push(pipeGeo('y', -23.55, L2 / 2, 12.55, L2, 0.1, C2.pipeRust, 10));
   for (let k = 0; k < 4; k++) M.push(boxGeo(0.28, 0.07, 0.28, -23.55, 0.22 + k * 0.72, 12.55, C2.laggingBand));
   buckets.decals.push(decalGeo(10, 1.8, 1.3, -23.0, 0.012, 19.3, 0.8, [1, 1, 1], { floor: true }));
-  void G;
 }
 
 // ---- Storage Bay -----------------------------------------------------------
@@ -203,7 +202,7 @@ function paintCan(buckets, x, y, z, col) {
 }
 
 export function buildStorageBay2(buckets, world) {
-  const D = buckets.detail, M = buckets.metal, G = buckets.glow, B = buckets.board;
+  const D = buckets.detail, M = buckets.metal;
   const st = L2_STORAGE;
   const sh = st.shelf;
   // Uprights and beams of the pallet rack.
@@ -213,11 +212,6 @@ export function buildStorageBay2(buckets, world) {
     for (const bz of [zF, zB]) {
       M.push(boxGeo(0.07, sh.h, 0.07, bx, sh.h / 2, bz, [0.2, 0.26, 0.32]));
     }
-    // Diagonal brace on the back frame.
-    const g = new THREE.BoxGeometry(0.04, 2.0, 0.035);
-    g.rotateZ(0.0);
-    g.rotateY(Math.PI / 2);
-    void g;
   }
   for (let k = 0; k < 2; k++) {
     const xa = bays[k] + 0.05, xb = bays[k + 1] - 0.05;
@@ -226,8 +220,7 @@ export function buildStorageBay2(buckets, world) {
       D.push(boxGeo(bw, 0.07, 0.06, xm, ly, zF, [0.42, 0.27, 0.11]));
       D.push(boxGeo(bw, 0.07, 0.06, xm, ly, zB, [0.42, 0.27, 0.11]));
     }
-    for (const [ly, base] of [[0.32, 0.335], [0.96, 0.975], [1.6, 1.615]]) {
-      void ly;
+    for (const base of [0.335, 0.975, 1.615]) {
       D.push(boxGeo(bw, 0.03, sh.depth - 0.08, xm, base - 0.015, zB + (sh.depth - 0.08) / 2, C2.woodDark));
       // Slats.
       for (let s = 0; s < 5; s++) {
@@ -327,13 +320,6 @@ export function buildStorageBay2(buckets, world) {
   lp.rotateZ(0.22);
   lp.translate(23.72, 0.52, 13.78);
   D.push(setGeoColor(lp, C2.woodBatten));
-  for (let k = 0; k < 4; k++) {
-    const sl = new THREE.BoxGeometry(0.04, 0.9, 0.09);
-    sl.rotateZ(0.22);
-    sl.translate(23.67 + k * 0.0 + 0.006 * k, 0.52 + (k - 1.5) * 0.0, 13.4 + k * 0.24);
-    void sl;
-  }
-  void B; void G;
 }
 
 // ---- Aiding Stragglers Camp ------------------------------------------------
@@ -682,7 +668,6 @@ export function buildControlRoom2(buckets, world) {
   // A cable dropping from the console to the floor and across to the east wall.
   M.push(rodGeo(cx + 1.12, 0.06, cz - 0.3, cx + 0.6, 0.06, cz - 1.0, 0.03, C2.cable, 5));
   M.push(rodGeo(cx + 0.6, 0.06, cz - 1.0, 19.1, 0.06, cz - 1.5, 0.03, C2.cable, 5));
-  void G;
 }
 
 // ---- the big exhaust fan ---------------------------------------------------
@@ -742,7 +727,6 @@ export function buildFan2(buckets, world) {
   D.push(rodGeo(f.x + 1.5, 1.66, wallZ - 0.14, f.x + 1.5, L2 - 0.05, wallZ - 0.14, 0.028, C2.steelDark, 6));
   // Scuffed floor zone in front of the fan.
   buckets.puddles.push(puddleGeo2(f.x - 0.2, 42.55, 0.75, 0.55, 0.4, 3.1, 0.012));
-  void D;
 }
 
 // ---- B.N.T.G. tram terminus -----------------------------------------------
@@ -769,7 +753,6 @@ function tramWheels(buckets, cx, cz, half, wheelR, axles) {
     }
     M.push(rodGeo(cx + ax, wheelR + 0.115, cz - 0.5, cx + ax, wheelR + 0.115, cz + 0.5, 0.045, C2.steelDark, 8));
   }
-  void half;
 }
 
 export function buildTram2(buckets, world) {
@@ -983,7 +966,6 @@ export function buildTram2(buckets, world) {
   // Old crate and a barrel near the columns on the south side.
   addCrate2(buckets, 30.6, 0, 26.9, 0.8, 0.62, 0.7, 0.2, 0.86);
   addDrum2(buckets, 29.7, 27.1, C2.barrelRed, 31);
-  void G;
 }
 
 // Which chunks each set piece touches, so chunkBuilder2 can skip the rest.
@@ -996,4 +978,4 @@ export const L2_ROOM_PIECES = [
   { chunks: ['1,1', '2,1'], build: buildTram2 },
 ];
 
-export { CELL, hash2, addPipe2, addValveFace, addFloorGrate2 };
+

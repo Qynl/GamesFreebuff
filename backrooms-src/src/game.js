@@ -97,7 +97,7 @@ const ZONE_TOASTS_2 = {
 const STEAM_WARN = 0.85; // seconds of hiss before each steam burst
 
 function freshSteam() {
-  return { warnLeft: 0, warnJet: null, burstLeft: 0, burstJet: null, warnAll: 0, nearHiss: 0, safe: true, hitCd: 0, hitAge: 99, lastHit: '' };
+  return { warnLeft: 0, warnJet: null, burstLeft: 0, burstJet: null, burstDist: 99, safe: true, hitCd: 0, hitAge: 99, lastHit: '' };
 }
 
 const SIGHT_RANGE_KEY = 'qynl_backrooms_fields_v1';
@@ -1049,7 +1049,7 @@ export class Game {
     run.level = l1 ? 'level1' : l2 ? 'level2' : 'level0';
     run.cratesOpened = Number(saved.cratesOpened) || 0;
     run.flickers = Number(saved.flickers) || 0;
-    run.visitedZones = l1 ? new Set(['base', 'corridor']) : l2 ? new Set(['arrival', 'tunnel']) : new Set(['spawn', 'arch', 'manila']);
+    run.visitedZones = l1 ? new Set(['base', 'corridor']) : l2 ? new Set(['l2:arrival', 'l2:tunnel']) : new Set(['spawn', 'arch', 'manila']);
     this.run = run;
     this.resetSystems();
     this.items.syncFromRun(run);
@@ -1749,6 +1749,8 @@ export class Game {
     run.level = 'level2';
     run.exitEntered = false;
     run.finished = false;
+    run.warned50 = false;
+    run.warned25 = false;
     const s = layout.spawn;
     this._placePlayerAt(s.x, s.z, s.yaw ?? 0);
     run.checkpoint = { x: s.x, z: s.z, yaw: s.yaw ?? 0, label: 'The Arrival Stub', level: 'level2', at: Math.round(run.time) };
@@ -2161,8 +2163,11 @@ export class Game {
     const cz = Math.floor(this.player.z / CELL);
     const zone = this.layout.cellType(cx, cz);
 
-    if (!run.visitedZones.has(zone)) {
-      run.visitedZones.add(zone);
+    // Level 2 zone names are namespaced so shared names (brick, storage) do not
+    // suppress their first-entry toasts after Level 0 or Level 1.
+    const zoneKey = l2 ? `l2:${zone}` : zone;
+    if (!run.visitedZones.has(zoneKey)) {
+      run.visitedZones.add(zoneKey);
       if (l1) {
         // Base Alpha is announced by its checkpoint toast; the other zones here.
         if (zone !== 'base' && ZONE_TOASTS_1[zone]) {
@@ -2215,8 +2220,9 @@ export class Game {
     }
     // ---- Level 2 exit to Level 3: walk through the red fire door ----
     if (l2 && ex && ex.type === 'level3' && zone === 'exit3') {
+      // Tight trigger at the door itself, clear of the exit note and bottle.
       const td = Math.hypot(this.player.x - ex.x, this.player.z - ex.z);
-      if (td < 1.7) { this.finishLevel2(); return; }
+      if (td < 1.05) { this.finishLevel2(); return; }
     }
 
     const moving = (moveF !== 0 || moveR !== 0) && !holdingBreach;
@@ -2310,8 +2316,8 @@ export class Game {
     const rx = Math.cos(yaw), rz = -Math.sin(yaw);
     st.hitCd = Math.max(0, (st.hitCd || 0) - dt);
     st.hitAge = (st.hitAge ?? 99) + dt;
-    let warnLeft = 0, warnJet = null, burstLeft = 0, burstJet = null;
-    let inCloud = false, hissNear = 0;
+    let warnLeft = 0, warnJet = null, burstLeft = 0, burstJet = null, burstDist = 99;
+    let inCloud = false;
     for (const j of jets) {
       if (!j.harmful) continue;
       const cyc = Math.floor((t + j.phase) / j.period);
@@ -2349,10 +2355,7 @@ export class Game {
       if (ph >= j.period - STEAM_WARN) {
         const left = j.period - ph;
         const nearK = clamp(1 - dist / 11, 0, 1);
-        if (nearK > 0.02) {
-          hissNear = Math.max(hissNear, nearK);
-          if (!warnJet || left < warnLeft) { warnJet = j; warnLeft = left; }
-        }
+        if (nearK > 0.02 && (!warnJet || left < warnLeft)) { warnJet = j; warnLeft = left; }
         if (dist < 10 && j._warnCyc !== cyc) {
           j._warnCyc = cyc;
           const pan = clamp((dx * rx + dz * rz) / 8, -0.9, 0.9);
@@ -2364,7 +2367,7 @@ export class Game {
         const left = j.onTime - ph;
         const nearK = clamp(1 - dist / 13, 0, 1);
         if (dist < 12) {
-          if (!burstJet || left > burstLeft) { burstJet = j; burstLeft = left; }
+          if (!burstJet || left > burstLeft) { burstJet = j; burstLeft = left; burstDist = dist; }
         }
         if (dist < 13 && j._burstCyc !== cyc) {
           j._burstCyc = cyc;
@@ -2397,7 +2400,7 @@ export class Game {
     st.warnLeft = warnJet ? warnLeft : 0;
     st.burstJet = burstJet ? burstJet.id : null;
     st.burstLeft = burstJet ? burstLeft : 0;
-    st.nearHiss = hissNear;
+    st.burstDist = burstDist;
     st.safe = !inCloud;
   }
 
@@ -3002,6 +3005,19 @@ export class Game {
       if (fd > 0.1) v = Math.max(v, fd * 0.34);
       const sh = this.shades;
       if (sh && sh.nearestDist < 12) v = Math.max(v, clamp(1 - sh.nearestDist / 12, 0, 1) * 0.85 * clamp(fd, 0.2, 1));
+      return clamp(v, 0, 1);
+    }
+    if (this.levelId === 'level2') {
+      // Level 2 tension comes from the steam leaks, not from a pursuer.
+      const st = this.steam;
+      if (!st) return 0;
+      let v = 0;
+      if (st.warnLeft > 0) v = Math.max(v, 0.1 + 0.16 * clamp(1 - st.warnLeft / STEAM_WARN, 0, 1));
+      if (st.burstLeft > 0) {
+        const near = clamp(1 - (st.burstDist ?? 99) / 10, 0, 1);
+        v = Math.max(v, st.safe ? 0.2 + 0.3 * near : 0.75);
+      }
+      if (st.hitAge < 1.6) v = Math.max(v, 0.85 * clamp(1 - st.hitAge / 1.6, 0, 1));
       return clamp(v, 0, 1);
     }
     if (!this.hound || !this.hound.active) return 0;
@@ -3907,7 +3923,7 @@ export class Game {
     this._barsOn = -1;
     const zc = layout.cellType(Math.floor(this.player.x / CELL), Math.floor(this.player.z / CELL));
     this.simZone = zc;
-    this.run.visitedZones.add(zc);
+    this.run.visitedZones.add(`l2:${zc}`);
     if (opts.persist !== false) this.persistRun();
     this.updateHud(0.016, true);
     return { x: this.player.x, z: this.player.z, yaw: this.yaw, zone: zc };

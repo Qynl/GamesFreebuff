@@ -2,8 +2,8 @@ import * as THREE from 'three';
 import { CELL } from '../levels/level0.js';
 import { hash2 } from '../core/utils.js';
 import {
-  C2, F2, G2, L2, boxGeo, rodGeo, pipeGeo, sphereGeo, torusGeo, coneGeo, decalGeo, setGeoColor,
-  localBox, puddleGeo2, buildPanel2, faceYaw,
+  C2, F2, G2, L2, boxGeo, rodGeo, pipeGeo, sphereGeo, torusGeo, decalGeo, setGeoColor,
+  localBox, puddleGeo2, buildPanel2,
 } from './l2Kit.js';
 import {
   addPipe2, addPipeHanger, addDuct2, addCableRun2, addHangingCable2, addFloorGrate2,
@@ -112,13 +112,12 @@ function ceilingPipes(buckets, world, cx, cz, type) {
   const r2 = hash2(cx * 5 + 8, cz * 13 + 1, (seed ^ 0xbb67ae85) >>> 0);
   const M = buckets.metal;
   const runX = (y, lane, rad, color, opts = {}) => {
-    const { lag = false, out = 0, grille = null, hang = true } = opts;
+    const { lag = false, out = 0, hang = true } = opts;
     addPipe2(buckets, 'x', x0 + 2, y, z0 + lane, CELL + 0.08, rad, color, { lag, seg: 8, bands: 3 });
     if (hang && out < 0.01) {
       addPipeHanger(buckets, x0 + 1.3, z0 + lane, y, rad);
       addPipeHanger(buckets, x0 + 2.75, z0 + lane, y, rad);
     }
-    void grille;
   };
   const runZ = (y, lane, rad, color, opts = {}) => {
     const { lag = false, hang = true } = opts;
@@ -178,7 +177,6 @@ function ceilingPipes(buckets, world, cx, cz, type) {
     if (r < 0.5) runZ(2.5, 3.1, 0.05, C2.pipeTeal);
     if (r > 0.82) addHangingCable2(buckets, x0 + 1.4 + r2 * 1.2, L2 - 0.01, z0 + 2.2 + r * 0.5, 0.5 + r2 * 0.3, r);
   }
-  void M;
 }
 
 // A floor-to-ceiling riser pipe in a closed corner of the cell.
@@ -237,7 +235,6 @@ export function buildL2CornerRib(buckets, world, rib) {
   const ox = px + nx * 0.135, oz = pz + nz * 0.135;
   buckets.decals.push(decalGeo(4, 1.1, 0.2, ox, 0.42, oz, yaw, [1, 1, 1]));
   buckets.decals.push(decalGeo(4, 1.1, 0.2, ox, 2.2, oz, yaw, [1, 1, 1]));
-  void cx; void cz;
 }
 
 // ---- fixtures (own panels: white/orange/violet/red tubes + hanging bulbs) --
@@ -476,7 +473,4 @@ export function dressL2Cell2(buckets, world, cx, cz, type) {
   if (type === 'storage' && r2 < 0.6) {
     buckets.decals.push(decalGeo(5, 0.9, 0.5, x0 + 2, 0.02, z0 + 2 + (r - 0.5) * 2, r3 * 6.28, [0.9, 0.86, 0.74], { floor: true }));
   }
-  void M; void layout;
 }
-
-export { faceYaw };
