@@ -1064,7 +1064,7 @@ export class World {
     return false;
   }
 
-  resolveCircle(pos, r = 0.28) {
+  resolveCircle(pos, r = 0.28, ignoreDynamic = false) {
     let hit = false;
     for (let pass = 0; pass < 3; pass++) {
       let any = false;
@@ -1079,7 +1079,10 @@ export class World {
           }
         }
       }
-      for (const list of [this.layout.solidProps, this.layout.dynamicProps]) {
+      const propLists = ignoreDynamic
+        ? [this.layout.solidProps]
+        : [this.layout.solidProps, this.layout.dynamicProps];
+      for (const list of propLists) {
         if (!list) continue;
         for (const prop of list) {
           if (Math.abs(pos.x - (prop.minX + prop.maxX) / 2) > 3 || Math.abs(pos.z - (prop.minZ + prop.maxZ) / 2) > 3) continue;

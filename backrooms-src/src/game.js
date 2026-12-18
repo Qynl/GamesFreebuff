@@ -202,6 +202,7 @@ export class Game {
     this.crateTimer = 3;
     this._enterFx = 0;
     this._spikeWarn = '';
+    this._drawCue = { light: false, run: false, cd: 0 };
 
     // Input / pointer lock.
     this.ptrLocked = false;
@@ -898,6 +899,7 @@ export class Game {
     this.crateTimer = 2.5;
     this._enterFx = 0;
     this._spikeWarn = '';
+    this._drawCue = { light: false, run: false, cd: 0 };
     if (this.shades) this.shades.reset();
     this.simZone = 'normal'; this.postDanger = 0; this.eyelockGlow = 0;
     this.zoneDamp = { red: 0, blackout: 0, manila: 0 };
@@ -1356,8 +1358,9 @@ export class Game {
     let pan = 0;
     if (data) pan = clamp((data.x - this.player.x) * 0.09, -0.8, 0.8);
     if (type === 'spawn') {
-      this.audio.playWhisper(pan, 0.3);
-      if (Math.random() < 0.5) this.audio.playCreak(pan, 0.28);
+      const drawn = !!(data && data.drawn);
+      this.audio.playWhisper(pan, drawn ? 0.58 : 0.3);
+      if (Math.random() < (drawn ? 0.75 : 0.5)) this.audio.playCreak(pan, drawn ? 0.4 : 0.28);
     } else if (type === 'strike') {
       this.audio.playScratch(pan, 0.85);
       this.audio.playWhisper(pan, 0.8);
@@ -1500,6 +1503,7 @@ export class Game {
       this.flickerDark = 0;
       this.crateTimer = 2.0;
       this.lightOn = false;
+      this._drawCue = { light: false, run: false, cd: 0 };
       if (this.shades) this.shades.reset();
     }
     this.dying = null;
@@ -2218,8 +2222,42 @@ export class Game {
         f.dark = 0;
         f.cooldown = 24;
     }
+    this._updateDrawCue(dt, zone);
     this.flickerDark = damp(this.flickerDark, f.dark, f.phase === 'dark' ? 14 : 9, dt);
     if (f.dark === 0 && this.flickerDark < 0.002) this.flickerDark = 0;
+  }
+
+  // Light and running draw the dullers: make that legible with a danger toast
+  // when either starts during a Halls blackout.
+  _updateDrawCue(dt, zone) {
+    const cue = this._drawCue || (this._drawCue = { light: false, run: false, cd: 0 });
+    if (!(this.flicker.phase === 'dark' && zone === 'hall')) {
+      cue.light = false;
+      cue.run = false;
+      cue.cd = 0;
+      return;
+    }
+    cue.cd = Math.max(0, cue.cd - dt);
+    const light = !!this.lightOn;
+    const run = !!this.sprinting;
+    const startsLight = light && !cue.light;
+    const startsRun = run && !cue.run;
+    if ((startsLight || startsRun) && cue.cd <= 0) {
+      let msg;
+      if (light && run) {
+        msg = 'LIGHT AND RUNNING — THE DULLERS ARE DRAWN TO YOU. THEY MOVE FASTER AND COME SOONER. [F] LIGHT OFF · STOP RUNNING.';
+      } else if (light) {
+        msg = 'YOUR LIGHT CUTS THE DARK — THE DULLERS ARE DRAWN TO IT. THEY MOVE FASTER. [F] SWITCH IT OFF.';
+      } else {
+        msg = 'YOUR RUNNING ECHOES — THE DULLERS ARE DRAWN TO IT. THEY COME SOONER. STOP RUNNING.';
+      }
+      this.toast(msg, { kind: 'danger', duration: 3900 });
+      this.audio.playWhisper(0, light ? 0.55 : 0.36);
+      if (light) this.audio.playScratch(0, 0.24);
+      cue.cd = 3.2;
+    }
+    cue.light = light;
+    cue.run = run;
   }
 
   updateShades(dt, zone, run) {
@@ -3017,6 +3055,7 @@ export class Game {
     el['chip-zone'].classList.toggle('chip-safe', l1 ? (zone === 'base' || zone === 'corridor' || zone === 'infirmary' || zone === 'office' || zone === 'rubber' || zone === 'brick' || zone === 'art') : zone === 'manila');
     el['chip-light'].textContent = this.lightOn ? 'LIGHT ON' : 'LIGHT OFF';
     el['chip-light'].classList.toggle('chip-on', this.lightOn);
+    el['chip-light'].classList.toggle('chip-danger', l1 && this.lightOn && this.flicker.phase === 'dark' && zone === 'hall');
     el['rec-time'].textContent = formatTime(run.time);
 
     // Exit signal.
@@ -3065,13 +3104,23 @@ export class Game {
       let sub;
       let fill = 0;
       let safe = true;
+      let drawOn = false;
       if (fk.phase === 'warn') {
         warn = 'FLICKERING INCOMING — FIND A GREEN <kbd>EXIT</kbd> SIGN';
         sub = `LIGHTS FAILING — ${Math.max(0, fk.timer).toFixed(1)} SEC`;
         fill = clamp(1 - fk.timer / 4.2, 0, 1) * 0.5;
       } else if (fk.phase === 'dark') {
+        const draws = [];
+        if (zone === 'hall') {
+          if (this.lightOn) draws.push('LIGHT ON');
+          if (this.sprinting) draws.push('RUNNING');
+        }
         warn = zone === 'hall' ? 'BLACKOUT — NO LIGHT · NO RUNNING' : zone === 'base' ? 'BLACKOUT OUTSIDE — THE LAMPS HOLD HERE' : 'BLACKOUT — THE CORRIDORS HOLD';
         sub = `DARK — ${Math.max(0, fk.timer).toFixed(1)} SEC`;
+        if (draws.length) {
+          sub += ` · ${draws.join(' + ')}: DRAWS DULLERS`;
+          drawOn = true;
+        }
         fill = 1;
         safe = false;
       } else {
@@ -3086,6 +3135,7 @@ export class Game {
       el['spike-sub'].textContent = sub;
       el['spike-fill'].style.width = `${Math.round(clamp(fill, 0, 1) * 100)}%`;
       el['hud-spike'].classList.toggle('safe', safe);
+      el['hud-spike'].classList.toggle('draw-on', drawOn);
     } else if (showSpike) {
       let warn;
       let sub;
@@ -3397,6 +3447,7 @@ export class Game {
     this.crouch = false; this.crouchBlend = 0; this.ears = false;
     this.stamina = 100; this.exhausted = false;
     this.flicker.phase = 'idle'; this.flicker.dark = 0; this.flicker.cooldown = 24; this.flicker.cue1 = false; this.flickerDark = 0;
+    this._drawCue = { light: false, run: false, cd: 0 };
     if (opts.clearToasts !== false) this._el.toasts.textContent = '';
     this._placePlayerAt(sp.x, sp.z, sp.yaw ?? 0);
     if (opts.lookAt) this.debugLookAt(opts.lookAt.x, opts.lookAt.z, opts.lookAt.y ?? 1.2);
@@ -3414,6 +3465,7 @@ export class Game {
 
   debugFlicker(mode = 'dark') {
     const f = this.flicker;
+    this._drawCue = { light: false, run: false, cd: 0 };
     if (mode === 'dark') {
       f.phase = 'dark'; f.timer = 14; f.dark = 1; f.cue1 = false; f.drip = 1.2;
       f.count = (this.run?.flickers || 0) + 1;
@@ -3515,7 +3567,7 @@ export class Game {
       zone: this.simZone,
       level: this.layout ? this.layout.id : 'level0',
       flicker: { phase: this.flicker.phase, timer: Number(this.flicker.timer.toFixed(1)), dark: Number(this.flickerDark.toFixed(2)), count: this.flicker.count || 0 },
-      shades: this.shades ? { active: this.shades.activeCount, nearest: Number.isFinite(this.shades.nearestDist) ? Number(this.shades.nearestDist.toFixed(2)) : null } : null,
+      shades: this.shades ? { active: this.shades.activeCount, nearest: Number.isFinite(this.shades.nearestDist) ? Number(this.shades.nearestDist.toFixed(2)) : null, draw: this.shades.drawState || null } : null,
       crates: this.layout && this.layout.crates ? { active: this.layout.crates.filter((c) => c.active).length, opened: this.layout.crates.filter((c) => c.opened).length } : null,
       composure: this.run ? Number(this.run.composure.toFixed(1)) : null,
       stamina: Number(this.stamina.toFixed(1)),

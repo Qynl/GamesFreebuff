@@ -822,6 +822,8 @@ kbd {
 .hud-spike.safe .spike-warn { color: #e2eebc; }
 .hud-spike.safe .spike-bar i { background: linear-gradient(90deg, #b7cc7c, #e4efc0); box-shadow: 0 0 10px rgba(207, 226, 138, 0.6); }
 .hud-spike.safe .spike-sub { color: rgba(226, 238, 188, 0.82); }
+.hud-spike.draw-on { border-color: rgba(255, 96, 58, 0.9); box-shadow: 0 0 42px rgba(255, 64, 24, 0.28), inset 0 0 24px rgba(255, 70, 30, 0.14); }
+.hud-spike.draw-on .spike-sub { color: #ffb38a; }
 
 .hud-ears {
   position: absolute;
@@ -948,6 +950,7 @@ kbd {
 .chip-empty { color: rgba(255, 150, 120, 0.85); border-color: rgba(255, 120, 80, 0.3); }
 .chip-safe { color: #eaf2c4; border-color: rgba(207, 226, 138, 0.5); }
 .chip-on { color: var(--amber-hot); border-color: var(--line-strong); }
+.chip-danger { color: #ffb08a; border-color: rgba(255, 110, 60, 0.7); background: rgba(255, 80, 30, 0.16); }
 .chip-dim { color: var(--muted-2); }
 .hud-keys { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 5px 14px; max-width: 520px; font-family: var(--font-mono); font-size: 9px; letter-spacing: 0.12em; color: rgba(241, 230, 203, 0.5); text-transform: uppercase; }
 .hud-keys span { white-space: nowrap; }
