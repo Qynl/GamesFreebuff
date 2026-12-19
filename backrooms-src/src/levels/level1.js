@@ -61,7 +61,7 @@ const NOTE_TEXT_1 = {
   flicker: {
     title: 'FLICKERING — WHEN THE LIGHTS DIE',
     tag: 'Taped beside a green exit door',
-    body: `The lights do not fail by accident. When they begin to stutter you have seconds.\n\nDo NOT switch on a light source to walk to the door. If you become the only bright thing in the dark, you will not reach it.\n\nDo not run. Find the green EXIT sign. Get into the Corridors. They go dark too, but the dullers rarely wander there. Find a room and wait until the strip lights come back.`,
+    body: `The lights do not fail by accident. When they begin to stutter you have seconds.\n\nDo NOT switch on a light source while you walk. If you become the only bright thing in the dark, you will not reach safety.\n\nDo not run. Find a green EXIT sign and get out of the open Halls — but the Corridors go dark too. Keep moving until you reach M.E.G. Base Alpha or one of the small rooms. The dullers cannot enter those. Wait there until the strip lights come back.`,
     sign: '— M.E.G. safety briefing, L1',
   },
   crates: {
@@ -73,13 +73,13 @@ const NOTE_TEXT_1 = {
   duller: {
     title: 'ENTITY — THE DULLERS',
     tag: 'M.E.G. entity warning',
-    body: `They come out in the dark. Tall, humanoid shapes that the light refuses to hold. Wanderers call them dullers.\n\nSome are neutral. Most are predators. During a Flickering event they keep to the Halls, and they follow anything bright.\n\nIf the lights fail and you are still in the Halls: switch off your camcorder light with F, keep moving, and do not run.`,
+    body: `They come out in the dark. Tall, humanoid shapes that the light refuses to hold. Wanderers call them dullers.\n\nSome are neutral. Most are predators. During a Flickering event they come out of the walls in the Halls and the Corridors. They follow anything bright and they hear running. Base Alpha and the small rooms keep them out.\n\nIf the lights fail: switch off your camcorder light with F, keep moving toward Base Alpha or a small room, and do not run.`,
     sign: '— M.E.G. field log, L1',
   },
   corridors: {
     title: 'THE CORRIDORS',
     tag: 'Note left on a steel ledge',
-    body: `Behind the green EXIT doors the Halls fold into a tight concrete labyrinth. Low ceilings. Pipes. Fewer lights. Green signs on every turn.\n\nSmall doors off the Corridors open into quiet rooms. An office. A brick room. A rubber room with one chair. An infirmary. A painting room.\n\nEntities rarely wander the Corridors. Rest here. Read. Then go back out.`,
+    body: `Behind the green EXIT doors the Halls fold into a tight concrete labyrinth. Low ceilings. Pipes. Fewer lights. Green signs on every turn.\n\nSmall doors off the Corridors open into quiet rooms. An office. A brick room. A rubber room with one chair. An infirmary. A painting room.\n\nDullers stalk the Corridors too when the strip lights die. The small rooms stay safe — they cannot cross into them. Rest there. Read. Then go back out. The way down to Level 2 is at the south end of the corridor, past Base Alpha.`,
     sign: '— M.E.G. intake form 1-C',
   },
   alpha: {
@@ -91,7 +91,7 @@ const NOTE_TEXT_1 = {
   office: {
     title: 'OFFICE — LOG 04',
     tag: 'Printed from an old computer',
-    body: `The computer still boots. No network. No files newer than 1997.\n\nThe same sentence is typed on every machine we open in this level: "IT IS SAFER IN THE CORRIDORS WHEN THE LIGHTS GO OUT."\n\nSo we keep the green signs lit day and night. They are the one thing the dark never touches.`,
+    body: `The computer still boots. No network. No files newer than 1997.\n\nThe same sentence is typed on every machine we open in this level: "IT IS SAFER IN THE SMALL ROOMS WHEN THE LIGHTS GO OUT."\n\nSo we keep the green signs lit day and night. They show the way to the rooms, and to the base.`,
     sign: '— M.E.G. records, office 1-A',
   },
   infirmary: {
@@ -360,8 +360,9 @@ export class Level1Layout {
     };
     this.landmark = { label: 'M.E.G. landmark', wallX: -22.0, wallZ: 12.0, x: -22.0, z: 13.6, lamp: { x: -22.0, z: 12.75, y: 2.55 } };
     // Corridor cells that carry a hanging green EXIT sign; the mesh builder and
-    // the green pool-light fixtures both read this one list.
-    this.corridorSigns = { row: [10, 5, -1, -6], col: [-8, -2, 3, 7] };
+    // the green pool-light fixtures both read this one list. The last two cells
+    // hang lit signs inside the service passage so the way to Level 2 is clear.
+    this.corridorSigns = { row: [10, 5, -1, -6], col: [-8, -2, 3, 7, 8, 9] };
   }
 
   // ---- pillars, crate stacks, collision ------------------------------------
@@ -666,7 +667,9 @@ export class Level1Layout {
     const hall = type === 'hall';
     const d = (hall ? this.hallSignal : this.exitSignal).get(cellKey(cx, cz));
     if (d === undefined) return { strength: 0, steps: null, near: false, target: hall ? 'exit-door' : 'level2' };
-    const span = hall ? 24 : 16;
+    // Wide spans: in the Halls the signal reaches most of the floor; once inside
+    // the Corridors and Base it must stay readable all the way to Level 2.
+    const span = hall ? 24 : 60;
     return { strength: clamp(1 - d / span), steps: d, near: hall ? d <= 2 : d <= 3, target: hall ? 'exit-door' : 'level2' };
   }
 

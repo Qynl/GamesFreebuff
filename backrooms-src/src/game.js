@@ -16,6 +16,13 @@ const SETTINGS_KEY = 'qynl_backrooms_settings_v1';
 const $ = (id) => document.getElementById(id);
 const lerp = (a, b, t) => a + (b - a) * t;
 
+// Player camera height: lowered so corridors read human-scale, not giant-scale.
+const EYE_HEIGHT = 1.46;
+const CROUCH_EYE_HEIGHT = 0.96;
+// Level 1 zones where dullers hunt during a Flickering blackout.
+// Base Alpha and the five small rooms stay safe.
+const L1_HUNT_ZONES = new Set(['hall', 'corridor', 'exit2']);
+
 const ZONE_LABELS = {
   spawn: 'THE LOBBY',
   normal: 'THE LOBBY',
@@ -54,7 +61,7 @@ const ZONE_LABELS_1 = {
 };
 
 const ZONE_TOASTS_1 = {
-  corridor: 'THE CORRIDORS — QUIETER, DIMMER, SAFER. GREEN SIGNS SHOW THE WAY.',
+  corridor: 'THE CORRIDORS — FOLLOW THE SIGNAL SOUTH TO LEVEL 2. IN A BLACKOUT, REACH A SMALL ROOM OR BASE ALPHA.',
   exit2: 'SERVICE PASSAGE — THE PIPES AND DIALS THICKEN. LEVEL 2 IS AHEAD.',
   office: 'OFFICE — COLD LIGHT, AN OLD COMPUTER, AND A NOTE ON THE DESK.',
   infirmary: 'INFIRMARY — CLEAN SHEETS AND A QUIET BED. REST A MOMENT.',
@@ -203,7 +210,7 @@ export class Game {
     this.stamina = 100;
     this.exhausted = false;
     this.staminaDelay = 0;
-    this.eyeH = 1.62;
+    this.eyeH = EYE_HEIGHT;
     this.bobPhase = 0;
     this.moveK = 0;
     this.footAccum = 0;
@@ -216,7 +223,7 @@ export class Game {
     this.fadeColor = [0, 0, 0];
 
     // Systems.
-    this.spike = { phase: 'idle', timer: 0, cooldown: 16 + Math.random() * 6, target: 0 };
+    this.spike = { phase: 'idle', timer: 0, cooldown: 32 + Math.random() * 10, target: 0 };
     this.buzzLevel = 0;
     this.breach = { hold: 0, near: false };
     this.houndTriggered = false;
@@ -234,7 +241,7 @@ export class Game {
     this.gazeTaught = false;
 
     // Level 1 systems: Flickering blackout cycle, supply crates, enter flicker.
-    this.flicker = { phase: 'idle', timer: 0, cooldown: 24, dark: 0, count: 0, maxShades: 3, cue1: false, drip: 0 };
+    this.flicker = { phase: 'idle', timer: 0, cooldown: 30, dark: 0, count: 0, maxShades: 3, cue1: false, drip: 0 };
     this.flickerDark = 0;
     this.crateTimer = 3;
     this._enterFx = 0;
@@ -310,7 +317,7 @@ export class Game {
     this.camera = new THREE.PerspectiveCamera(72, window.innerWidth / window.innerHeight, 0.045, 120);
     this.camera.rotation.order = 'YXZ';
     this.scene = new THREE.Scene();
-    this.camera.position.set(2, 1.6, 2.35);
+    this.camera.position.set(2, EYE_HEIGHT, 2.35);
     this.scene.add(this.camera);
 
     // Camcorder light rig, attached to the camera for every session.
@@ -496,7 +503,7 @@ export class Game {
     if (el['pause-title']) el['pause-title'].textContent = l1 ? 'THE LIGHTS FALTER' : l2 ? 'THE PIPES KEEP RUNNING' : 'THE HUM CONTINUES';
     if (el['pause-quote']) {
       el['pause-quote'].textContent = l1
-        ? '\u201cThe strip lights die at random here. When they do, the dullers come out. Find a green exit door. Do not run.\u201d'
+        ? '\u201cThe strip lights die at random here. When they do, the dullers come out of the dark. Get to Base Alpha or a small room. Do not run.\u201d'
         : l2
           ? '\u201cSteam bursts on a timer. When a pipe starts to hiss, step back. The camp lamps stay lit, and the red door at the end opens on Level 3.\u201d'
           : '\u201cIf you are not careful, the Lobby will not let you go. There is nothing behind the walls. Do not listen to the hum.\u201d';
@@ -931,14 +938,14 @@ export class Game {
     this.vel.x = 0; this.vel.z = 0;
     this.crouch = false; this.crouchBlend = 0; this.ears = false; this.sprinting = false;
     this.stamina = 100; this.exhausted = false; this.staminaDelay = 0;
-    this.eyeH = 1.62; this.bobPhase = 0; this.moveK = 0; this.footAccum = 0; this.wasMoving = false;
+    this.eyeH = EYE_HEIGHT; this.bobPhase = 0; this.moveK = 0; this.footAccum = 0; this.wasMoving = false;
     this.lightOn = false;
     this.shake = 0; this.flash = 0; this.fadeValue = 0; this.flashColor = [1, 0.96, 0.86]; this.fadeColor = [0, 0, 0];
-    this.spike = { phase: 'idle', timer: 0, cooldown: 15 + Math.random() * 6, target: 0 };
+    this.spike = { phase: 'idle', timer: 0, cooldown: 32 + Math.random() * 10, target: 0 };
     this.buzzLevel = 0;
     this.breach = { hold: 0, near: false };
     this.houndTriggered = false; this.houndCooldown = 0; this.lastHoundState = 'dormant';
-    this.flicker = { phase: 'idle', timer: 0, cooldown: 22 + Math.random() * 8, dark: 0, count: 0, maxShades: 3, cue1: false, drip: 0 };
+    this.flicker = { phase: 'idle', timer: 0, cooldown: 30 + Math.random() * 8, dark: 0, count: 0, maxShades: 3, cue1: false, drip: 0 };
     this.flickerDark = 0;
     this.crateTimer = 2.5;
     this.steam = freshSteam();
@@ -1069,7 +1076,7 @@ export class Game {
     const cp = run.checkpoint;
     this._placePlayerAt(cp.x, cp.z, cp.yaw ?? 0);
     if (l1) {
-      this.flicker.cooldown = 13 + Math.random() * 6;
+      this.flicker.cooldown = 24 + Math.random() * 8;
       this.crateTimer = 1.5;
     } else if (!l2) {
       this.houndTriggered = true;
@@ -1111,9 +1118,9 @@ export class Game {
   }
 
   syncCameraImmediate() {
-    this.camera.position.set(this.player.x, 1.62, this.player.z);
+    this.camera.position.set(this.player.x, EYE_HEIGHT, this.player.z);
     this.camera.rotation.set(this.pitch, this.yaw, 0);
-    this.eyeH = 1.62;
+    this.eyeH = EYE_HEIGHT;
     this._updateForwardVec();
   }
 
@@ -1161,7 +1168,7 @@ export class Game {
   resetTitleCamera() {
     if (!this.layout) return;
     const s = this.layout.spawn;
-    this.camera.position.set(s.x, 1.6, s.z + 0.15);
+    this.camera.position.set(s.x, EYE_HEIGHT, s.z + 0.15);
     this.camera.rotation.set(0.018, 0, 0);
     if (this.spot) this.spot.intensity = 0;
   }
@@ -1169,7 +1176,7 @@ export class Game {
   updateTitleCamera(dt) {
     const t = this.time;
     const s = this.layout.spawn;
-    this.camera.position.set(s.x + Math.sin(t * 0.11) * 0.04, 1.6 + Math.sin(t * 0.5) * 0.012, s.z + 0.15);
+    this.camera.position.set(s.x + Math.sin(t * 0.11) * 0.04, EYE_HEIGHT + Math.sin(t * 0.5) * 0.012, s.z + 0.15);
     this.camera.rotation.set(0.018 + Math.sin(t * 0.33) * 0.006, Math.sin(t * 0.2) * 0.035, Math.sin(t * 0.17) * 0.004);
   }
 
@@ -1499,7 +1506,7 @@ export class Game {
     } else if (l1 && cause === 'shade') {
       el['death-kicker'].textContent = 'SIGNAL LOST — THE DARK';
       el['death-title'].textContent = 'SOMETHING IN THE BLACK';
-      el['death-text'].textContent = 'The dullers found you while the strip lights were dead. Next time the lights stutter: switch your camcorder light off [F], walk to the green EXIT sign, and wait in the Corridors. Do not run.';
+      el['death-text'].textContent = 'The dullers found you while the strip lights were dead. Next time the lights stutter: switch your camcorder light off [F], walk to Base Alpha or a small room, and do not run.';
     } else if (l1) {
       el['death-kicker'].textContent = 'SIGNAL LOST — THE HABITABLE ZONE';
       el['death-title'].textContent = 'YOUR NERVE GAVE OUT';
@@ -1560,7 +1567,7 @@ export class Game {
     this.crouch = false; this.crouchBlend = 0; this.ears = false; this.sprinting = false;
     this.stamina = 100; this.exhausted = false; this.staminaDelay = 0;
     this.breach.hold = 0;
-    this.spike = { phase: 'idle', timer: 0, cooldown: 9 + Math.random() * 4, target: 0 };
+    this.spike = { phase: 'idle', timer: 0, cooldown: 32 + Math.random() * 8, target: 0 };
     this.buzzLevel = 0;
     this.steam = freshSteam();
     if (this.hound) this.hound.deactivate();
@@ -1568,7 +1575,7 @@ export class Game {
     this.houndTriggered = true;
     this.houndCooldown = 11;
     if (l1) {
-      this.flicker = { phase: 'idle', timer: 0, cooldown: 11 + Math.random() * 5, dark: 0, count: 0, maxShades: 3, cue1: false, drip: 0 };
+      this.flicker = { phase: 'idle', timer: 0, cooldown: 26 + Math.random() * 8, dark: 0, count: 0, maxShades: 3, cue1: false, drip: 0 };
       this.flickerDark = 0;
       this.crateTimer = 2.0;
       this.lightOn = false;
@@ -1663,7 +1670,7 @@ export class Game {
     const s = layout.spawn;
     this._placePlayerAt(s.x, s.z, s.yaw ?? 0);
     run.checkpoint = { ...(layout.checkpoint || {}), x: s.x, z: s.z, yaw: s.yaw ?? 0, label: 'The Halls — Arrival', level: 'level1' };
-    this.flicker = { phase: 'idle', timer: 0, cooldown: 19 + Math.random() * 6, dark: 0, count: 0, maxShades: 3, cue1: false, drip: 0 };
+    this.flicker = { phase: 'idle', timer: 0, cooldown: 28 + Math.random() * 8, dark: 0, count: 0, maxShades: 3, cue1: false, drip: 0 };
     this.flickerDark = 0;
     this.crateTimer = 2.5;
     this.breach.hold = 0; this.breach.near = false;
@@ -2230,7 +2237,7 @@ export class Game {
     let speed = 2.35;
     if (this.crouch) speed = 1.45;
     else if (this.ears) speed = 1.6;
-    else if (this.sprinting) speed = 4.35;
+    else if (this.sprinting) speed = 3.95;
     if (!moving) speed = 0;
 
     let dx = -Math.sin(this.yaw) * moveF + Math.cos(this.yaw) * moveR;
@@ -2253,7 +2260,7 @@ export class Game {
 
     // Stamina.
     if (this.sprinting && moving) {
-      this.stamina = Math.max(0, this.stamina - 14.5 * dt);
+      this.stamina = Math.max(0, this.stamina - 12 * dt);
       this.staminaDelay = 0.9;
       if (this.stamina <= 0) {
         this.exhausted = true;
@@ -2268,7 +2275,7 @@ export class Game {
 
     // Footsteps, bob & noise.
     const kind = this.sprinting ? 'sprint' : this.crouch ? 'crouch' : 'walk';
-    const strideLen = this.sprinting ? 0.98 : this.crouch ? 0.62 : 0.78;
+    const strideLen = this.sprinting ? 1.42 : this.crouch ? 0.62 : 0.78;
     if (movedDist > 0.0002 && realSp > 0.35) {
       this.footAccum += movedDist;
       if (this.footAccum >= strideLen) {
@@ -2282,9 +2289,9 @@ export class Game {
     } else {
       this.footAccum = Math.min(this.footAccum, strideLen * 0.6);
     }
-    const bobRate = this.crouch ? 5.4 : this.sprinting ? 11.4 : 8.1;
-    this.moveK = damp(this.moveK, realSp > 0.3 ? clamp(realSp / 2.35, 0, 1.55) : 0, 9, dt);
-    this.bobPhase += dt * bobRate * clamp(realSp / 2.35, 0, 1.5);
+    const bobRate = this.crouch ? 5.4 : this.sprinting ? 9.4 : 8.1;
+    this.moveK = damp(this.moveK, realSp > 0.3 ? clamp(realSp / 2.35, 0, 1.3) : 0, 9, dt);
+    this.bobPhase += dt * bobRate * clamp(realSp / 2.35, 0, 1.25);
     this.crouchBlend = damp(this.crouchBlend, this.crouch ? 1 : 0, 10, dt);
 
     this.updateCamera(dt);
@@ -2436,7 +2443,7 @@ export class Game {
             f.timer = 4.2;
             f.cue1 = false;
             this.audio.playWhoosh(0.45);
-            this.toast('THE LIGHTS STUTTER — FLICKERING INCOMING. FIND A GREEN EXIT SIGN. DO NOT RUN.', { kind: 'warn', duration: 4200 });
+            this.toast('THE LIGHTS STUTTER — FLICKERING INCOMING. REACH BASE ALPHA OR A SMALL ROOM. DO NOT RUN.', { kind: 'warn', duration: 4200 });
           }
         } else {
           f.cooldown = Math.max(f.cooldown, 10);
@@ -2476,7 +2483,7 @@ export class Game {
           this.flash = Math.max(this.flash, 0.2);
           this.flashColor = [0.6, 0.72, 0.9];
           if (this.shades) this.shades.spawnTimer = 0.9;
-          this.toast('BLACKOUT — DO NOT USE YOUR LIGHT. KEEP OUT OF THE HALLS. DO NOT RUN.', { kind: 'danger', duration: 4600 });
+          this.toast('BLACKOUT — LIGHT OFF. REACH BASE ALPHA OR A SMALL ROOM. DO NOT RUN.', { kind: 'danger', duration: 4600 });
         }
         break;
       }
@@ -2511,7 +2518,7 @@ export class Game {
         if (f.timer <= 0) {
           f.phase = 'idle';
           f.dark = 0;
-          f.cooldown = 26 + Math.random() * 14;
+          f.cooldown = 38 + Math.random() * 14;
           f.cue1 = false;
         }
         break;
@@ -2530,7 +2537,7 @@ export class Game {
   // when either starts during a Halls blackout.
   _updateDrawCue(dt, zone) {
     const cue = this._drawCue || (this._drawCue = { light: false, run: false, cd: 0 });
-    if (!(this.flicker.phase === 'dark' && zone === 'hall')) {
+    if (!(this.flicker.phase === 'dark' && L1_HUNT_ZONES.has(zone))) {
       cue.light = false;
       cue.run = false;
       cue.cd = 0;
@@ -2563,7 +2570,7 @@ export class Game {
     const sh = this.shades;
     if (!sh) return;
     this._updateForwardHorizontal();
-    const inHall = zone === 'hall';
+    const inHunt = L1_HUNT_ZONES.has(zone);
     sh.update(dt, this.time, {
       px: this.player.x,
       pz: this.player.z,
@@ -2571,7 +2578,7 @@ export class Game {
       fz: this._fh.z,
       dark: this.flickerDark,
       phase: this.flicker.phase,
-      inHall,
+      inHunt,
       lightOn: this.lightOn,
       sprinting: this.sprinting,
       alive: this.state === 'playing',
@@ -2673,10 +2680,10 @@ export class Game {
 
   updateCamera(dt) {
     const speedK = this.moveK;
-    const sprintMul = this.sprinting ? 1.45 : 1;
-    const bobY = Math.sin(this.bobPhase * 2) * 0.026 * speedK * sprintMul * (1 - 0.45 * this.crouchBlend);
-    const sway = Math.sin(this.bobPhase) * 0.016 * speedK * (1 - 0.3 * this.crouchBlend);
-    const eyeTarget = lerp(1.62, 1.04, this.crouchBlend) - (this.sprinting ? 0.02 : 0);
+    const sprintMul = this.sprinting ? 1.12 : 1;
+    const bobY = Math.sin(this.bobPhase * 2) * 0.024 * speedK * sprintMul * (1 - 0.45 * this.crouchBlend);
+    const sway = Math.sin(this.bobPhase) * 0.014 * speedK * (1 - 0.3 * this.crouchBlend);
+    const eyeTarget = lerp(EYE_HEIGHT, CROUCH_EYE_HEIGHT, this.crouchBlend);
     this.eyeH = damp(this.eyeH, eyeTarget, 12, dt);
     const rightX = Math.cos(this.yaw);
     const rightZ = -Math.sin(this.yaw);
@@ -2686,7 +2693,7 @@ export class Game {
     const camYaw = this.yaw + Math.sin(this.time * 0.9) * 0.006 * fear + this.shake * 0.02 * Math.sin(this.time * 61);
     const camPitch = this.pitch + Math.cos(this.bobPhase * 2) * 0.006 * speedK + Math.sin(this.time * 1.3) * 0.005 * fear +
       this.shake * 0.02 * Math.sin(this.time * 73) + Math.sin(this.time * 37) * buzzShake;
-    let roll = Math.sin(this.bobPhase) * 0.008 * speedK * (this.sprinting ? 1.3 : 1) + Math.sin(this.time * 0.7) * 0.008 * fear +
+    let roll = Math.sin(this.bobPhase) * 0.008 * speedK + Math.sin(this.time * 0.7) * 0.008 * fear +
       this.shake * 0.035 * Math.sin(this.time * 47) + Math.sin(this.time * 29) * buzzShake * 1.8;
     // Leaning into the breach while holding E.
     if (this.breach.hold > 0.01 && this.breach.near) {
@@ -2724,7 +2731,7 @@ export class Game {
       case 'warn':
         sp.timer -= dt;
         sp.target = 0.04 + 0.42 * clamp(1 - sp.timer / 2.6, 0, 1);
-        if (sp.timer <= 0) { sp.phase = 'peak'; sp.timer = 5.2; }
+        if (sp.timer <= 0) { sp.phase = 'peak'; sp.timer = 4.2; }
         break;
       case 'peak':
         sp.timer -= dt;
@@ -2738,7 +2745,7 @@ export class Game {
           sp.phase = 'idle';
           sp.timer = 0;
           sp.target = 0;
-          sp.cooldown = 21 + Math.random() * 11;
+          sp.cooldown = 50 + Math.random() * 18;
         }
         break;
       default:
@@ -2766,12 +2773,15 @@ export class Game {
     if (l1) {
       const dark = this.flickerDark > 0.55;
       const inHall = zone === 'hall';
+      const inCorridor = zone === 'corridor';
+      const inPassage = zone === 'exit2';
       if (zone === 'base') delta += 9.0;
       else if (inHall) delta += dark ? -2.2 : 0.15;
-      else if (zone === 'exit2') delta += -0.5;
+      else if (inPassage) delta += dark ? -1.2 : -0.5;
+      else if (inCorridor) delta += dark ? -0.9 : 0.35;
       else delta += 0.35;
       // Standing in the dark with the camcorder light on draws the dullers.
-      if (inHall && dark && this.lightOn) delta -= 0.5;
+      if ((inHall || inCorridor || inPassage) && dark && this.lightOn) delta -= 0.5;
     } else if (l2) {
       // Level 2: heat and brownouts wear the nerve down; cool air and the camp restore it.
       if (zone === 'camp') delta += 9.0;
@@ -2829,7 +2839,7 @@ export class Game {
     if (run.composure > 35) run.warned25 = false;
     if (run.composure <= 0) {
       let cause;
-      if (l1) cause = (zone === 'hall' && this.flickerDark > 0.5) || (this.shades && this.shades.nearestDist < 6 && this.flickerDark > 0.5) ? 'shade' : 'collapse';
+      if (l1) cause = (L1_HUNT_ZONES.has(zone) && this.flickerDark > 0.5) || (this.shades && this.shades.nearestDist < 6 && this.flickerDark > 0.5) ? 'shade' : 'collapse';
       else if (l2) cause = this.steam && this.steam.hitAge < 2.5 ? 'steam' : 'collapse';
       else cause = this.buzzLevel > 0.15 && !this.ears ? 'buzz' : 'collapse';
       this.die(cause);
@@ -3069,7 +3079,7 @@ export class Game {
     const yaw = Math.atan2(-nx, -nz);
     this.dying.kill = {
       nx, nz, D0: D, yawToHound: yaw,
-      startYaw: this.yaw, startPitch: this.pitch, startEye: this.eyeH || 1.62,
+      startYaw: this.yaw, startPitch: this.pitch, startEye: this.eyeH || EYE_HEIGHT,
       floorX: floor.x, floorZ: floor.z,
     };
     if (h) {
@@ -3265,7 +3275,7 @@ export class Game {
       const k = smoothstep(0.15, 2.3, t);
       this.camera.position.set(
         this.player.x + Math.sin(this.time * 41) * 0.012 * (1 - k),
-        lerp(1.62, 1.5, k) + Math.sin(t * 6.2) * 0.01,
+        lerp(EYE_HEIGHT, EYE_HEIGHT - 0.08, k) + Math.sin(t * 6.2) * 0.01,
         this.player.z
       );
       this.camera.rotation.set(
@@ -3304,7 +3314,7 @@ export class Game {
       const k = smoothstep(0.15, 2.4, t);
       this.camera.position.set(
         this.player.x + Math.sin(this.time * 43) * 0.012 * (1 - k),
-        lerp(1.62, 1.48, k) + Math.sin(t * 6.4) * 0.012,
+        lerp(EYE_HEIGHT, EYE_HEIGHT - 0.1, k) + Math.sin(t * 6.4) * 0.012,
         this.player.z
       );
       this.camera.rotation.set(
@@ -3348,7 +3358,7 @@ export class Game {
     const k = smoothstep(0.15, 1.2, t);
     this.camera.position.set(
       this.player.x + Math.sin(this.time * 55) * 0.022 * Math.max(0, 1 - t * 0.9),
-      lerp(1.56, 1.32, k) + Math.sin(t * 9) * 0.02,
+      lerp(EYE_HEIGHT + 0.06, 1.25, k) + Math.sin(t * 9) * 0.02,
       this.player.z
     );
     this.camera.rotation.set(
@@ -3446,7 +3456,7 @@ export class Game {
       if (sig.steps === 0) sigText = 'RED FIRE EXIT';
       else sigText = `${sig.steps} STEP${sig.steps === 1 ? '' : 'S'} TO EXIT`;
     } else {
-      sigText = sig.steps === 0 ? 'THE SOURCE' : `${sig.steps} ROOM${sig.steps === 1 ? '' : 'S'} AWAY`;
+      sigText = sig.steps === 0 ? 'FLICKERING WALL' : `${sig.steps} ROOM${sig.steps === 1 ? '' : 'S'} AWAY`;
     }
     el['signal-text'].textContent = sigText;
     el['hud-signal'].classList.toggle('signal-near', sig.near);
@@ -3508,16 +3518,17 @@ export class Game {
       let safe = true;
       let drawOn = false;
       if (fk.phase === 'warn') {
-        warn = 'FLICKERING INCOMING — FIND A GREEN <kbd>EXIT</kbd> SIGN';
+        warn = 'FLICKERING INCOMING — REACH BASE ALPHA OR A SMALL ROOM';
         sub = `LIGHTS FAILING — ${Math.max(0, fk.timer).toFixed(1)} SEC`;
         fill = clamp(1 - fk.timer / 4.2, 0, 1) * 0.5;
       } else if (fk.phase === 'dark') {
         const draws = [];
-        if (zone === 'hall') {
+        const unsafe = L1_HUNT_ZONES.has(zone);
+        if (unsafe) {
           if (this.lightOn) draws.push('LIGHT ON');
           if (this.sprinting) draws.push('RUNNING');
         }
-        warn = zone === 'hall' ? 'BLACKOUT — NO LIGHT · NO RUNNING' : zone === 'base' ? 'BLACKOUT OUTSIDE — THE LAMPS HOLD HERE' : 'BLACKOUT — THE CORRIDORS HOLD';
+        warn = unsafe ? 'BLACKOUT — NO LIGHT · NO RUNNING' : zone === 'base' ? 'BLACKOUT OUTSIDE — THE LAMPS HOLD HERE' : 'BLACKOUT — THE ROOM HOLDS';
         sub = `DARK — ${Math.max(0, fk.timer).toFixed(1)} SEC`;
         if (draws.length) {
           sub += ` · ${draws.join(' + ')}: DRAWS DULLERS`;
@@ -3627,7 +3638,7 @@ export class Game {
     const dx = x - this.player.x;
     const dz = z - this.player.z;
     this.yaw = Math.atan2(-dx, -dz);
-    this.pitch = clamp(Math.atan2(y - 1.62, Math.max(0.3, Math.hypot(dx, dz))), -1.3, 1.3);
+    this.pitch = clamp(Math.atan2(y - EYE_HEIGHT, Math.max(0.3, Math.hypot(dx, dz))), -1.3, 1.3);
     this.syncCameraImmediate();
   }
 
@@ -3638,7 +3649,7 @@ export class Game {
     const dx = hp.x - this.player.x;
     const dz = hp.z - this.player.z;
     this.yaw = Math.atan2(-dx, -dz);
-    this.pitch = clamp(Math.atan2(hp.y - 1.62, Math.max(0.3, Math.hypot(dx, dz))) + pitchBias, -1.3, 1.3);
+    this.pitch = clamp(Math.atan2(hp.y - EYE_HEIGHT, Math.max(0.3, Math.hypot(dx, dz))) + pitchBias, -1.3, 1.3);
     this.syncCameraImmediate();
   }
 
@@ -3660,7 +3671,7 @@ export class Game {
     this.crouch = false; this.crouchBlend = 0; this.ears = false;
     this.stamina = 100; this.exhausted = false; this.exhausted = false;
     if (opts.resetSpike !== false) {
-      this.spike = { phase: 'idle', timer: 0, cooldown: 16, target: 0 };
+      this.spike = { phase: 'idle', timer: 0, cooldown: 32, target: 0 };
       this.buzzLevel = 0;
     }
     if (opts.clearToasts !== false) this._el.toasts.textContent = '';
@@ -3794,7 +3805,7 @@ export class Game {
   debugSpike(mode = 'peak') {
     if (mode === 'peak') { this.spike.phase = 'peak'; this.spike.timer = 4.2; this.spike.target = 0.9; this.buzzLevel = 0.9; }
     else if (mode === 'warn') { this.spike.phase = 'warn'; this.spike.timer = 2.0; this.spike.target = 0.4; this.buzzLevel = 0.35; }
-    else { this.spike.phase = 'idle'; this.spike.timer = 0; this.spike.target = 0; this.spike.cooldown = 20; this.buzzLevel = 0; }
+    else { this.spike.phase = 'idle'; this.spike.timer = 0; this.spike.target = 0; this.spike.cooldown = 50; this.buzzLevel = 0; }
   }
 
   async debugEnterLevel1(seed, opts = {}) {
@@ -3814,7 +3825,7 @@ export class Game {
       const sp = this.layout.spawn;
       this._placePlayerAt(sp.x, sp.z, sp.yaw ?? 0);
       run.checkpoint = { x: sp.x, z: sp.z, yaw: sp.yaw ?? 0, label: 'The Halls — Arrival', level: 'level1' };
-      this.flicker = { phase: 'idle', timer: 0, cooldown: opts.cooldown ?? 24, dark: 0, count: 0, maxShades: 3, cue1: false, drip: 0 };
+      this.flicker = { phase: 'idle', timer: 0, cooldown: opts.cooldown ?? 30, dark: 0, count: 0, maxShades: 3, cue1: false, drip: 0 };
       this.flickerDark = 0;
       this.crateTimer = 2.5;
       this.breach.hold = 0; this.breach.near = false;
@@ -3944,7 +3955,7 @@ export class Game {
     } else if (mode === 'return') {
       f.phase = 'return'; f.timer = 1.2; f.dark = 0.5; f.cue1 = false;
     } else {
-      f.phase = 'idle'; f.timer = 0; f.dark = 0; f.cooldown = 24; f.cue1 = false;
+      f.phase = 'idle'; f.timer = 0; f.dark = 0; f.cooldown = 30; f.cue1 = false;
       this.flickerDark = 0;
       if (this.shades) this.shades.reset();
     }

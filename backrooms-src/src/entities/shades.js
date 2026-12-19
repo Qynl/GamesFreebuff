@@ -1,14 +1,15 @@
 import * as THREE from 'three';
 import { CELL } from '../levels/level0.js';
-import { L1_HALL } from '../levels/level1.js';
+import { L1_HALL, L1_CORRIDOR_ROW_Z, L1_CORRIDOR_COL_X, L1_EXIT_CELL } from '../levels/level1.js';
 import { damp, mulberry32, TAU } from '../core/utils.js';
 
 // Level 1 "dullers": tall, thin humanoid shadows that come out of the walls
-// during a Flickering event. They only exist in the Halls, they cannot cross
-// into the Corridors or Base Alpha, and they are drawn to light and to running:
-// either one makes them move faster toward you and come out sooner, and both
-// together stack. A fine navigation grid over the Halls lets them route around
-// pillars, partition walls, crate stacks and supply crates instead of stalling.
+// during a Flickering event. They hunt through the Halls, the Corridors and the
+// service passage, but cannot cross into Base Alpha or any of the five small
+// rooms. They are drawn to light and to running: either one makes them move
+// faster toward you and come out sooner, and both together stack. A fine
+// navigation grid over the Halls and Corridors lets them route around pillars,
+// partition walls, crate stacks and supply crates, and through the green doors.
 
 const NAV_STEP = 0.5;
 const NAV_RADIUS = 0.7;
@@ -154,22 +155,24 @@ export class ShadeManager {
     s.path.length = 0;
   }
 
-  // ---- Halls navigation grid ------------------------------------------------
+  // ---- Halls + Corridors navigation grid ------------------------------------
 
-  // Fine grid (0.5 m) over the Halls. A node is walkable only when its centre
-  // is a Hall cell and a NAV_RADIUS circle at that centre clears every wall and
-  // static prop, so smoothed paths keep room for the shade's body. Dynamic
-  // supply crates are masked separately and refreshed whenever they move.
+  // Fine grid (0.5 m) over the Halls, the Corridors and the service passage.
+  // A node is walkable only when its centre is a huntable cell and a NAV_RADIUS
+  // circle at that centre clears every wall and static prop, so smoothed paths
+  // keep room for the shade's body. Base Alpha and the small rooms are left out
+  // on purpose: no path can lead a duller into safety. Dynamic supply crates
+  // are masked separately and refreshed whenever they move.
   _ensureNav() {
     if (this._nav) {
       const nav = this._nav;
       if (nav.dynRef !== this.layout.dynamicProps) this._syncDynamic(nav);
       return nav;
     }
-    const minX = L1_HALL.x0 * CELL;
-    const minZ = L1_HALL.z0 * CELL;
-    const maxX = (L1_HALL.x1 + 1) * CELL;
-    const maxZ = (L1_HALL.z1 + 1) * CELL;
+    const minX = Math.min(L1_HALL.x0, -6) * CELL;
+    const minZ = Math.min(L1_HALL.z0, L1_CORRIDOR_ROW_Z) * CELL;
+    const maxX = (Math.max(L1_HALL.x1, L1_CORRIDOR_COL_X) + 1) * CELL;
+    const maxZ = (Math.max(L1_HALL.z1, L1_EXIT_CELL.z) + 1) * CELL;
     const w = Math.round((maxX - minX) / NAV_STEP);
     const h = Math.round((maxZ - minZ) / NAV_STEP);
     const n = w * h;
@@ -186,11 +189,13 @@ export class ShadeManager {
       walkable: [],
     };
     const pos = { x: 0, z: 0 };
+    // Nodes sit on whole and half metres so the 1.7 m green doorways line up
+    // with the grid centre line and a duller can path through them.
     for (let iz = 0; iz < h; iz++) {
-      const z = minZ + (iz + 0.5) * NAV_STEP;
+      const z = minZ + iz * NAV_STEP;
       for (let ix = 0; ix < w; ix++) {
-        const x = minX + (ix + 0.5) * NAV_STEP;
-        if (this.layout.cellType(Math.floor(x / CELL), Math.floor(z / CELL)) !== 'hall') continue;
+        const x = minX + ix * NAV_STEP;
+        if (!this._huntCell(x, z)) continue;
         pos.x = x;
         pos.z = z;
         this.world.resolveCircle(pos, NAV_RADIUS, true);
@@ -203,6 +208,14 @@ export class ShadeManager {
     this._nav = nav;
     this._syncDynamic(nav);
     return nav;
+  }
+
+  // True when a point lies in a cell where dullers are allowed to hunt:
+  // the Halls, the Corridors and the service passage. Base Alpha and the small
+  // rooms are safe.
+  _huntCell(x, z) {
+    const t = this.layout.cellType(Math.floor(x / CELL), Math.floor(z / CELL));
+    return t === 'hall' || t === 'corridor' || t === 'exit2';
   }
 
   _syncDynamic(nav) {
@@ -223,10 +236,10 @@ export class ShadeManager {
       ix0 = Math.max(0, ix0); iz0 = Math.max(0, iz0);
       ix1 = Math.min(nav.w - 1, ix1); iz1 = Math.min(nav.h - 1, iz1);
       for (let iz = iz0; iz <= iz1; iz++) {
-        const z = nav.minZ + (iz + 0.5) * nav.step;
+        const z = nav.minZ + iz * nav.step;
         if (z <= z0 || z >= z1) continue;
         for (let ix = ix0; ix <= ix1; ix++) {
-          const x = nav.minX + (ix + 0.5) * nav.step;
+          const x = nav.minX + ix * nav.step;
           if (x > x0 && x < x1) nav.dynBlocked[iz * nav.w + ix] = 1;
         }
       }
@@ -240,7 +253,7 @@ export class ShadeManager {
   _nodeWorld(nav, id) {
     const ix = id % nav.w;
     const iz = (id / nav.w) | 0;
-    return { x: nav.minX + (ix + 0.5) * nav.step, z: nav.minZ + (iz + 0.5) * nav.step };
+    return { x: nav.minX + ix * nav.step, z: nav.minZ + iz * nav.step };
   }
 
   _nearestNode(x, z, maxRing = 18) {
@@ -259,8 +272,8 @@ export class ShadeManager {
           if (ix < 0 || ix >= nav.w) continue;
           const id = iz * nav.w + ix;
           if (!this._nodeFree(nav, id)) continue;
-          const nx = nav.minX + (ix + 0.5) * nav.step;
-          const nz = nav.minZ + (iz + 0.5) * nav.step;
+          const nx = nav.minX + ix * nav.step;
+          const nz = nav.minZ + iz * nav.step;
           const d = (nx - x) * (nx - x) + (nz - z) * (nz - z);
           if (d < bestD) { bestD = d; best = id; }
         }
@@ -272,8 +285,8 @@ export class ShadeManager {
 
   _pointFree(x, z) {
     const nav = this._ensureNav();
-    const ix = Math.floor((x - nav.minX) / nav.step);
-    const iz = Math.floor((z - nav.minZ) / nav.step);
+    const ix = Math.round((x - nav.minX) / nav.step);
+    const iz = Math.round((z - nav.minZ) / nav.step);
     if (ix < 0 || iz < 0 || ix >= nav.w || iz >= nav.h) return false;
     return this._nodeFree(nav, iz * nav.w + ix);
   }
@@ -451,7 +464,7 @@ export class ShadeManager {
   // ---- spawning, steering & animation ---------------------------------------
 
   _drawInfo(ctx, hunting) {
-    const active = hunting && ctx.inHall === true;
+    const active = hunting && ctx.inHunt === true;
     const light = active && !!ctx.lightOn;
     const run = active && !!ctx.sprinting;
     const speedMul = Math.min(2.8, (1 + (light ? SPEED_LIGHT : 0)) * (1 + (run ? SPEED_RUN : 0)));
@@ -500,12 +513,12 @@ export class ShadeManager {
   }
 
   _stepShade(s, dt, time, ctx, draw) {
-    const { px, pz, inHall } = ctx;
+    const { px, pz, inHunt } = ctx;
     const dx = px - s.x, dz = pz - s.z;
     const dist = Math.hypot(dx, dz) || 0.001;
     let moving = false;
     let targetSpeed = 0;
-    if (inHall && dist > 1.12) {
+    if (inHunt && dist > 1.12) {
       targetSpeed = (1.25 + Math.min(0.5, (ctx.flickerCount || 0) * 0.08)) * draw.speedMul;
       if (dist < 7) targetSpeed *= 1.12;
       s.forcePath = Math.max(0, s.forcePath - dt);
@@ -549,10 +562,10 @@ export class ShadeManager {
         const ml = Math.hypot(mx, mz) || 1;
         const nx = s.x + (mx / ml) * step;
         const nz = s.z + (mz / ml) * step;
-        if (this.layout.cellType(Math.floor(nx / CELL), Math.floor(nz / CELL)) !== 'hall') return 0;
+        if (!this._huntCell(nx, nz)) return 0;
         const pos = { x: nx, z: nz };
         this.world.resolveCircle(pos, SHADE_RADIUS);
-        if (this.layout.cellType(Math.floor(pos.x / CELL), Math.floor(pos.z / CELL)) !== 'hall') return 0;
+        if (!this._huntCell(pos.x, pos.z)) return 0;
         const moved = Math.hypot(pos.x - s.x, pos.z - s.z);
         if (moved < step * 0.25) return 0;
         s.x = pos.x;
@@ -601,7 +614,7 @@ export class ShadeManager {
       s.stuckTimer = 0;
     }
 
-    if (dist < STRIKE_DIST && inHall && s.strikeCd <= 0) {
+    if (dist < STRIKE_DIST && inHunt && s.strikeCd <= 0) {
       s.strikeCd = 10;
       this.onEvent('strike', { x: s.x, z: s.z });
       this._startDissolve(s);
@@ -620,7 +633,7 @@ export class ShadeManager {
     s.body.position.y = Math.abs(Math.sin(s.phase)) * (walking ? 0.05 : 0.02);
     s.body.rotation.z = Math.sin(s.phase * 0.5) * 0.055;
     s.body.rotation.x = walking ? 0.1 : 0.03;
-    const near = inHall ? Math.max(0, 1 - dist / 6) : 0.2;
+    const near = inHunt ? Math.max(0, 1 - dist / 6) : 0.2;
     const reach = 0.28 + 0.72 * near;
     s.arms[0].shoulder.rotation.x = -reach * 0.95 - sw * 0.32;
     s.arms[1].shoulder.rotation.x = -reach * 0.95 + sw * 0.32;

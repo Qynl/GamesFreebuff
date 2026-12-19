@@ -716,7 +716,7 @@ export class Level0Layout {
     const { x: ex, z: ez } = this.exit.cell;
     const map = new Map([[cellKey(ex, ez), 0]]);
     const queue = [{ x: ex, z: ez, d: 0 }];
-    const MAXD = 12;
+    const MAXD = 90;
     while (queue.length) {
       const cur = queue.shift();
       if (cur.d >= MAXD) continue;
@@ -847,7 +847,7 @@ export class Level0Layout {
     const cz = Math.floor(z / CELL);
     const d = this.signalMap.get(cellKey(cx, cz));
     if (d === undefined) return { strength: 0, steps: null, near: false };
-    return { strength: clamp(1 - d / 11), steps: d, near: d <= 4 };
+    return { strength: clamp(1 - d / 40), steps: d, near: d <= 4 };
   }
 
   // Human-readable position inside the route (for debug and QA).

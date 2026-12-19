@@ -1273,7 +1273,7 @@ export class Cinematics {
     const camX = sd.playerX + sd.ux * sd.push * pushK;
     const camZ = sd.playerZ + sd.uz * sd.push * pushK;
     const dread = smoothstep(REAR_START, REAR_END, t) * (1 - smoothstep(DART_END - 0.1, DART_END + 0.3, t));
-    const camY = 1.62 - 0.07 * pushK + Math.sin(time * 1.5) * 0.007 - 0.02 * dread;
+    const camY = 1.46 - 0.07 * pushK + Math.sin(time * 1.5) * 0.007 - 0.02 * dread;
 
     h.headPosition(_tmpH);
     _tmpH.y -= 0.06;
@@ -1535,7 +1535,7 @@ export class Cinematics {
     const tl = this._tl;
     g.fadeValue = 0;
     g.fadeColor = [0, 0, 0];
-    let px = s.x, py = 1.62, pz = s.z, yaw = s.yaw, pitch = 0.015, roll = 0;
+    let px = s.x, py = 1.46, pz = s.z, yaw = s.yaw, pitch = 0.015, roll = 0;
     let flashOverlay = 0;
     let fov = 72;
 
@@ -1575,7 +1575,7 @@ export class Cinematics {
       const k = clamp((tl - FALL - LIE) / RISE, 0, 1);
       const kk = smoothstep(0, 1, k);
       px = s.x; pz = s.z;
-      py = lerp(0.33, 1.62, kk) + Math.sin(k * Math.PI * 2) * 0.018;
+      py = lerp(0.33, 1.46, kk) + Math.sin(k * Math.PI * 2) * 0.018;
       yaw = s.yaw;
       pitch = lerp(0.26, 0.015, kk) + Math.sin(k * Math.PI) * 0.05;
       roll = lerp(0.84, 0, Math.pow(k, 0.8)) + Math.sin(k * Math.PI * 2) * 0.035 * (1 - k);
@@ -1590,7 +1590,7 @@ export class Cinematics {
       const ks = tl - (FALL + LIE + RISE);
       const kk = smoothstep(0, 1, ks / SETTLE);
       px = s.x; pz = s.z;
-      py = 1.62 + Math.sin(time * 1.8) * 0.006;
+      py = 1.46 + Math.sin(time * 1.8) * 0.006;
       yaw = s.yaw + Math.sin(time * 0.41) * 0.022 * kk;
       pitch = 0.015 + Math.sin(ks * Math.PI) * 0.012 + Math.sin(time * 0.7) * 0.004;
       roll = Math.sin(time * 0.5) * 0.004;

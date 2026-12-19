@@ -1041,8 +1041,8 @@ export class AudioEngine {
     if (!this.ready) return;
     const steps = this.buffers.steps;
     const buf = steps[this._stepFlip++ % steps.length];
-    const rate = (kind === 'sprint' ? 1.1 : kind === 'crouch' ? 0.86 : 1.0) * (0.94 + Math.random() * 0.12);
-    const gain = (kind === 'sprint' ? 0.56 : kind === 'crouch' ? 0.22 : 0.36) * (wet ? 1.15 : 1);
+    const rate = (kind === 'sprint' ? 1.02 : kind === 'crouch' ? 0.86 : 1.0) * (0.94 + Math.random() * 0.12);
+    const gain = (kind === 'sprint' ? 0.38 : kind === 'crouch' ? 0.22 : 0.36) * (wet ? 1.1 : 1);
     this.playBuffer(buf, { gain, rate, pan: (Math.random() - 0.5) * 0.08, reverb: wet ? 0.18 : 0.06 });
   }
 
@@ -1208,7 +1208,7 @@ export class AudioEngine {
     }
     const coverMul = ears ? 0.14 : 1;
     this._set(this.humGain.gain, humBase * (1 + 1.5 * buzz) * coverMul * pauseMul, 0.09);
-    this._set(this.spikeGain.gain, buzz * 0.28 * (ears ? 0.06 : 1) * pauseMul, 0.07);
+    this._set(this.spikeGain.gain, buzz * 0.23 * (ears ? 0.06 : 1) * pauseMul, 0.07);
     this._set(this.humFilter.frequency, ears ? 320 : buzz > 0.04 ? 6500 : 15000, 0.08);
     if (this.loops.hum) this._set(this.loops.hum.src.playbackRate, 1.0 + 0.03 * buzz + 0.004 * Math.sin(t * 0.7), 0.15);
 
