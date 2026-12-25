@@ -113,7 +113,7 @@ canvas:focus-visible {
   inset: 0;
   z-index: 3;
   pointer-events: none;
-  opacity: 0.07;
+  opacity: 0.04;
   mix-blend-mode: overlay;
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.9'/%3E%3C/svg%3E");
 }
@@ -567,6 +567,7 @@ kbd {
   flex-direction: column;
   gap: 7px;
   padding-top: 4px;
+  text-shadow: 0 2px 18px rgba(0, 16, 22, 0.75), 0 1px 4px rgba(0, 16, 22, 0.55);
 }
 
 .hud-logo {
@@ -647,13 +648,14 @@ kbd {
   flex-direction: column;
   align-items: flex-end;
   gap: 4px;
-  margin: -12px -14px 0 0;
-  padding: 11px 14px 12px;
+  margin: -10px -12px 0 0;
+  padding: 11px 16px 13px;
   border-radius: 18px;
-  border: 1px solid rgba(243, 240, 228, 0.10);
-  background: linear-gradient(180deg, rgba(3, 24, 31, 0.46), rgba(3, 24, 31, 0.22));
-  -webkit-backdrop-filter: blur(10px) saturate(1.1);
-  backdrop-filter: blur(10px) saturate(1.1);
+  border: 1px solid rgba(243, 240, 228, 0.15);
+  background: linear-gradient(180deg, rgba(3, 21, 28, 0.66), rgba(3, 21, 28, 0.42));
+  box-shadow: 0 10px 34px rgba(0, 10, 14, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.07);
+  -webkit-backdrop-filter: blur(14px) saturate(1.15);
+  backdrop-filter: blur(14px) saturate(1.15);
   text-shadow: 0 1px 12px rgba(0, 20, 26, 0.55);
 }
 
@@ -725,6 +727,13 @@ kbd {
   flex-direction: column;
   gap: 7px;
   min-width: 186px;
+  padding: 12px 16px 13px;
+  border-radius: 18px;
+  border: 1px solid rgba(243, 240, 228, 0.13);
+  background: linear-gradient(180deg, rgba(3, 21, 28, 0.56), rgba(3, 21, 28, 0.34));
+  box-shadow: 0 10px 34px rgba(0, 10, 14, 0.24), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+  -webkit-backdrop-filter: blur(14px) saturate(1.1);
+  backdrop-filter: blur(14px) saturate(1.1);
   text-shadow: 0 2px 16px rgba(0, 20, 26, 0.55);
 }
 
@@ -851,11 +860,17 @@ kbd {
   justify-content: flex-end;
   gap: 7px 16px;
   max-width: 360px;
+  padding: 9px 14px;
+  border-radius: 14px;
+  border: 1px solid rgba(243, 240, 228, 0.10);
+  background: rgba(3, 21, 28, 0.42);
+  -webkit-backdrop-filter: blur(12px);
+  backdrop-filter: blur(12px);
   font-size: 9.5px;
   font-weight: 700;
   letter-spacing: 0.12em;
   text-transform: uppercase;
-  color: rgba(243, 240, 228, 0.66);
+  color: rgba(243, 240, 228, 0.78);
   text-shadow: 0 1px 10px rgba(0, 20, 26, 0.6);
 }
 
@@ -898,11 +913,12 @@ kbd {
   bottom: max(30px, env(safe-area-inset-bottom));
 }
 
-#app[data-touch='1'][data-state='playing'] .speedo {
+  #app[data-touch='1'][data-state='playing'] .speedo {
   min-width: 108px;
   align-items: center;
   text-align: center;
   gap: 5px;
+  padding: 10px 12px 11px;
 }
 
 #app[data-touch='1'][data-state='playing'] .speed-track {
@@ -1343,6 +1359,13 @@ kbd {
   }
   .hud-top {
     top: calc(max(14px, env(safe-area-inset-top)) + 50px);
+  }
+  .hud-score {
+    padding: 9px 12px 10px;
+  }
+  .speedo {
+    min-width: 150px;
+    padding: 10px 13px 11px;
   }
   .hud-logo {
     font-size: 24px;

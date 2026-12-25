@@ -13,26 +13,27 @@ export interface SurferPart {
 
 export interface SurferDraw {
   boardModel: mat4;
+  shadowModel: mat4;
   parts: SurferPart[];
 }
 
 type V3 = [number, number, number];
 
 const COL = {
-  wetsuit: hexToLinear('#1d303c'),
-  wetsuitLight: hexToLinear('#2c4553'),
-  jersey: hexToLinear('#ff9a3e'),
-  jerseyDark: hexToLinear('#e2712d'),
-  skin: hexToLinear('#c88f68'),
-  hair: hexToLinear('#2b1e17'),
-  glove: hexToLinear('#0f1a20'),
+  wetsuit: hexToLinear('#0f202b'),
+  wetsuitLight: hexToLinear('#1a3442'),
+  jersey: hexToLinear('#ff5a2c'),
+  jerseyDark: hexToLinear('#d9421f'),
+  skin: hexToLinear('#cf956c'),
+  hair: hexToLinear('#221812'),
+  glove: hexToLinear('#0a141a'),
   stripe: hexToLinear('#7fe3d4'),
 };
 
-const matWetsuit: [number, number, number] = [0.35, 26, 0.5];
-const matSkin: [number, number, number] = [0.15, 16, 0.4];
-const matJersey: [number, number, number] = [0.08, 10, 0.55];
-const matBoot: [number, number, number] = [0.15, 14, 0.4];
+const matWetsuit: [number, number, number] = [0.55, 42, 0.65];
+const matSkin: [number, number, number] = [0.18, 18, 0.45];
+const matJersey: [number, number, number] = [0.10, 12, 0.6];
+const matBoot: [number, number, number] = [0.20, 16, 0.45];
 
 const add3 = (a: V3, b: V3): V3 => [a[0] + b[0], a[1] + b[1], a[2] + b[2]];
 const sub3 = (a: V3, b: V3): V3 => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
@@ -115,6 +116,16 @@ export function computeSurfer(ride: Ride, _clock: number): SurferDraw {
   const boardModel = mat4.create();
   basisMat4(boardModel, root, Fb, Nb, Rb, 1, 1, 1);
 
+  // Soft contact shadow on the water, lying in the surface tangent plane.
+  const shOrigin: V3 = [pp[0] + N[0] * 0.055, pp[1] + N[1] * 0.055, pp[2] + N[2] * 0.055];
+  const shrink = clamp(1 - Math.max(0, ride.airY) * 0.14, 0.45, 1);
+  const shadowModel = mat4.fromValues(
+    Fb[0] * 1.55 * shrink, Fb[1] * 1.55 * shrink, Fb[2] * 1.55 * shrink, 0,
+    N[0], N[1], N[2], 0,
+    Rb[0] * 0.68 * shrink, Rb[1] * 0.68 * shrink, Rb[2] * 0.68 * shrink, 0,
+    shOrigin[0], shOrigin[1], shOrigin[2], 1,
+  );
+
   // Helpers to map board-local points to world.
   const W = (lx: number, ly: number, lz: number): V3 => [
     root[0] + Fb[0] * lx + Nb[0] * ly + Rb[0] * lz,
@@ -128,85 +139,86 @@ export function computeSurfer(ride: Ride, _clock: number): SurferDraw {
     Fb[2] * lx + Nb[2] * ly + Rb[2] * lz,
   ];
 
-  // Pose parameters.
-  const crouch = clamp(0.30 + barrel * 0.26 + (air ? 0.18 : 0) + Math.abs(carve) * 0.14 - clamp((ride.vx - 16) * 0.012, 0, 0.2), 0.16, 0.78);
+  // Pose parameters: deep athletic crouch, chest over the front knee.
+  const crouch = clamp(0.30 + barrel * 0.26 + (air ? 0.16 : 0) + Math.abs(carve) * 0.14 - clamp((ride.vx - 16) * 0.012, 0, 0.2), 0.16, 0.78);
   const tuck = barrel * 0.55;
   const top = 0.085;
 
-  // Feet planted in a regular stance.
-  const frontFoot = W(0.42, top + 0.085, -0.06);
-  const backFoot = W(-0.40, top + 0.085, 0.06);
-  const frontAnkle = W(0.42, top + 0.20, -0.06);
-  const backAnkle = W(-0.40, top + 0.20, 0.06);
+  // Wide regular stance, feet across the stringer.
+  const frontFoot = W(0.46, top + 0.085, -0.07);
+  const backFoot = W(-0.44, top + 0.085, 0.07);
+  const frontAnkle = W(0.46, top + 0.20, -0.07);
+  const backAnkle = W(-0.44, top + 0.20, 0.07);
 
-  const hipY = top + 0.99 - crouch * 0.24;
-  const hipShiftX = carve * 0.07 + tuck * 0.02;
-  const hipShiftZ = 0.02 - carve * 0.08 + crouch * 0.04;
-  const hip = W(-0.015 + hipShiftX, hipY, hipShiftZ);
+  const hipY = top + 0.98 - crouch * 0.30;
+  const hipShiftX = carve * 0.08 + tuck * 0.02 - 0.02;
+  const hipShiftZ = 0.03 - carve * 0.10 + crouch * 0.06;
+  const hip = W(hipShiftX, hipY, hipShiftZ);
 
-  // Knees bend toward the chest side (+z) and stay over the deck.
-  const frontKnee = add3(W(0.31 + carve * 0.03, top + 0.57 - crouch * 0.09, 0.08 + crouch * 0.07), [0, -crouch * 0.03, 0]);
-  const backKnee = add3(W(-0.30, top + 0.56 - crouch * 0.09, 0.09 + crouch * 0.07), [0, -crouch * 0.03, 0]);
+  // Knees drive over the toes (+z) and stay low.
+  const frontKnee = add3(W(0.35 + carve * 0.04, top + 0.49 - crouch * 0.10, 0.17 + crouch * 0.08), [0, -crouch * 0.03, 0]);
+  const backKnee = add3(W(-0.33, top + 0.48 - crouch * 0.10, 0.18 + crouch * 0.08), [0, -crouch * 0.03, 0]);
 
   const shoulderCenter = add3(
     hip,
-    D(0.14 - tuck * 0.05 + carve * 0.05, 0.55 - crouch * 0.05 - tuck * 0.06, 0.04 - tuck * 0.03),
+    D(0.15 - tuck * 0.06 + carve * 0.06, 0.60 - crouch * 0.07 - tuck * 0.08, 0.05 - tuck * 0.02 - Math.abs(carve) * 0.03),
   );
-  const chest = mix3(hip, shoulderCenter, 0.62);
+  const chest = mix3(hip, shoulderCenter, 0.60);
 
   // Hips + torso.
-  parts.push(part(mat4BasisFromY(mat4.create(), hip, D(0.12, 0.86, 0.1), Rb, 0.155, 0.165, 0.125), COL.wetsuit, matWetsuit));
-  parts.push(part(mat4BasisFromY(mat4.create(), chest, sub3(shoulderCenter, hip), Rb, 0.178, 0.31, 0.135), COL.wetsuit, matWetsuit));
-  // Saffron jersey vest over the upper torso.
+  parts.push(part(mat4BasisFromY(mat4.create(), hip, D(0.12, 0.86, 0.1), Rb, 0.146, 0.160, 0.120), COL.wetsuit, matWetsuit));
+  parts.push(part(mat4BasisFromY(mat4.create(), chest, sub3(shoulderCenter, hip), Rb, 0.170, 0.30, 0.128), COL.wetsuit, matWetsuit));
+  // Coral jersey vest over the upper torso.
   const vestCenter = add3(mix3(hip, shoulderCenter, 0.76), D(0, 0.0, 0.015));
-  parts.push(part(mat4BasisFromY(mat4.create(), vestCenter, sub3(shoulderCenter, hip), Rb, 0.192, 0.20, 0.148), COL.jersey, matJersey));
-  // Teal shoulder stripe.
-  const stripeCenter = add3(mix3(hip, shoulderCenter, 0.9), D(0, 0.01, 0.005));
-  parts.push(part(mat4BasisFromY(mat4.create(), stripeCenter, sub3(shoulderCenter, hip), Rb, 0.197, 0.036, 0.152), COL.stripe, matJersey));
-
-  // Neck + head + hair.
+  parts.push(part(mat4BasisFromY(mat4.create(), vestCenter, sub3(shoulderCenter, hip), Rb, 0.186, 0.205, 0.142), COL.jersey, matJersey));
+  // Neck + head + hair, eyes down the line.
   const neckBase = add3(shoulderCenter, D(0.0, 0.0, 0.0));
-  const headCenter = add3(shoulderCenter, D(0.11 - tuck * 0.05, 0.215, 0.05));
-  parts.push(part(mat4BasisFromY(mat4.create(), mix3(neckBase, headCenter, 0.5), sub3(headCenter, neckBase), Rb, 0.058, 0.075, 0.058), COL.skin, matSkin));
-  parts.push(part(mat4BasisFromY(mat4.create(), headCenter, D(0.08, 0.98, 0.12), Rb, 0.086, 0.108, 0.088), COL.skin, matSkin));
-  const hairCenter = add3(headCenter, D(-0.022, 0.035, -0.015));
-  parts.push(part(mat4BasisFromY(mat4.create(), hairCenter, D(0.05, 0.98, 0.08), Rb, 0.091, 0.096, 0.092), COL.hair, matWetsuit));
+  const headCenter = add3(shoulderCenter, D(0.17 - tuck * 0.04, 0.19, 0.02));
+  parts.push(part(mat4BasisFromY(mat4.create(), mix3(neckBase, headCenter, 0.5), sub3(headCenter, neckBase), Rb, 0.052, 0.070, 0.052), COL.skin, matSkin));
+  parts.push(part(mat4BasisFromY(mat4.create(), headCenter, D(0.08, 0.98, 0.12), Rb, 0.084, 0.106, 0.086), COL.skin, matSkin));
+  // Hair is a low cap on the crown and back of the head, leaving the face clear.
+  const hairCenter = add3(headCenter, D(-0.030, 0.040, -0.014));
+  parts.push(part(mat4BasisFromY(mat4.create(), hairCenter, D(0.05, 0.98, 0.08), Rb, 0.083, 0.056, 0.083), COL.hair, matWetsuit));
+  // Shoulder caps smooth the sleeve joints.
+  parts.push(part(mat4BasisFromY(mat4.create(), add3(shoulderCenter, D(0.07, -0.03, -0.15)), Nb, Rb, 0.062, 0.060, 0.060), COL.jersey, matJersey));
+  parts.push(part(mat4BasisFromY(mat4.create(), add3(shoulderCenter, D(-0.03, -0.03, 0.155)), Nb, Rb, 0.064, 0.060, 0.060), COL.jerseyDark, matJersey));
 
-  // Legs.
-  parts.push(part(limbMatrix(mat4.create(), hip, frontKnee, 0.095, 0.92, Rb), COL.wetsuit, matWetsuit));
-  parts.push(part(limbMatrix(mat4.create(), frontKnee, frontAnkle, 0.075, 0.9, Rb), COL.wetsuit, matWetsuit));
-  parts.push(part(limbMatrix(mat4.create(), hip, backKnee, 0.098, 0.92, Rb), COL.wetsuit, matWetsuit));
-  parts.push(part(limbMatrix(mat4.create(), backKnee, backAnkle, 0.077, 0.9, Rb), COL.wetsuit, matWetsuit));
-  // Teal wetsuit shin panels so the legs read clearly against the dark suit.
-  parts.push(part(limbMatrix(mat4.create(), mix3(frontKnee, frontAnkle, 0.30), mix3(frontKnee, frontAnkle, 0.52), 0.079, 0.9, Rb), COL.stripe, matWetsuit));
-  parts.push(part(limbMatrix(mat4.create(), mix3(backKnee, backAnkle, 0.30), mix3(backKnee, backAnkle, 0.52), 0.081, 0.9, Rb), COL.stripe, matWetsuit));
+  // Legs, leaner and overlapping at the knees.
+  parts.push(part(limbMatrix(mat4.create(), hip, frontKnee, 0.086, 0.92, Rb), COL.wetsuit, matWetsuit));
+  parts.push(part(limbMatrix(mat4.create(), frontKnee, frontAnkle, 0.066, 0.9, Rb), COL.wetsuit, matWetsuit));
+  parts.push(part(limbMatrix(mat4.create(), hip, backKnee, 0.088, 0.92, Rb), COL.wetsuit, matWetsuit));
+  parts.push(part(limbMatrix(mat4.create(), backKnee, backAnkle, 0.068, 0.9, Rb), COL.wetsuit, matWetsuit));
+  // Subtle teal calf panels that read as wetsuit seams, not straps.
+  parts.push(part(limbMatrix(mat4.create(), mix3(frontKnee, frontAnkle, 0.50), mix3(frontKnee, frontAnkle, 0.60), 0.068, 0.9, Rb), COL.wetsuitLight, matWetsuit));
+  parts.push(part(limbMatrix(mat4.create(), mix3(backKnee, backAnkle, 0.50), mix3(backKnee, backAnkle, 0.60), 0.070, 0.9, Rb), COL.wetsuitLight, matWetsuit));
   // Booties.
   parts.push(part(mat4BasisFromY(mat4.create(), frontFoot, D(0.95, 0.2, -0.1), Nb, 0.066, 0.14, 0.055), COL.glove, matBoot));
   parts.push(part(mat4BasisFromY(mat4.create(), backFoot, D(0.95, 0.2, 0.1), Nb, 0.068, 0.145, 0.058), COL.glove, matBoot));
 
-  // Arms: lead arm reaches forward for balance; trail arm floats behind.
+  // Arms: lead arm reaches forward down the face; trail arm floats behind.
   const armSwing = air ? Math.sin(_clock * 2.2) * 0.1 : Math.sin(_clock * 1.1) * 0.03;
-  const frontShoulder = add3(shoulderCenter, D(0.05, -0.03, -0.165));
-  const backShoulder = add3(shoulderCenter, D(-0.04, -0.03, 0.17));
+  const frontShoulder = add3(shoulderCenter, D(0.07, -0.03, -0.155));
+  const backShoulder = add3(shoulderCenter, D(-0.03, -0.03, 0.160));
 
-  const reach = lerp(1.0, 0.72, barrel * 0.75) * lerp(1.0, 1.28, air ? 1 : 0);
+  const reach = lerp(1.0, 0.76, barrel * 0.75) * (air ? 1.22 : 1.0);
+  // Wide balance: lead arm reaches down the line, trail arm opens behind.
   const frontHand = add3(
     frontShoulder,
-    D(0.50 * reach + carve * 0.06, -0.10 + carve * 0.15 + armSwing, 0.30 + carve * 0.12 - barrel * 0.06),
+    D(0.70 * reach + carve * 0.08, 0.04 + carve * 0.16 + armSwing, 0.22 + carve * 0.10 - barrel * 0.05),
   );
   const backHand = add3(
     backShoulder,
-    D(-0.24 * reach, 0.04 - carve * 0.12 + (air ? -0.25 : 0), 0.50 * reach - carve * 0.15),
+    D(-0.52 * reach, 0.14 - carve * 0.14 + armSwing * 0.6 + (air ? -0.20 : 0), 0.30 * reach - carve * 0.10),
   );
-  const frontElbow = add3(mix3(frontShoulder, frontHand, 0.5), D(0.02, -0.1, 0.13));
-  const backElbow = add3(mix3(backShoulder, backHand, 0.5), D(-0.1, -0.12, 0.14));
+  const frontElbow = add3(mix3(frontShoulder, frontHand, 0.5), D(0.02, -0.12, 0.10));
+  const backElbow = add3(mix3(backShoulder, backHand, 0.5), D(-0.10, -0.12, 0.10));
 
-  parts.push(part(limbMatrix(mat4.create(), frontShoulder, frontElbow, 0.060, 0.95, Rb), COL.jersey, matJersey));
-  parts.push(part(limbMatrix(mat4.create(), frontElbow, frontHand, 0.047, 0.95, Rb), COL.wetsuit, matWetsuit));
-  parts.push(part(limbMatrix(mat4.create(), backShoulder, backElbow, 0.062, 0.95, Rb), COL.jerseyDark, matJersey));
-  parts.push(part(limbMatrix(mat4.create(), backElbow, backHand, 0.049, 0.95, Rb), COL.wetsuit, matWetsuit));
-  parts.push(part(mat4BasisFromY(mat4.create(), frontHand, sub3(frontHand, frontElbow), Nb, 0.052, 0.058, 0.044), COL.skin, matSkin));
-  parts.push(part(mat4BasisFromY(mat4.create(), backHand, sub3(backHand, backElbow), Nb, 0.052, 0.058, 0.044), COL.skin, matSkin));
+  parts.push(part(limbMatrix(mat4.create(), frontShoulder, frontElbow, 0.058, 0.95, Rb), COL.jersey, matJersey));
+  parts.push(part(limbMatrix(mat4.create(), frontElbow, frontHand, 0.045, 0.95, Rb), COL.wetsuit, matWetsuit));
+  parts.push(part(limbMatrix(mat4.create(), backShoulder, backElbow, 0.060, 0.95, Rb), COL.jerseyDark, matJersey));
+  parts.push(part(limbMatrix(mat4.create(), backElbow, backHand, 0.047, 0.95, Rb), COL.wetsuit, matWetsuit));
+  parts.push(part(mat4BasisFromY(mat4.create(), frontHand, sub3(frontHand, frontElbow), Nb, 0.050, 0.056, 0.043), COL.skin, matSkin));
+  parts.push(part(mat4BasisFromY(mat4.create(), backHand, sub3(backHand, backElbow), Nb, 0.050, 0.056, 0.043), COL.skin, matSkin));
 
   // Wipeout: throw the arms loose.
   if (wipe) {
@@ -219,7 +231,7 @@ export function computeSurfer(ride: Ride, _clock: number): SurferDraw {
     }
   }
 
-  return { boardModel, parts };
+  return { boardModel, shadowModel, parts };
 }
 
 export function drawSurfer(
@@ -237,7 +249,7 @@ export function drawSurfer(
   shader.m4('uModel', draw.boardModel);
   mat3.normalFromMat4(normalMat, draw.boardModel);
   shader.m3('uNormalMat', normalMat);
-  shader.v3('uMat', 0.95, 64, 0.55);
+  shader.v3('uMat', 0.85, 72, 0.50);
   gl.bindVertexArray(boardVAO);
   gl.drawElements(gl.TRIANGLES, boardCount, gl.UNSIGNED_INT, 0);
 

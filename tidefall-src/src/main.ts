@@ -87,7 +87,7 @@ let clock = 0;
 let lastTime = 0;
 let accumulator = 0;
 let flash = 0;
-let exposure = 0.96;
+let exposure = 0.98;
 let hintUntil = 0;
 let hintText = '';
 let hintKind = '';
@@ -548,7 +548,7 @@ function setupShot(cfg: ShotConfig): void {
     camera.update(1 / 60, ride, camMode, clock - (90 - i) / 60, aspect, false, false);
   }
   camera.update(1 / 60, ride, camMode, clock, aspect, false, true);
-  exposure = 0.96;
+  exposure = 0.98;
   if (cfg.hud) updateHudForced();
 }
 
@@ -643,13 +643,13 @@ function frame(now: number): void {
     if (accumulator > STEP * 6) accumulator = 0;
     camera.update(dt, ride, 'title', clock, aspect, reducedMotion, false);
     audio?.update(dt, ride, 0);
-    renderer.render(ride, camera, fx, clock, { flash, exposure: 0.96, reducedMotion });
+    renderer.render(ride, camera, fx, clock, { flash, exposure: 0.98, reducedMotion });
     return;
   }
 
   if (state === 'paused' || state === 'ended') {
     camera.update(dt, ride, 'chase', clock, aspect, reducedMotion, false);
-    renderer.render(ride, camera, fx, clock, { flash: 0, exposure: 0.96, reducedMotion });
+    renderer.render(ride, camera, fx, clock, { flash: 0, exposure: 0.98, reducedMotion });
     return;
   }
 
@@ -673,7 +673,7 @@ function frame(now: number): void {
   updateHud();
   renderer.render(ride, camera, fx, clock, {
     flash,
-    exposure: state === 'wiping' ? 0.90 : 0.96,
+    exposure: state === 'wiping' ? 0.92 : 0.98,
     reducedMotion,
     extraBarrel: state === 'wiping' ? 0.2 : 0,
   });
@@ -864,7 +864,7 @@ async function init(): Promise<void> {
   }
   camera.update(1 / 60, ride, 'title', clock + 4.2, aspect, reducedMotion, true);
   clock = 4.2;
-  renderer.render(ride, camera, fx, clock, { flash: 0, exposure: 0.96, reducedMotion });
+  renderer.render(ride, camera, fx, clock, { flash: 0, exposure: 0.98, reducedMotion });
   setState('title');
   introUntil = 0;
   lastTime = performance.now();

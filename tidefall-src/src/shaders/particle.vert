@@ -20,6 +20,6 @@ void main() {
 
   vec3 viewDir = normalize(aPos - uCamPos);
   float back = pow(max(dot(viewDir, normalize(uSunDir)), 0.0), 3.0);
-  vColor = aColor * (0.78 + 0.95 * back);
+  vColor = aColor * (0.75 + 0.60 * back);
   vAlpha = aAlpha * smoothstep(0.25, 1.2, dist);
 }

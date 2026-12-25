@@ -95,15 +95,18 @@ vec3 fbmD(vec2 p, int octaves) {
 vec3 skyGradient(vec3 d, vec3 sunDir) {
   float h = max(d.y, 0.0);
   vec2 dxz = normalize(d.xz + vec2(1e-5));
-  float az = pow(max(dot(dxz, normalize(sunDir.xz + vec2(1e-5))), 0.0), 2.4);
-  vec3 horizon = mix(vec3(0.20, 0.38, 0.62), vec3(0.86, 0.42, 0.18), az);
-  vec3 lowHaze = mix(vec3(0.32, 0.51, 0.74), vec3(0.96, 0.56, 0.28), az);
-  vec3 mid = mix(vec3(0.045, 0.19, 0.53), vec3(0.10, 0.28, 0.60), az);
+  float az = pow(max(dot(dxz, normalize(sunDir.xz + vec2(1e-5))), 0.0), 2.0);
+  vec3 horizon = mix(vec3(0.26, 0.42, 0.62), vec3(0.86, 0.46, 0.20), az);
+  vec3 lowHaze = mix(vec3(0.36, 0.52, 0.72), vec3(0.95, 0.58, 0.30), az);
+  vec3 mid = mix(vec3(0.050, 0.21, 0.56), vec3(0.22, 0.36, 0.62), az);
   vec3 zenith = vec3(0.008, 0.055, 0.25);
-  vec3 col = mix(horizon, mid, smoothstep(0.0, 0.25, h));
-  col = mix(col, zenith, smoothstep(0.14, 0.86, h));
-  col = mix(col, lowHaze, exp(-h * 26.0) * 0.42);
+  // Hold the warm horizon band for the first ~10 degrees so low sky never
+  // turns lavender where warm horizon and blue mid-sky would otherwise mix.
+  vec3 col = mix(horizon, mid, smoothstep(0.06, 0.34, h));
+  col = mix(col, zenith, smoothstep(0.18, 0.86, h));
+  col = mix(col, lowHaze, exp(-h * 18.0) * 0.34);
+  col += vec3(1.0, 0.55, 0.24) * az * exp(-h * 9.0) * 0.10;
   float sd = max(dot(d, sunDir), 0.0);
-  col += vec3(1.0, 0.60, 0.28) * (pow(sd, 6.0) * 0.035 + pow(sd, 34.0) * 0.11 + pow(sd, 220.0) * 0.65);
+  col += vec3(1.0, 0.60, 0.28) * (pow(sd, 6.0) * 0.026 + pow(sd, 34.0) * 0.060 + pow(sd, 220.0) * 0.26);
   return col;
 }

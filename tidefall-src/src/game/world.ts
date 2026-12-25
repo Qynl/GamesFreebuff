@@ -17,7 +17,7 @@ const ISLANDS: IslandSpec[] = [
     cz: -170,
     rx: 250,
     rz: 175,
-    peak: 118,
+    peak: 134,
     seed: 3.1,
     peaks: [
       [-0.38, -0.05, 0.34, 0.58],
@@ -54,7 +54,7 @@ const ISLANDS: IslandSpec[] = [
     cz: 80,
     rx: 560,
     rz: 310,
-    peak: 224,
+    peak: 186,
     seed: 19.3,
     peaks: [
       [-0.3, 0.02, 0.32, 0.46],
@@ -66,7 +66,7 @@ const ISLANDS: IslandSpec[] = [
     cz: -260,
     rx: 640,
     rz: 420,
-    peak: 280,
+    peak: 220,
     seed: 23.9,
     peaks: [
       [-0.28, 0.0, 0.32, 0.44],
@@ -81,26 +81,28 @@ function islandHeight(spec: IslandSpec, u: number, v: number): number {
   const edgeN = fbm2(Math.cos(ang) * 1.9 + spec.seed, Math.sin(ang) * 1.9 + spec.seed * 1.37, 3) - 0.5;
   const coastR = 0.86 + edgeN * 0.3;
   const warp = (fbm2(u * 2.4 + spec.seed * 2.0, v * 2.4 + spec.seed * 0.8, 3) - 0.5) * 0.2;
-  const inside = 1 - smoothstep(coastR * 0.66, coastR * 1.01, r + warp);
+  const inside = 1 - smoothstep(coastR * 0.58, coastR * 1.0, r + warp);
   if (inside <= 0) return -4.5 - r * 2.0;
-  const ridge = ridged2(u * 1.85 + spec.seed, v * 1.85 + spec.seed * 0.73, 4);
-  const ridge2 = ridged2(u * 4.4 + spec.seed * 1.9 + 3.1, v * 4.4 - spec.seed * 0.6, 3);
-  let h = spec.peak * inside * (0.2 + 0.8 * Math.pow(ridge, 1.12));
-  h += spec.peak * inside * (ridge2 - 0.42) * 0.20 * Math.pow(ridge, 1.35);
+  // Broad shield dome + eroded ridges + soft summits, like a real high island.
+  const ridge = ridged2(u * 1.65 + spec.seed, v * 1.65 + spec.seed * 0.73, 4);
+  const ridge2 = ridged2(u * 4.2 + spec.seed * 1.9 + 3.1, v * 4.2 - spec.seed * 0.6, 3);
+  const dome = fbm2(u * 1.15 + spec.seed * 0.5, v * 1.15 + spec.seed * 1.3, 3);
+  let h = spec.peak * inside * (0.14 + 0.46 * Math.pow(ridge, 1.15) + 0.22 * dome);
+  h += spec.peak * inside * (ridge2 - 0.42) * 0.11 * Math.pow(ridge, 1.25);
   for (const [pu, pv, pr, ph] of spec.peaks) {
     const dx = (u - pu) / pr;
     const dz = (v - pv) / pr;
-    const g = Math.exp(-(dx * dx + dz * dz) * 2.1);
-    h += spec.peak * ph * g * inside;
+    const g = Math.exp(-(dx * dx + dz * dz) * 1.55);
+    h += spec.peak * ph * g * 0.82 * inside;
   }
-  const detail = (fbm2(u * 5.2 + spec.seed * 3.0, v * 5.2, 4) - 0.5) * 12 * inside;
+  const detail = (fbm2(u * 6.2 + spec.seed * 3.0, v * 6.2, 4) - 0.5) * 9 * inside;
   return h + detail - 1.8;
 }
 
 /** Builds all distant islands as one vertex-coloured-free terrain mesh. */
 export function buildIslandMesh(): { positions: Float32Array; normals: Float32Array; indices: Uint32Array; indexCount: number } {
-  const NX = 84;
-  const NZ = 56;
+  const NX = 112;
+  const NZ = 76;
   const positions: number[] = [];
   const normals: number[] = [];
   const indices: number[] = [];

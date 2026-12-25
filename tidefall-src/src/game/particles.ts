@@ -234,8 +234,8 @@ export class SprayFX {
       vz,
       life,
       s0: size,
-      s1: size * 0.25,
-      a0: 0.85 * bright,
+      s1: size * 0.3,
+      a0: 0.62 * bright,
       color: [1.7, 1.15, 0.66],
       drag: 0.5,
       grav: -3.6,
@@ -267,18 +267,72 @@ export class SprayFX {
         vx: 0.4 + this.rand() * 3.4,
         vy: 1.4 + this.rand() * 4.2,
         vz: 1.0 + this.rand() * 3.8,
-        life: 1.3 + this.rand() * 1.5,
-        s0: 0.05 + this.rand() * 0.08,
-        s1: 0.32 + this.rand() * 0.55,
-        a0: 0.18 + this.rand() * 0.20,
+        life: 0.8 + this.rand() * 0.7,
+        s0: 0.035 + this.rand() * 0.045,
+        s1: 0.16 + this.rand() * 0.18,
+        a0: 0.10 + this.rand() * 0.08,
         color: [0.78 + this.rand() * 0.12, 0.9, 0.94],
         drag: 0.75,
         grav: -1.15,
         fadePow: 1.35,
       });
-      if (this.rand() < 0.28) {
-        this.emitGlint(x, y, z, 0.5 + this.rand() * 3.2, 2.0 + this.rand() * 4.0, 0.8 + this.rand() * 3.0, 0.6 + this.rand() * 0.9, 0.06 + this.rand() * 0.08, 1.05);
+      if (this.rand() < 0.18) {
+        this.emitGlint(x, y, z, 0.5 + this.rand() * 3.2, 2.0 + this.rand() * 4.0, 0.8 + this.rand() * 3.0, 0.6 + this.rand() * 0.9, 0.020 + this.rand() * 0.018, 1.0);
       }
+    }
+
+    // Spindrift torn off the lip's trailing edge and streaming back into the tube.
+    const plumeCount = Math.round(dt * (280 + 60 * b) + this.rand());
+    for (let i = 0; i < plumeCount; i++) {
+      const d = 2.0 + Math.pow(this.rand(), 1.35) * 29;
+      const c = curlAt(d, ride.time);
+      if (c < 0.38) continue;
+      const l = 0.94 + this.rand() * 0.07;
+      const v = WAVE.V_FACE_END + l * (1 - WAVE.V_FACE_END);
+      const lp = localProfile(d, v, ride.time);
+      this.mist.spawn({
+        x: ride.xb + d + (this.rand() - 0.5) * 2.0,
+        y: lp.y + 0.02 + this.rand() * 0.4,
+        z: lp.z - 0.1 + (this.rand() - 0.5) * 0.5,
+        vx: -0.4 + this.rand() * 2.4,
+        vy: 0.0 + this.rand() * 1.0,
+        vz: -1.4 - this.rand() * 1.8,
+        life: 0.45 + this.rand() * 0.40,
+        s0: 0.030 + this.rand() * 0.022,
+        s1: 0.10 + this.rand() * 0.09,
+        a0: 0.20 + this.rand() * 0.12,
+        color: [0.96, 0.93, 0.86],
+        drag: 0.45,
+        grav: -1.2,
+        fadeIn: 0.16,
+        fadePow: 1.25,
+      });
+    }
+
+    // Dense fine mist peeling straight off the lip edge into the barrel.
+    const dripCount = Math.round(dt * (140 + 40 * b) + this.rand());
+    for (let i = 0; i < dripCount; i++) {
+      const d = 3.5 + Math.pow(this.rand(), 1.3) * 24;
+      const c = curlAt(d, ride.time);
+      if (c < 0.35) continue;
+      const lp = localProfile(d, 1.0, ride.time);
+      this.mist.spawn({
+        x: ride.xb + d + (this.rand() - 0.5) * 1.6,
+        y: lp.y + 0.05 - this.rand() * 0.25,
+        z: lp.z + (this.rand() - 0.5) * 0.45,
+        vx: 0.3 + this.rand() * 2.0,
+        vy: -0.5 - this.rand() * 1.4,
+        vz: -0.8 - this.rand() * 2.0,
+        life: 0.40 + this.rand() * 0.40,
+        s0: 0.024 + this.rand() * 0.020,
+        s1: 0.06 + this.rand() * 0.07,
+        a0: 0.16 + this.rand() * 0.10,
+        color: [0.90, 0.96, 0.94],
+        drag: 0.5,
+        grav: -2.6,
+        fadeIn: 0.10,
+        fadePow: 1.2,
+      });
     }
 
     // Violent spume where the lip lands at the break front.
@@ -303,21 +357,46 @@ export class SprayFX {
         grav: -1.6,
         fadePow: 1.3,
       });
-      if (this.rand() < 0.16) {
-        this.emitGlint(pt[0], pt[1] + 2.0, pt[2] + 2.0, 1.5 + this.rand() * 4, 2.5 + this.rand() * 4.5, 1.2 + this.rand() * 3.5, 0.7 + this.rand() * 0.9, 0.07 + this.rand() * 0.07, 0.8);
+      if (this.rand() < 0.11) {
+        this.emitGlint(pt[0], pt[1] + 2.0, pt[2] + 2.0, 1.5 + this.rand() * 4, 2.5 + this.rand() * 4.5, 1.2 + this.rand() * 3.5, 0.7 + this.rand() * 0.9, 0.022 + this.rand() * 0.020, 0.8);
       }
     }
   }
 
-  /** Rail spray thrown off the board's edge. */
+  /** Rail spray and a soft wake thrown off the board's edge. */
   emitRail(ride: Ride, dt: number, carve: number): void {
     if (ride.mode === 'air' || ride.mode === 'wipe') return;
     const speedT = clamp((ride.vx - 7) / 18, 0, 1);
     const b = ride.inBarrel ? ride.barrel : 0;
     const rate = 52 + speedT * 85 + Math.abs(carve) * 180 + b * 45;
     let count = Math.round(dt * rate + this.rand() * 0.7);
-    if (count <= 0) return;
     const pp = facePoint(ride.xb, ride.d, ride.p);
+
+    // Soft trailing wake hugging the face behind the board.
+    const wakeCount = Math.round(dt * (30 + speedT * 50) + this.rand() * 0.6);
+    for (let i = 0; i < wakeCount; i++) {
+      const back = -0.9 - this.rand() * 1.4;
+      const lateral = (this.rand() - 0.5) * 0.5 + 0.12;
+      this.mist.spawn({
+        x: pp[0] + back,
+        y: pp[1] + 0.05 + this.rand() * 0.1,
+        z: pp[2] + lateral,
+        vx: -1.0 - this.rand() * 1.4,
+        vy: 0.25 + this.rand() * 0.5,
+        vz: 0.15 + this.rand() * 0.4,
+        life: 1.1 + this.rand() * 0.9,
+        s0: 0.06 + this.rand() * 0.06,
+        s1: 0.38 + this.rand() * 0.42,
+        a0: 0.028 + this.rand() * 0.030,
+        color: [0.82, 0.93, 0.95],
+        drag: 1.1,
+        grav: -0.2,
+        fadeIn: 0.16,
+        fadePow: 1.35,
+      });
+    }
+
+    if (count <= 0) return;
     count = Math.min(count, 9);
     for (let i = 0; i < count; i++) {
       const back = -0.45 - this.rand() * 0.85;
@@ -334,17 +413,17 @@ export class SprayFX {
         vy: 1.0 + this.rand() * 2.8 * power,
         vz: 1.1 + this.rand() * 2.6 * power,
         life: 0.5 + this.rand() * 0.65,
-        s0: 0.03 + this.rand() * 0.04,
-        s1: 0.10 + this.rand() * 0.16,
-        a0: 0.26 + this.rand() * 0.26,
+        s0: 0.02 + this.rand() * 0.025,
+        s1: 0.07 + this.rand() * 0.11,
+        a0: 0.12 + this.rand() * 0.12,
         color: [0.84, 0.93, 0.95],
         drag: 0.65,
         grav: -2.2,
         fadeIn: 0.08,
         fadePow: 1.1,
       });
-      if (this.rand() < 0.12 + Math.abs(carve) * 0.22) {
-        this.emitGlint(x, y + 0.1, z, -1.8 - this.rand() * 3.2, 1.6 + this.rand() * 3.4 * power, 1.0 + this.rand() * 2.6, 0.45 + this.rand() * 0.55, 0.028 + this.rand() * 0.034, 0.9);
+      if (this.rand() < 0.10 + Math.abs(carve) * 0.20) {
+        this.emitGlint(x, y + 0.1, z, -1.8 - this.rand() * 3.2, 1.6 + this.rand() * 3.4 * power, 1.0 + this.rand() * 2.6, 0.45 + this.rand() * 0.55, 0.012 + this.rand() * 0.012, 0.9);
       }
     }
   }
@@ -398,7 +477,7 @@ export class SprayFX {
     for (let i = 0; i < 20; i++) {
       const a = this.rand() * Math.PI * 2;
       const sp = 2.0 + this.rand() * 4.0;
-      this.emitGlint(pp[0], pp[1] + 0.3, pp[2], Math.cos(a) * sp, 2.0 + this.rand() * 3.8, Math.sin(a) * sp + 1.2, 0.5 + this.rand() * 0.7, 0.05 + this.rand() * 0.05, 1.0);
+      this.emitGlint(pp[0], pp[1] + 0.3, pp[2], Math.cos(a) * sp, 2.0 + this.rand() * 3.8, Math.sin(a) * sp + 1.2, 0.5 + this.rand() * 0.7, 0.020 + this.rand() * 0.018, 1.0);
     }
   }
 
@@ -429,7 +508,7 @@ export class SprayFX {
     for (let i = 0; i < 64; i++) {
       const a = this.rand() * Math.PI * 2;
       const sp = 3 + this.rand() * 7;
-      this.emitGlint(pp[0], cy, pp[2], Math.cos(a) * sp - 1.5, 2.0 + this.rand() * 5.5, Math.sin(a) * sp + 1.0, 0.6 + this.rand() * 0.9, 0.05 + this.rand() * 0.07, 1.0);
+      this.emitGlint(pp[0], cy, pp[2], Math.cos(a) * sp - 1.5, 2.0 + this.rand() * 5.5, Math.sin(a) * sp + 1.0, 0.6 + this.rand() * 0.9, 0.020 + this.rand() * 0.022, 1.0);
     }
   }
 }

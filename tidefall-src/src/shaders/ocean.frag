@@ -17,7 +17,7 @@ void main() {
   vec3 s2 = fbmD(p * 0.060 + vec2(-uTime * 0.045, uTime * 0.055), 2);
   vec3 s3 = vnoiseD(p * 0.55 + vec2(uTime * 0.26, -uTime * 0.18));
 
-  vec2 g = s1.yz * 0.95 + s2.yz * 0.72 + s3.yz * 0.16;
+  vec2 g = s1.yz * 0.95 + s2.yz * 0.58 + s3.yz * 0.10;
   float ph1 = dot(p, vec2(0.18, 0.10)) - uTime * 0.90;
   float ph2 = dot(p, vec2(0.075, 0.20)) - uTime * 0.64 + 1.3;
   float ph3 = dot(p, vec2(-0.20, 0.14)) - uTime * 1.15 + 4.0;

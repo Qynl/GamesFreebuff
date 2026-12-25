@@ -40,7 +40,7 @@ void main() {
   float r2 = dot(cdir, cdir);
   float r = sqrt(r2);
 
-  float ca = (0.00055 + uBarrel * 0.0014 + uDanger * 0.0008) * (r2 * 2.4 + 0.15);
+  float ca = (0.00036 + uBarrel * 0.0009 + uDanger * 0.0006) * (r2 * 2.4 + 0.15);
   vec3 col;
 
   // Speed / barrel rush: a restrained radial smear outside the centre.
@@ -66,37 +66,40 @@ void main() {
 
   vec3 bloomA = texture(uBloomA, uv).rgb;
   vec3 bloomB = texture(uBloomB, uv).rgb;
-  vec3 bloom = bloomA * 0.56 + bloomB * 0.62;
-  col += bloom * 0.25;
+  vec3 bloom = bloomA * 0.54 + bloomB * 0.60;
+  col += bloom * 0.22;
 
   float rays = texture(uRays, uv).r;
-  col += vec3(1.0, 0.72, 0.44) * rays * 0.24 * (1.0 - 0.45 * uBarrel);
+  col += vec3(1.0, 0.72, 0.44) * rays * 0.17 * (1.0 - 0.45 * uBarrel);
 
   // Exposure and filmic grade.
   col *= uExposure;
   col += vec3(0.20, 0.32, 0.36) * uFlash;
 
   float lum = dot(col, vec3(0.2126, 0.7152, 0.0722));
-  // A touch more saturation, warm highs, cool green-teal shadows.
-  col = mix(vec3(lum), col, 1.08 + 0.08 * uBarrel - 0.10 * uDanger);
-  col += vec3(-0.002, 0.0045, 0.008) * (1.0 - smoothstep(0.0, 0.35, lum));
-  col *= mix(vec3(1.0), vec3(1.035, 1.0, 0.955), smoothstep(0.25, 1.4, lum));
+  // Clean contrast: deeper water, saturated mids, warm highs, cool teal shadows.
+  col = max(col, 0.0);
+  col *= mix(0.94, 1.07, smoothstep(0.015, 0.55, lum));
+  lum = dot(col, vec3(0.2126, 0.7152, 0.0722));
+  col = mix(vec3(lum), col, 1.12 + 0.08 * uBarrel - 0.10 * uDanger);
+  col += vec3(-0.0015, 0.0040, 0.0085) * (1.0 - smoothstep(0.0, 0.35, lum));
+  col *= mix(vec3(1.0), vec3(1.045, 1.0, 0.945), smoothstep(0.25, 1.4, lum));
 
   // Tube-light: deep edges and a cooler grade when the lip is overhead.
   float edge = smoothstep(0.10, 0.48, r2);
   col = mix(col, col * vec3(0.74, 0.95, 0.97) + vec3(0.0, 0.006, 0.012), uBarrel * edge);
-  float vig = smoothstep(1.02, 0.28, r * 1.38);
-  col *= mix(0.58, 1.0, vig);
+  float vig = smoothstep(1.04, 0.26, r * 1.36);
+  col *= mix(0.54, 1.0, vig);
 
   // Foam rush: white pressure when the break is on top of you.
   col += vec3(0.9, 0.95, 0.95) * uDanger * smoothstep(0.4, 1.0, r) * 0.08;
 
-  col = ACESFilm(col * 1.0);
+  col = ACESFilm(col * 1.02);
   col = toSRGB(col);
 
-  // Filmic grain and dither so sky gradients never band.
+  // Fine film grain and dither so sky gradients never band.
   float grain = hashG(gl_FragCoord.xy + fract(uTime) * 311.0) - 0.5;
-  col += grain * 0.026 * (1.0 - 0.45 * smoothstep(0.4, 1.0, lum));
+  col += grain * 0.016 * (1.0 - 0.45 * smoothstep(0.4, 1.0, lum));
   col += (hashG(gl_FragCoord.xy * 1.37 + 17.0) - 0.5) / 255.0;
 
   outColor = vec4(clamp(col, 0.0, 1.0), 1.0);

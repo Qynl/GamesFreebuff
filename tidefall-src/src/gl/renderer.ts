@@ -13,12 +13,15 @@ import meshVert from '../shaders/mesh.vert?raw';
 import meshFrag from '../shaders/mesh.frag?raw';
 import particleVert from '../shaders/particle.vert?raw';
 import particleFrag from '../shaders/particle.frag?raw';
+import shadowVert from '../shaders/shadow.vert?raw';
+import shadowFrag from '../shaders/shadow.frag?raw';
 import fullVert from '../shaders/full.vert?raw';
 import { CameraRig } from '../game/camera';
 import {
   MeshData,
   buildBoardMesh,
   buildOceanGrid,
+  buildShadowQuad,
   buildUnitEllipsoid,
 } from '../game/geometry';
 import { SprayFX } from '../game/particles';
@@ -73,6 +76,7 @@ export class Renderer {
   private island: Shader;
   private mesh: Shader;
   private particle: Shader;
+  private shadow: Shader;
   private emptyVAO: WebGLVertexArrayObject;
 
   private resolve: RenderTarget | null = null;
@@ -87,6 +91,7 @@ export class Renderer {
   private boatVAO: MeshVAO;
   private ellipsoidVAO: MeshVAO;
   private boardVAO: MeshVAO;
+  private shadowVAO: MeshVAO;
 
   private waveVAO: WebGLVertexArrayObject;
   private wavePos: WebGLBuffer;
@@ -136,6 +141,12 @@ export class Renderer {
       '#version 300 es\nprecision highp float;\nprecision highp sampler2D;\n' + particleFrag,
       'particle',
     );
+    this.shadow = new Shader(
+      gl,
+      shadowVert,
+      '#version 300 es\nprecision highp float;\nprecision highp sampler2D;\n' + shadowFrag,
+      'shadow',
+    );
     this.post = new Post(gl, this.hdr);
     const empty = gl.createVertexArray();
     if (!empty) throw new Error('Could not create VAO');
@@ -166,6 +177,7 @@ export class Renderer {
     this.boatVAO = this.makeColoredVAO(buildBoatMesh());
     this.ellipsoidVAO = this.makeColoredVAO(buildUnitEllipsoid(16, 10));
     this.boardVAO = this.makeColoredVAO(buildBoardMesh());
+    this.shadowVAO = this.makeShadowVAO();
 
     // Dynamic wave + whitewater heap.
     const wb = this.makeWaveBuffers();
@@ -210,6 +222,24 @@ export class Renderer {
     gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, data.indices, gl.STATIC_DRAW);
     gl.bindVertexArray(null);
     return { vao, count: data.indices.length };
+  }
+
+  private makeShadowVAO(): MeshVAO {
+    const gl = this.gl;
+    const quad = buildShadowQuad();
+    const vao = gl.createVertexArray();
+    const vb = gl.createBuffer();
+    const ib = gl.createBuffer();
+    if (!vao || !vb || !ib) throw new Error('Could not create shadow buffers');
+    gl.bindVertexArray(vao);
+    gl.bindBuffer(gl.ARRAY_BUFFER, vb);
+    gl.bufferData(gl.ARRAY_BUFFER, quad.vertices, gl.STATIC_DRAW);
+    gl.enableVertexAttribArray(0);
+    gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
+    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ib);
+    gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, quad.indices, gl.STATIC_DRAW);
+    gl.bindVertexArray(null);
+    return { vao, count: quad.indices.length };
   }
 
   private makeTerrainVAO(positions: Float32Array, normals: Float32Array, indices: Uint32Array, count: number): MeshVAO {
@@ -494,12 +524,21 @@ export class Renderer {
     gl.drawElements(gl.TRIANGLES, this.heapIndexCount, gl.UNSIGNED_SHORT, 0);
 
     // -------------------------------------------------------------- surfer
+    const surfer = computeSurfer(ride, clock);
+    // Soft contact shadow lying on the water under the board.
+    gl.enable(gl.BLEND);
+    gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+    gl.depthMask(false);
+    this.shadow.use().m4('uViewProj', camera.viewProj).m4('uModel', surfer.shadowModel);
+    gl.bindVertexArray(this.shadowVAO.vao);
+    gl.drawElements(gl.TRIANGLES, this.shadowVAO.count, gl.UNSIGNED_SHORT, 0);
+    gl.disable(gl.BLEND);
+    gl.depthMask(true);
     this.mesh
       .use()
       .m4('uViewProj', camera.viewProj)
       .v3('uCamPos', camPos[0], camPos[1], camPos[2])
       .v3('uSunDir', sunDir[0], sunDir[1], sunDir[2]);
-    const surfer = computeSurfer(ride, clock);
     drawSurfer(
       gl,
       this.mesh,

@@ -175,9 +175,9 @@ export interface WaveGeometry {
 
 const CLEAN_D0 = -30;
 const CLEAN_D1 = 228;
-const CLEAN_ND = 300;
-const FACE_SEGS = 44;
-const LIP_SEGS = 28;
+const CLEAN_ND = 320;
+const FACE_SEGS = 48;
+const LIP_SEGS = 34;
 const CLEAN_NV = FACE_SEGS + LIP_SEGS;
 
 export function buildWaveGeometry(xb: number, time: number): WaveGeometry {
@@ -189,12 +189,10 @@ export function buildWaveGeometry(xb: number, time: number): WaveGeometry {
   const infos = new Float32Array(count * 3);
   const indices = new Uint16Array(CLEAN_ND * CLEAN_NV * 6);
 
+  // Pass 1: sample every grid point once.
   for (let i = 0; i < rows; i++) {
     const f = i / CLEAN_ND;
-    // Slightly denser sampling around the pocket / barrel.
     const d = CLEAN_D0 + (CLEAN_D1 - CLEAN_D0) * Math.pow(f, 1.06);
-    const dNext = CLEAN_D0 + (CLEAN_D1 - CLEAN_D0) * Math.pow(Math.min(1, (i + 1) / CLEAN_ND), 1.06);
-    const dPrev = CLEAN_D0 + (CLEAN_D1 - CLEAN_D0) * Math.pow(Math.max(0, (i - 1) / CLEAN_ND), 1.06);
     for (let j = 0; j < cols; j++) {
       const k = i * cols + j;
       let v: number;
@@ -218,37 +216,34 @@ export function buildWaveGeometry(xb: number, time: number): WaveGeometry {
       infos[k * 3] = d;
       infos[k * 3 + 1] = param;
       infos[k * 3 + 2] = zone;
+    }
+  }
 
-      // Normal from grid neighbours (better than analytic at the crest seam).
-      const i0 = Math.max(0, i - 1);
-      const i1 = Math.min(rows - 1, i + 1);
+  // Pass 2: normals from the sampled grid, so the crest seam stays smooth.
+  for (let i = 0; i < rows; i++) {
+    const i0 = Math.max(0, i - 1);
+    const i1 = Math.min(rows - 1, i + 1);
+    for (let j = 0; j < cols; j++) {
       const j0 = Math.max(0, j - 1);
       const j1 = Math.min(cols - 1, j + 1);
-      let vA: number, vB: number;
-      if (j0 <= FACE_SEGS) vA = (j0 / FACE_SEGS) * WAVE.V_FACE_END;
-      else vA = WAVE.V_FACE_END + ((j0 - FACE_SEGS) / LIP_SEGS) * (1 - WAVE.V_FACE_END);
-      if (j1 <= FACE_SEGS) vB = (j1 / FACE_SEGS) * WAVE.V_FACE_END;
-      else vB = WAVE.V_FACE_END + ((j1 - FACE_SEGS) / LIP_SEGS) * (1 - WAVE.V_FACE_END);
-      const di = dNext - dPrev || 1;
-      const dv = vB - vA || 1e-4;
-      const pa = localProfile(dPrev, v, time);
-      const pb = localProfile(dNext, v, time);
-      const pc = localProfile(d, vA, time);
-      const pd = localProfile(d, vB, time);
-      const tdx = dNext - dPrev;
-      const tdy = pb.y - pa.y;
-      const tdz = pb.z - pa.z;
-      const tvz = (pd.z - pc.z) / dv;
-      const tvy = (pd.y - pc.y) / dv;
-      // cross(Td, Tv). x is constant across v, so Tv = (0, tvy, tvz).
+      const k = i * cols + j;
+      const ka = i0 * cols + j;
+      const kb = i1 * cols + j;
+      const kc = i * cols + j0;
+      const kd = i * cols + j1;
+      const tdx = positions[kb * 3] - positions[ka * 3];
+      const tdy = positions[kb * 3 + 1] - positions[ka * 3 + 1];
+      const tdz = positions[kb * 3 + 2] - positions[ka * 3 + 2];
+      const tvx = positions[kd * 3] - positions[kc * 3];
+      const tvy = positions[kd * 3 + 1] - positions[kc * 3 + 1];
+      const tvz = positions[kd * 3 + 2] - positions[kc * 3 + 2];
       const nx = tdy * tvz - tdz * tvy;
-      const ny = -tdx * tvz;
-      const nz = tdx * tvy;
+      const ny = tdz * tvx - tdx * tvz;
+      const nz = tdx * tvy - tdy * tvx;
       const nl = Math.hypot(nx, ny, nz) || 1;
       normals[k * 3] = nx / nl;
       normals[k * 3 + 1] = ny / nl;
       normals[k * 3 + 2] = nz / nl;
-      void di;
     }
   }
 

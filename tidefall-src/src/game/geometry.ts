@@ -121,33 +121,36 @@ export function buildUnitEllipsoid(lon = 16, lat = 10): MeshData {
  * Local frame: +x nose, +y deck normal, +z rail. Length 2.42 m.
  */
 export function buildBoardMesh(): MeshData {
-  const NS = 28;
-  const NR = 12;
+  const NS = 34;
+  const NR = 14;
   const positions: number[] = [];
   const normals: number[] = [];
   const colors: number[] = [];
 
-  const deck = lin('#f2e7cf');
-  const rail = lin('#ff7c4e');
-  const bottom = lin('#c44a36');
-  const pinstripe = lin('#173f4b');
+  const deck = lin('#f6efdf');
+  const rail = lin('#ff6a3d');
+  const bottom = lin('#e6d8bc');
+  const pinstripe = lin('#143a46');
+  const stringer = lin('#e2d5bc');
 
+  // Gun outline: wide point just behind centre, pointed nose, small squash tail.
   const halfWidth = (t: number): number => {
     const tt = clamp(t, 0, 1);
-    return 0.272 * Math.pow(Math.max(0, Math.sin(Math.PI * tt)), 0.46) + 0.004;
+    const body = Math.pow(Math.max(0, Math.sin(Math.PI * Math.pow(tt, 0.84))), 0.60);
+    return 0.252 * body + 0.016 * Math.pow(1 - tt, 5) + 0.003;
   };
   const rocker = (t: number): number => {
-    return 0.15 * smoothstep(0.52, 1.0, t) + 0.055 * Math.pow(1 - t, 3);
+    return 0.17 * smoothstep(0.55, 1.0, t) + 0.05 * Math.pow(1 - t, 3);
   };
   const thickness = (t: number): number => {
     const tt = clamp(t, 0, 1);
-    return 0.012 + 0.072 * Math.pow(Math.max(0, Math.sin(Math.PI * tt)), 0.34);
+    return 0.009 + 0.058 * Math.pow(Math.max(0, Math.sin(Math.PI * Math.pow(tt, 0.9))), 0.36);
   };
 
   const cols = NR + 1;
   for (let i = 0; i <= NS; i++) {
     const t = i / NS;
-    const x = -1.2 + 2.42 * t;
+    const x = -1.28 + 2.55 * t;
     const w = halfWidth(t);
     const rk = rocker(t);
     const th = thickness(t);
@@ -166,11 +169,12 @@ export function buildBoardMesh(): MeshData {
       const nl = Math.hypot(nx, ny, nz) || 1;
       normals.push(nx / nl, ny / nl, nz / nl);
 
-      // Deck (top) is cream with an ember pinstripe just inside each rail.
+      // Clean cream deck with a charcoal tail pad and stringer, coral rail,
+      // navy pinline, warm cream underside.
       let c: Tri;
-      if (sa > 0.72) c = deck;
-      else if (sa > 0.28) c = Math.abs(ca) > 0.52 ? pinstripe : rail;
-      else if (sa > -0.2) c = rail;
+      if (sa > 0.74) c = Math.abs(z) < 0.016 ? stringer : deck;
+      else if (sa > 0.34) c = rail;
+      else if (sa > 0.20) c = pinstripe;
       else c = bottom;
       colors.push(c[0], c[1], c[2]);
     }
@@ -198,9 +202,9 @@ export function buildBoardMesh(): MeshData {
     finBuilder.tri(topF, topB, tip, finCol);
     finBuilder.tri(topB, topF, tip, finCol);
   };
-  addFin(-0.82, 0.0, 0.0, 0.22, 0.24);
-  addFin(-0.74, 0.2, 0.09, 0.15, 0.2);
-  addFin(-0.74, -0.2, -0.09, 0.15, 0.2);
+  addFin(-0.86, 0.0, 0.0, 0.20, 0.22);
+  addFin(-0.78, 0.185, 0.085, 0.14, 0.19);
+  addFin(-0.78, -0.185, -0.085, 0.14, 0.19);
   const fins = finBuilder.build();
 
   const posArr = new Float32Array(positions.length + fins.positions.length);
@@ -218,6 +222,13 @@ export function buildBoardMesh(): MeshData {
   for (let i = 0; i < fins.indices.length; i++) idxArr[indices.length + i] = fins.indices[i] + baseVertex;
 
   return { positions: posArr, normals: norArr, colors: colArr, indices: idxArr, indexCount: idxArr.length };
+}
+
+/** Unit quad in the XZ plane [-1,1], used for the rider's contact shadow. */
+export function buildShadowQuad(): { vertices: Float32Array; indices: Uint16Array } {
+  const vertices = new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]);
+  const indices = new Uint16Array([0, 1, 2, 2, 1, 3]);
+  return { vertices, indices };
 }
 
 /** 2D grid in [-1,1] for the open-ocean plane. */
