@@ -4,21 +4,21 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no" />
     <meta name="theme-color" content="#04222b" />
-    <title>TIDEFALL — Big-wave surfing at Blackreach Point</title>
+    <title>TIDEFALL — Open-world surfing across the Blackreach Archipelago</title>
     <meta
       name="description"
-      content="TIDEFALL is a big-wave surfing game in the browser. Ride a set of towering waves at Blackreach Point: hold the pocket, pull into the barrel and make the channel on every wave. No installs."
+      content="TIDEFALL is an open-world surfing game in the browser. Sail a jet board across the Blackreach Archipelago, find five legendary breaks and ride every wave from the pocket to the channel. No installs."
     />
     <link
       rel="icon"
       href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%2304222b'/%3E%3Cpath d='M8 42c8-22 24-30 48-26-12 3-21 10-24 21 8-7 16-8 24-5-10 1-17 6-20 14' fill='none' stroke='%23ffd28a' stroke-width='5' stroke-linecap='round' stroke-linejoin='round'/%3E%3Ccircle cx='46' cy='45' r='4' fill='%237fe3d4'/%3E%3C/svg%3E"
     />
-    <script type="module" crossorigin src="./assets/index-B6CCBjjr.js"></script>
-    <link rel="stylesheet" crossorigin href="./assets/index-DcuqOaRl.css">
+    <script type="module" crossorigin src="./assets/index-CrbIoC6-.js"></script>
+    <link rel="stylesheet" crossorigin href="./assets/index-C8r9XIa2.css">
   </head>
   <body>
-    <div id="app" data-state="boot">
-      <canvas id="gl" tabindex="0" aria-label="TIDEFALL. A giant wave at Blackreach Point. Use the on-screen controls or keyboard to surf."></canvas>
+    <div id="app" data-state="boot" data-mode="explore">
+      <canvas id="gl" tabindex="0" aria-label="TIDEFALL open world. Sail a jet board across the Blackreach Archipelago and ride the waves at each break."></canvas>
 
       <div id="lens" aria-hidden="true"></div>
       <div id="grain" aria-hidden="true"></div>
@@ -31,6 +31,7 @@
           <span class="boot-note" id="boot-note">Reading the swell</span>
         </div>
       </div>
+      <div id="fatal" hidden></div>
 
       <!-- Fixed top bar -->
       <header id="chrome" class="chrome">
@@ -40,7 +41,7 @@
           <span class="chrome-games">Games</span>
         </a>
         <div class="chrome-right">
-          <button id="btn-pause" class="chip-btn play-only" type="button" hidden aria-label="Pause run (P)">
+          <button id="btn-pause" class="chip-btn play-only" type="button" hidden aria-label="Pause (P)">
             <span class="pause-glyph" aria-hidden="true"><i></i><i></i></span>
             <span>Pause</span>
           </button>
@@ -57,21 +58,23 @@
       <!-- Title -->
       <section id="title" class="title" aria-labelledby="game-title">
         <div class="title-copy">
-          <p class="title-place"><span class="place-dot" aria-hidden="true"></span>Blackreach Point · Open-ocean swell · late light</p>
+          <p class="title-place"><span class="place-dot" aria-hidden="true"></span>Blackreach Archipelago · Open-world surf odyssey</p>
           <h1 id="game-title" class="title-logo">Tidefall</h1>
           <p class="title-lede">
-            A set of towering waves, from seventeen to twenty-six metres, and three boards to ride. Hold the pocket, pull into the barrel and ride every wave to the channel.
+            Five legendary breaks, one endless ocean and a board under your feet. Chart the islands, read the swell and ride every wave you can find.
           </p>
           <div class="title-actions">
-            <button id="btn-drop" class="btn btn-primary" type="button">
-              <span>Drop in</span>
-              <span class="btn-key" aria-hidden="true">Enter</span>
-            </button>
+            <button id="btn-start" class="btn btn-primary" type="button"><span>Set out</span><span class="btn-key" aria-hidden="true">Enter</span></button>
             <button id="btn-howto" class="btn btn-ghost" type="button">How to ride</button>
           </div>
           <div class="title-meta">
-            <span class="title-best">Personal best <b id="title-best">—</b></span>
-            <span class="title-controls"><kbd>A</kbd><kbd>D</kbd> carve <kbd>W</kbd><kbd>S</kbd> pace <kbd>Space</kbd> air</span>
+            <span class="title-best">Best wave <b id="title-best">—</b></span>
+            <span class="title-found"><b id="title-found">0</b> / 5 breaks found</span>
+          </div>
+          <div class="title-controls" aria-hidden="true">
+            <span><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> ride &amp; steer</span>
+            <span><kbd>Space</kbd> boost / air</span>
+            <span><kbd>P</kbd> pause</span>
           </div>
         </div>
         <p class="title-foot">World 07 · QYNL Games · Built for the browser</p>
@@ -82,75 +85,78 @@
         <div class="hud-top">
           <div class="hud-brand">
             <span class="hud-logo">Tidefall</span>
-            <span class="hud-place">Blackreach Point</span>
+            <span class="hud-place" id="hud-place">Blackreach Archipelago</span>
           </div>
-
-          <div id="hud-wave" class="hud-wave">
-            <span class="hud-wave-title">Wave <b id="wave-num">1</b></span>
-            <i class="hud-wave-sep" aria-hidden="true"></i>
-            <span class="hud-wave-size"><b id="wave-size">17</b> m</span>
-            <i class="hud-wave-sep" aria-hidden="true"></i>
-            <span id="hud-lives" class="lives" title="Boards left"></span>
-          </div>
-
-          <div id="hud-barrel" class="hud-barrel">
-            <i class="barrel-dot" aria-hidden="true"></i>
-            <span>In the barrel</span>
-            <b id="barrel-time">0.0</b>
-          </div>
-
           <div class="hud-score">
-            <span class="hud-label">Score</span>
+            <span class="hud-label" id="score-label">Session</span>
             <div class="hud-score-row">
-              <b id="score">0</b>
-              <span id="combo" class="combo">×1.0</span>
+              <b id="hud-score">0</b>
+              <span class="combo" id="hud-combo"></span>
             </div>
-            <div class="hud-progress"><i id="wave-progress"></i></div>
-            <span class="hud-dist"><span id="distance">185</span> m to the channel</span>
+            <span class="hud-sub" id="hud-sub">No waves ridden yet</span>
           </div>
         </div>
 
-        <div id="wave-banner" class="wave-banner" aria-hidden="true">
-          <b id="wave-banner-title">Wave 1</b>
-          <span id="wave-banner-sub">17 m swell · 185 m to the channel</span>
+        <!-- Explore compass: secrets to the five breaks -->
+        <div class="compass" id="compass" aria-hidden="true">
+          <div class="compass-track" id="compass-track">
+            <i class="compass-notch"></i>
+            <i class="compass-north" id="compass-north">N</i>
+          </div>
+          <div class="compass-read">
+            <b id="compass-name">Blackreach Point</b>
+            <span class="compass-sep"></span>
+            <span id="compass-dist">170 m</span>
+            <span class="compass-sep"></span>
+            <span id="compass-state" class="compass-state">Ready</span>
+          </div>
+        </div>
+
+        <!-- Ride-only indicators -->
+        <div id="hud-barrel" class="hud-barrel">
+          <i class="barrel-dot" aria-hidden="true"></i>
+          <span>In the barrel</span>
+          <b id="barrel-time">0.0</b>
+        </div>
+        <div id="wave-banner" class="wave-banner">
+          <b id="wb-title">Blackreach Point</b>
+          <span id="wb-sub">Point break · 18 m</span>
+        </div>
+
+        <div id="run-toast" class="run-toast" role="status" aria-live="polite">
+          <b id="toast-title"></b>
+          <span id="toast-sub"></span>
         </div>
 
         <div class="hud-bottom">
           <div class="speedo" aria-label="Speed">
-            <div class="speed-row"><b id="speed">0</b><span>km/h</span></div>
+            <div class="speed-row"><b id="speed-val">0</b><span>km/h</span></div>
             <div class="speed-track"><i id="speed-fill"></i></div>
-            <div class="trim">
-              <span>Wall</span>
-              <div class="trim-track"><i id="trim-dot"></i></div>
-              <span>Trough</span>
+            <div class="boost-row">
+              <span>Boost</span>
+              <div class="boost-track"><i id="boost-fill"></i></div>
             </div>
           </div>
           <div id="hud-hint" class="hud-hint" role="status" aria-live="polite"></div>
-          <div class="hud-keys" aria-hidden="true">
-            <span><kbd>A</kbd><kbd>D</kbd> carve</span>
-            <span><kbd>W</kbd><kbd>S</kbd> pace</span>
-            <span><kbd>Space</kbd> air</span>
-            <span><kbd>P</kbd> pause</span>
-          </div>
         </div>
       </div>
 
-      <!-- On-screen controls: work with touch and mouse, shown while riding -->
+      <!-- On-screen controls: touch and mouse, shown while playing -->
       <div id="touch" class="touch" aria-hidden="true">
         <div id="stick-zone" class="stick-zone">
-          <div class="stick-base">
+          <div class="stick-base" id="stick-base">
             <div id="stick-knob" class="stick-knob"></div>
             <span class="stick-dir stick-dir-up">W</span>
             <span class="stick-dir stick-dir-down">S</span>
             <span class="stick-dir stick-dir-left">A</span>
             <span class="stick-dir stick-dir-right">D</span>
           </div>
-          <span class="stick-caption">Carve · Pace</span>
+          <span class="stick-caption" id="stick-caption">Ride · Steer</span>
         </div>
         <button id="btn-air" class="air-btn" type="button" tabindex="-1">
           <span class="air-ring" aria-hidden="true"></span>
-          <span>Air</span>
-          <small>Space</small>
+          <span id="air-label">Boost</span>
+          <small id="air-key">Space</small>
         </button>
       </div>
 
@@ -158,32 +164,42 @@
       <div id="howto" class="overlay" hidden>
         <div class="sheet sheet-guide" role="dialog" aria-modal="true" aria-labelledby="howto-title">
           <button class="sheet-close" type="button" data-close="howto" aria-label="Close guide">×</button>
-          <p class="sheet-kicker">Rider's guide</p>
-          <h2 id="howto-title">Stay in the pocket.</h2>
+          <p class="sheet-kicker">Captain's guide</p>
+          <h2 id="howto-title">Chart the archipelago.</h2>
           <div class="guide-grid">
             <div class="guide-item">
-              <span class="guide-keys"><kbd>A</kbd><kbd>D</kbd></span>
-              <h3>Carve the face</h3>
-              <p><kbd>A</kbd> climbs the wall toward the lip. <kbd>D</kbd> drops toward the trough and builds speed.</p>
+              <span class="guide-keys"><kbd>W</kbd><kbd>S</kbd></span>
+              <h3>Open the throttle</h3>
+              <p><kbd>W</kbd> opens the throttle and <kbd>S</kbd> brakes or reverses. Let go and the jet board eases along on its own.</p>
             </div>
             <div class="guide-item">
-              <span class="guide-keys"><kbd>W</kbd><kbd>S</kbd></span>
-              <h3>Set your pace</h3>
-              <p><kbd>W</kbd> pushes down the line and keeps you ahead of the foam. <kbd>S</kbd> eases back so the curl can catch up. If you let go, the board drifts slowly back toward the foam.</p>
+              <span class="guide-keys"><kbd>A</kbd><kbd>D</kbd></span>
+              <h3>Steer the board</h3>
+              <p><kbd>A</kbd> turns left and <kbd>D</kbd> turns right. The board answers fastest when you ease off the throttle.</p>
+            </div>
+            <div class="guide-item">
+              <span class="guide-keys"><kbd>Space</kbd></span>
+              <h3>Boost</h3>
+              <p>Fire a short burst of speed to cross open water. The charge ring around the Boost button refills over time.</p>
+            </div>
+            <div class="guide-item">
+              <span class="guide-keys"><i class="guide-pip"></i> Compass</span>
+              <h3>Find the breaks</h3>
+              <p>Five breaks light up the compass, each in its own colour. Follow a pip until you see the wave and the coral buoy at the lineup.</p>
+            </div>
+            <div class="guide-item">
+              <span class="guide-keys"><kbd>A</kbd><kbd>D</kbd><kbd>W</kbd><kbd>S</kbd></span>
+              <h3>Ride the wave</h3>
+              <p>Sail inside the ring around the buoy and the set picks you up. Carve with <kbd>A</kbd> and <kbd>D</kbd>, push with <kbd>W</kbd> and ease back with <kbd>S</kbd>. In the barrel, tap <kbd>A</kbd> to hold your line.</p>
             </div>
             <div class="guide-item">
               <span class="guide-keys"><kbd>Space</kbd></span>
               <h3>Take flight</h3>
-              <p>Launch off the lip and keep the board level for a clean landing. Bigger airs score more.</p>
-            </div>
-            <div class="guide-item">
-              <span class="guide-keys"><kbd>A</kbd> + <kbd>S</kbd></span>
-              <h3>Pull in</h3>
-              <p>Climb high with <kbd>A</kbd> and ease back with <kbd>S</kbd> until the lip throws over you. In the tube, tap <kbd>A</kbd> to hold your line — climb too high and you go over the lip. Barrel time builds the multiplier fast.</p>
+              <p>On a wave, <kbd>Space</kbd> launches an air off the lip. Keep the board level and land clean for a bonus.</p>
             </div>
           </div>
           <p class="guide-foot">
-            Ride each wave to the channel for a clean exit and a bonus. Wipe out and you lose one of your three boards. Every new wave comes in bigger and faster, with its own light. On a phone, use the left stick to carve and set pace, and the Air button to launch.
+            Every clean exit earns a channel bonus and the wave goes into your best. After a ride the set needs a few seconds to reform: swing wide and come back to the buoy for another one. There is no game over — the ocean is yours to explore.
           </p>
           <button class="btn btn-primary" type="button" data-close="howto">Got it</button>
         </div>
@@ -192,66 +208,13 @@
       <!-- Pause -->
       <div id="pause" class="overlay" hidden>
         <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="pause-title">
-          <p class="sheet-kicker">Held in the pocket</p>
+          <p class="sheet-kicker">Held in the swell</p>
           <h2 id="pause-title">Take a breath.</h2>
-          <p class="sheet-note">The swell will wait. Your run is frozen exactly where you left it.</p>
+          <p class="sheet-note">The ocean will wait. Your voyage is frozen exactly where you left it.</p>
           <div class="sheet-actions">
-            <button id="btn-resume" class="btn btn-primary" type="button"><span>Keep riding</span><span class="btn-key" aria-hidden="true">P</span></button>
-            <button id="btn-restart" class="btn btn-ghost" type="button">Start over</button>
-            <button id="btn-quit" class="btn btn-quiet" type="button">Leave the lineup</button>
+            <button id="btn-resume" class="btn btn-primary" type="button"><span>Keep surfing</span><span class="btn-key" aria-hidden="true">P</span></button>
+            <button id="btn-quit" class="btn btn-quiet" type="button">Back to the title</button>
           </div>
-        </div>
-      </div>
-
-      <!-- Between waves -->
-      <div id="intermission" class="overlay overlay-intermission" hidden>
-        <div class="sheet sheet-intermission" role="dialog" aria-modal="true" aria-labelledby="inter-title">
-          <p class="sheet-kicker" id="inter-kicker">Wave 1 cleared · +200</p>
-          <h2 id="inter-title">Clean line.</h2>
-          <p class="sheet-note" id="inter-note">Next up: Wave 2 — 20 m, blue hour. 217 m to the channel.</p>
-          <div class="inter-score">
-            <b id="inter-score">+200 wave bonus</b>
-            <span id="inter-total">Total 4,280</span>
-          </div>
-          <div class="sheet-actions">
-            <button id="btn-next" class="btn btn-primary" type="button"><span>Next wave</span><span class="btn-key" aria-hidden="true">Enter</span></button>
-          </div>
-          <div class="inter-bar" aria-hidden="true"><i id="inter-bar"></i></div>
-        </div>
-      </div>
-
-      <!-- Session results -->
-      <div id="results" class="overlay" hidden>
-        <div class="sheet sheet-results" role="dialog" aria-modal="true" aria-labelledby="results-title">
-          <p class="sheet-kicker" id="results-kicker">Session over</p>
-          <h2 id="results-title">The ocean wins this one.</h2>
-          <p class="sheet-note" id="results-note">You rode 3 waves and made the channel 1 time.</p>
-          <div class="results-score">
-            <span>Total score</span>
-            <b id="results-score">0</b>
-            <em id="results-best" hidden>New personal best</em>
-          </div>
-          <dl class="results-grid">
-            <div><dt>Waves cleared</dt><dd id="results-waves">0 of 1</dd></div>
-            <div><dt>Best wave</dt><dd id="results-wave-best">0</dd></div>
-            <div><dt>Distance</dt><dd id="results-distance">0 m</dd></div>
-            <div><dt>Longest barrel</dt><dd id="results-barrel">0.0 s</dd></div>
-            <div><dt>Best air</dt><dd id="results-air">0.0 s</dd></div>
-            <div><dt>Top speed</dt><dd id="results-speed">0 km/h</dd></div>
-            <div><dt>Best multiplier</dt><dd id="results-combo">×1.0</dd></div>
-          </dl>
-          <div class="sheet-actions">
-            <button id="btn-again" class="btn btn-primary" type="button"><span>Paddle back out</span><span class="btn-key" aria-hidden="true">Enter</span></button>
-            <button id="btn-leave" class="btn btn-ghost" type="button">Back to the cliff</button>
-          </div>
-        </div>
-      </div>
-
-      <div id="fatal" class="fatal" hidden role="alert">
-        <div>
-          <h2>This wave needs WebGL 2.</h2>
-          <p>Open TIDEFALL in a recent version of Chrome, Edge, Firefox or Safari with hardware acceleration turned on.</p>
-          <a class="btn btn-primary" href="../"><span>Back to QYNL Games</span></a>
         </div>
       </div>
     </div>
