@@ -4,10 +4,10 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="theme-color" content="#07090d" />
-    <title>QYNL Games — six browser games, no installs</title>
+    <title>QYNL Games — seven browser games, no installs</title>
     <meta
       name="description"
-      content="QYNL Games is a small browser arcade. Play RIVALS, a fan-made arena FPS, PARADISE VICE, an open-world crime sandbox, PORTOVELA, a 5v5 tactical surge-core game, HADAL, an endless procedural underwater world, LAST RETURN, a procedural survival horror game, and THE BACKROOMS, a chunk-generated Level 0 descent. No downloads, no accounts."
+      content="QYNL Games is a small browser arcade. Play RIVALS, a fan-made arena FPS, PARADISE VICE, an open-world crime sandbox, PORTOVELA, a 5v5 tactical surge-core game, HADAL, an endless procedural underwater world, LAST RETURN, a procedural survival horror game, THE BACKROOMS, a chunk-generated Level 0 descent, and TIDEFALL, a big-wave browser surfing game. No downloads, no accounts."
     />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -258,6 +258,9 @@
       .game {
         grid-column: span 2;
       }
+      .game:nth-child(7) {
+        grid-column: 3 / span 2;
+      }
       .game {
         display: flex;
         flex-direction: column;
@@ -497,18 +500,22 @@
       .game:nth-child(6) {
         animation-delay: 0.42s;
       }
-      .next {
+      .game:nth-child(7) {
         animation-delay: 0.48s;
       }
-      .foot {
+      .next {
         animation-delay: 0.54s;
+      }
+      .foot {
+        animation-delay: 0.6s;
       }
       @media (max-width: 1180px) {
         .grid {
           grid-template-columns: repeat(4, minmax(0, 1fr));
         }
         .game,
-        .game:nth-child(4) {
+        .game:nth-child(4),
+        .game:nth-child(7) {
           grid-column: auto / span 2;
         }
       }
@@ -532,7 +539,8 @@
         .game,
         .game:nth-child(4),
         .game:nth-child(5),
-        .game:nth-child(6) {
+        .game:nth-child(6),
+        .game:nth-child(7) {
           grid-column: auto;
         }
         .game-art {
@@ -588,7 +596,7 @@
     </style>
   </head>
   <body>
-    <!-- QYNL Games hub. RIVALS lives at /rivals/, Paradise Vice at /paradise-vice/, PORTOVELA at /portovela/, HADAL at /hadal/, LAST RETURN at /last-return/. -->
+    <!-- QYNL Games hub. RIVALS lives at /rivals/, Paradise Vice at /paradise-vice/, PORTOVELA at /portovela/, HADAL at /hadal/, LAST RETURN at /last-return/, THE BACKROOMS at /backrooms/, TIDEFALL at /tidefall/. -->
     <div class="bg" aria-hidden="true">
       <img src="./rivals/art/home-bg.jpg" alt="" />
       <i></i>
@@ -607,7 +615,7 @@
         <section class="intro" aria-labelledby="hub-title">
           <div class="copy">
             <span class="kicker"><i></i>QYNL GAMES · THE LIBRARY</span>
-            <h1 id="hub-title">Six worlds.<br /><em>One tab.</em></h1>
+            <h1 id="hub-title">Seven worlds.<br /><em>One tab.</em></h1>
             <p class="lede">
               Hand-built browser games. No downloads, no accounts. Pick a world and it runs in the tab.
             </p>
@@ -618,7 +626,7 @@
             </div>
           </div>
           <div class="stats" aria-label="Library facts">
-            <div><b>06</b><span>GAMES</span></div>
+            <div><b>07</b><span>GAMES</span></div>
             <div><b>0</b><span>INSTALLS</span></div>
             <div><b>100%</b><span>IN BROWSER</span></div>
           </div>
@@ -627,7 +635,7 @@
         <section class="library" id="library" aria-labelledby="library-title">
           <div class="library-head">
             <h2 id="library-title">The library</h2>
-            <span>6 PLAYABLE · MORE SOON</span>
+            <span>7 PLAYABLE · MORE SOON</span>
           </div>
 
           <div class="grid">
@@ -788,6 +796,32 @@
                   <li>FIRST-PERSON</li>
                 </ul>
                 <span class="play">ENTER THE LOBBY <i>→</i></span>
+              </div>
+            </a>
+
+            <a class="game" href="./tidefall/" aria-label="Play TIDEFALL">
+              <div class="game-art">
+                <img
+                  src="./tidefall/card.jpg"
+                  alt="A lone surfer riding a towering teal barrel wave at golden hour, with a volcanic island and sunlit sea beyond"
+                />
+                <span class="live"><i></i>LIVE</span>
+                <span class="season">BLACKREACH POINT · 21 M SWELL</span>
+              </div>
+              <div class="game-body">
+                <span class="game-kicker">BIG-WAVE SURFING · SOLO</span>
+                <h3>TIDEFALL</h3>
+                <p>
+                  Drop into a twenty-metre wave at Blackreach Point. Hold the pocket, pull into the barrel, throw
+                  airs off the lip and stay ahead of the foam.
+                </p>
+                <ul class="tags">
+                  <li>SURFING</li>
+                  <li>BARREL</li>
+                  <li>3D</li>
+                  <li>ARCADE</li>
+                </ul>
+                <span class="play">DROP IN <i>→</i></span>
               </div>
             </a>
           </div>
