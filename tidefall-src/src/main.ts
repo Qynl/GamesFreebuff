@@ -613,7 +613,7 @@ function frame(now: number): void {
       const fps = perfFrames / perfAccum;
       const cur = renderer.dynamicScale;
       let next = cur;
-      if (fps < 32) next = Math.max(0.58, cur - 0.12);
+      if (fps < 28) next = Math.max(0.68, cur - 0.10);
       else if (fps > 54) next = Math.min(1, cur + 0.06);
       if (Math.abs(next - cur) > 0.001) {
         renderer.dynamicScale = next;

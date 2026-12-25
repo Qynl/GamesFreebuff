@@ -66,6 +66,8 @@ export class CameraRig {
       const side = 4.4 + Math.sin(time * 0.09 + 0.5) * 0.3 * sway;
       const up = 2.35 + ride.p * 1.1 + Math.sin(time * 0.17 + 1.0) * 0.2 * sway;
       vec3.set(this.desiredPos, px - back, py + up, pz + side);
+      // Keep the lens clear of the whitewater heap at the break.
+      this.desiredPos[0] = Math.max(this.desiredPos[0], ride.xb + 3.9);
       vec3.set(
         this.desiredTarget,
         px + 4.2 + Math.sin(time * 0.085) * 0.3 * sway,
@@ -83,10 +85,13 @@ export class CameraRig {
         this.fov = this.desiredFov;
         this.roll = this.desiredRoll;
       } else {
-        const ap = 1 - Math.exp(-kp * dt);
-        const at = 1 - Math.exp(-kt * dt);
+        const ap = 1 - Math.exp(-3.2 * dt);
+        const at = 1 - Math.exp(-4.2 * dt);
         vec3.lerp(this.pos, this.pos, this.desiredPos, ap);
         vec3.lerp(this.target, this.target, this.desiredTarget, at);
+        // Ride the peel in x instead of lagging behind it into the break.
+        this.pos[0] = this.desiredPos[0];
+        this.target[0] = this.desiredTarget[0];
         this.fov = damp(this.fov, this.desiredFov, 2.0, dt);
         this.roll = damp(this.roll, this.desiredRoll, 2.0, dt);
       }
