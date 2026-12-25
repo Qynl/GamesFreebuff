@@ -7,14 +7,14 @@
     <title>TIDEFALL — Big-wave surfing at Blackreach Point</title>
     <meta
       name="description"
-      content="TIDEFALL is a big-wave surfing game in the browser. Drop into a twenty-metre wave at Blackreach Point, hold the pocket, pull into the barrel and outrun the foam. No installs."
+      content="TIDEFALL is a big-wave surfing game in the browser. Ride a set of towering waves at Blackreach Point: hold the pocket, pull into the barrel and make the channel on every wave. No installs."
     />
     <link
       rel="icon"
       href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%2304222b'/%3E%3Cpath d='M8 42c8-22 24-30 48-26-12 3-21 10-24 21 8-7 16-8 24-5-10 1-17 6-20 14' fill='none' stroke='%23ffd28a' stroke-width='5' stroke-linecap='round' stroke-linejoin='round'/%3E%3Ccircle cx='46' cy='45' r='4' fill='%237fe3d4'/%3E%3C/svg%3E"
     />
-    <script type="module" crossorigin src="./assets/index-CIKRjaQP.js"></script>
-    <link rel="stylesheet" crossorigin href="./assets/index-C4Y6_DRq.css">
+    <script type="module" crossorigin src="./assets/index-BXCWCEuh.js"></script>
+    <link rel="stylesheet" crossorigin href="./assets/index-DcuqOaRl.css">
   </head>
   <body>
     <div id="app" data-state="boot">
@@ -57,10 +57,10 @@
       <!-- Title -->
       <section id="title" class="title" aria-labelledby="game-title">
         <div class="title-copy">
-          <p class="title-place"><span class="place-dot" aria-hidden="true"></span>Blackreach Point · 21 m swell · late light</p>
+          <p class="title-place"><span class="place-dot" aria-hidden="true"></span>Blackreach Point · Open-ocean swell · late light</p>
           <h1 id="game-title" class="title-logo">Tidefall</h1>
           <p class="title-lede">
-            Twenty metres of moving water. One line. Hold the pocket, pull into the barrel and stay ahead of the foam.
+            Twenty metres of moving water, and a whole set to ride. Hold the pocket, pull into the barrel and ride every wave to the channel.
           </p>
           <div class="title-actions">
             <button id="btn-drop" class="btn btn-primary" type="button">
@@ -84,19 +84,35 @@
             <span class="hud-logo">Tidefall</span>
             <span class="hud-place">Blackreach Point</span>
           </div>
+
+          <div id="hud-wave" class="hud-wave">
+            <span class="hud-wave-title">Wave <b id="wave-num">1</b></span>
+            <i class="hud-wave-sep" aria-hidden="true"></i>
+            <span class="hud-wave-size"><b id="wave-size">17</b> m</span>
+            <i class="hud-wave-sep" aria-hidden="true"></i>
+            <span id="hud-lives" class="lives" title="Boards left"></span>
+          </div>
+
           <div id="hud-barrel" class="hud-barrel">
             <i class="barrel-dot" aria-hidden="true"></i>
             <span>In the barrel</span>
             <b id="barrel-time">0.0</b>
           </div>
+
           <div class="hud-score">
             <span class="hud-label">Score</span>
             <div class="hud-score-row">
               <b id="score">0</b>
               <span id="combo" class="combo">×1.0</span>
             </div>
-            <span class="hud-dist"><span id="distance">0</span> m down the line</span>
+            <div class="hud-progress"><i id="wave-progress"></i></div>
+            <span class="hud-dist"><span id="distance">185</span> m to the channel</span>
           </div>
+        </div>
+
+        <div id="wave-banner" class="wave-banner" aria-hidden="true">
+          <b id="wave-banner-title">Wave 1</b>
+          <span id="wave-banner-sub">17 m swell · 185 m to the channel</span>
         </div>
 
         <div class="hud-bottom">
@@ -119,15 +135,22 @@
         </div>
       </div>
 
-      <!-- Touch controls -->
-      <div id="touch" class="touch" hidden aria-hidden="true">
+      <!-- On-screen controls: work with touch and mouse, shown while riding -->
+      <div id="touch" class="touch" aria-hidden="true">
         <div id="stick-zone" class="stick-zone">
-          <div class="stick-base"><div id="stick-knob" class="stick-knob"></div></div>
+          <div class="stick-base">
+            <div id="stick-knob" class="stick-knob"></div>
+            <span class="stick-dir stick-dir-up">W</span>
+            <span class="stick-dir stick-dir-down">S</span>
+            <span class="stick-dir stick-dir-left">A</span>
+            <span class="stick-dir stick-dir-right">D</span>
+          </div>
           <span class="stick-caption">Carve · Pace</span>
         </div>
-        <button id="btn-air" class="air-btn" type="button">
+        <button id="btn-air" class="air-btn" type="button" tabindex="-1">
           <span class="air-ring" aria-hidden="true"></span>
           <span>Air</span>
+          <small>Space</small>
         </button>
       </div>
 
@@ -146,7 +169,7 @@
             <div class="guide-item">
               <span class="guide-keys"><kbd>W</kbd><kbd>S</kbd></span>
               <h3>Set your pace</h3>
-              <p><kbd>W</kbd> races down the line. <kbd>S</kbd> checks your speed and lets the curl catch up. The foam is always behind you.</p>
+              <p><kbd>W</kbd> pushes down the line and keeps you ahead of the foam. <kbd>S</kbd> eases back so the curl can catch up. Let go and the board holds the pocket on its own.</p>
             </div>
             <div class="guide-item">
               <span class="guide-keys"><kbd>Space</kbd></span>
@@ -156,10 +179,12 @@
             <div class="guide-item">
               <span class="guide-keys"><kbd>A</kbd> + <kbd>S</kbd></span>
               <h3>Pull in</h3>
-              <p>Climb high and ease back until the lip throws over you. Barrel time builds the multiplier fast.</p>
+              <p>Climb high with <kbd>A</kbd> and ease back with <kbd>S</kbd> until the lip throws over you. Barrel time builds the multiplier fast.</p>
             </div>
           </div>
-          <p class="guide-foot">On a phone, use the left stick to carve and set pace, and the Air button to launch. Chain barrels and airs to grow your multiplier. Fall behind the break and the foam takes you.</p>
+          <p class="guide-foot">
+            Ride each wave to the channel for a clean exit and a bonus. Wipe out and you lose one of your three boards. Every new wave comes in bigger and faster, with its own light. On a phone, use the left stick to carve and set pace, and the Air button to launch.
+          </p>
           <button class="btn btn-primary" type="button" data-close="howto">Got it</button>
         </div>
       </div>
@@ -178,22 +203,41 @@
         </div>
       </div>
 
-      <!-- Results -->
+      <!-- Between waves -->
+      <div id="intermission" class="overlay overlay-intermission" hidden>
+        <div class="sheet sheet-intermission" role="dialog" aria-modal="true" aria-labelledby="inter-title">
+          <p class="sheet-kicker" id="inter-kicker">Wave 1 cleared · +200</p>
+          <h2 id="inter-title">Clean line.</h2>
+          <p class="sheet-note" id="inter-note">Next up: Wave 2 — 20 m, blue hour. 217 m to the channel.</p>
+          <div class="inter-score">
+            <b id="inter-score">+200 wave bonus</b>
+            <span id="inter-total">Total 4,280</span>
+          </div>
+          <div class="sheet-actions">
+            <button id="btn-next" class="btn btn-primary" type="button"><span>Next wave</span><span class="btn-key" aria-hidden="true">Enter</span></button>
+          </div>
+          <div class="inter-bar" aria-hidden="true"><i id="inter-bar"></i></div>
+        </div>
+      </div>
+
+      <!-- Session results -->
       <div id="results" class="overlay" hidden>
         <div class="sheet sheet-results" role="dialog" aria-modal="true" aria-labelledby="results-title">
-          <p class="sheet-kicker" id="results-kicker">Wipeout</p>
-          <h2 id="results-title">The wave took you.</h2>
-          <p class="sheet-note" id="results-note">The foam caught up. Next time, ease back with <kbd>S</kbd> before the curl closes.</p>
+          <p class="sheet-kicker" id="results-kicker">Session over</p>
+          <h2 id="results-title">The ocean wins this one.</h2>
+          <p class="sheet-note" id="results-note">You rode 3 waves and made the channel 1 time.</p>
           <div class="results-score">
-            <span>Score</span>
+            <span>Total score</span>
             <b id="results-score">0</b>
             <em id="results-best" hidden>New personal best</em>
           </div>
           <dl class="results-grid">
+            <div><dt>Waves cleared</dt><dd id="results-waves">0 of 1</dd></div>
+            <div><dt>Best wave</dt><dd id="results-wave-best">0</dd></div>
             <div><dt>Distance</dt><dd id="results-distance">0 m</dd></div>
-            <div><dt>Top speed</dt><dd id="results-speed">0 km/h</dd></div>
             <div><dt>Longest barrel</dt><dd id="results-barrel">0.0 s</dd></div>
             <div><dt>Best air</dt><dd id="results-air">0.0 s</dd></div>
+            <div><dt>Top speed</dt><dd id="results-speed">0 km/h</dd></div>
             <div><dt>Best multiplier</dt><dd id="results-combo">×1.0</dd></div>
           </dl>
           <div class="sheet-actions">
