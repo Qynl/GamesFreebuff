@@ -1,5 +1,13 @@
 precision highp float;
 
+// Scene palette, set per wave by the renderer (linear RGB).
+uniform vec3 uSunColor;
+uniform vec3 uZenith;
+uniform vec3 uMidCool;
+uniform vec3 uMidWarm;
+uniform vec3 uHorizonCool;
+uniform vec3 uHorizonWarm;
+
 const float PI = 3.141592653589793;
 const float TAU = 6.283185307179586;
 
@@ -96,17 +104,15 @@ vec3 skyGradient(vec3 d, vec3 sunDir) {
   float h = max(d.y, 0.0);
   vec2 dxz = normalize(d.xz + vec2(1e-5));
   float az = pow(max(dot(dxz, normalize(sunDir.xz + vec2(1e-5))), 0.0), 2.0);
-  vec3 horizon = mix(vec3(0.26, 0.42, 0.62), vec3(0.86, 0.46, 0.20), az);
-  vec3 lowHaze = mix(vec3(0.36, 0.52, 0.72), vec3(0.95, 0.58, 0.30), az);
-  vec3 mid = mix(vec3(0.050, 0.21, 0.56), vec3(0.22, 0.36, 0.62), az);
-  vec3 zenith = vec3(0.008, 0.055, 0.25);
-  // Hold the warm horizon band for the first ~10 degrees so low sky never
-  // turns lavender where warm horizon and blue mid-sky would otherwise mix.
-  vec3 col = mix(horizon, mid, smoothstep(0.06, 0.34, h));
-  col = mix(col, zenith, smoothstep(0.18, 0.86, h));
-  col = mix(col, lowHaze, exp(-h * 18.0) * 0.34);
-  col += vec3(1.0, 0.55, 0.24) * az * exp(-h * 9.0) * 0.10;
+  vec3 horizon = mix(uHorizonCool, uHorizonWarm, az);
+  vec3 mid = mix(uMidCool, uMidWarm, az);
+  vec3 col = mix(horizon, mid, smoothstep(0.035, 0.30, h));
+  col = mix(col, uZenith, smoothstep(0.16, 0.84, h));
+  // Hold a clean warm band near the horizon so the tube opening stays golden
+  // instead of washing out to pale grey.
+  col = mix(col, horizon * 1.06 + 0.010, exp(-h * 16.0) * 0.40);
+  col += uHorizonWarm * az * exp(-h * 9.0) * 0.06;
   float sd = max(dot(d, sunDir), 0.0);
-  col += vec3(1.0, 0.60, 0.28) * (pow(sd, 6.0) * 0.026 + pow(sd, 34.0) * 0.060 + pow(sd, 220.0) * 0.26);
+  col += uSunColor * (pow(sd, 6.0) * 0.045 + pow(sd, 36.0) * 0.10 + pow(sd, 240.0) * 0.32);
   return col;
 }

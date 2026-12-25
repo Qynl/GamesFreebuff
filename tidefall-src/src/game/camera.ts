@@ -5,16 +5,14 @@ import { WAVE, faceHeight, facePoint } from './wave';
 
 export type CameraMode = 'title' | 'chase';
 
-export interface CameraSnapshot {
-  pos: vec3;
-  target: vec3;
-  fov: number;
-  view: mat4;
-  proj: mat4;
-  viewProj: mat4;
-  invViewProj: mat4;
-}
-
+/**
+ * Three-quarter channel camera.
+ *
+ * The lens sits out over the water on the trough side (+z) and a little behind
+ * the rider, so the frame shows the whole wave: the teal wall on the left, the
+ * pitching lip overhead, the rider small on the face, and the sunlit sea and
+ * islands on the right. The camera never enters the whitewater heap.
+ */
 export class CameraRig {
   pos = vec3.fromValues(30, 16, 2);
   target = vec3.fromValues(50, 12, -12);
@@ -54,31 +52,34 @@ export class CameraRig {
     this.mode = mode;
     const pp = facePoint(ride.xb, ride.d, ride.p);
     const px = pp[0];
-    const py = pp[1] + ride.airY;
+    const py = pp[1];
     const pz = pp[2];
     const wipe = ride.mode === 'wipe';
-    const wipeT = wipe ? 1 - clamp(ride.wipeTimer / 1.75, 0, 1) : 0;
+    const wipeT = wipe ? 1 - clamp(ride.wipeTimer / 1.35, 0, 1) : 0;
+    const hs = WAVE.H0 / 21;
+    // On narrow (portrait) frames, aim closer to the rider so the surfer and
+    // the tube stay inside the cropped horizontal field of view.
+    const narrow = clamp(aspect / 1.3, 0.42, 1);
 
     if (mode === 'title') {
-      // Slow, cinematic three-quarter tracking shot for the title screen.
+      // Low three-quarter tracking shot from the tube mouth: the lens sits out
+      // in the channel just ahead of the break, looking under the pitching
+      // lip at the rider with the sunlit sea on the right.
       const sway = reducedMotion ? 0 : 1;
-      const back = 6.3 + Math.sin(time * 0.12) * 0.35 * sway;
-      const side = 4.4 + Math.sin(time * 0.09 + 0.5) * 0.3 * sway;
-      const up = 2.35 + ride.p * 1.1 + Math.sin(time * 0.17 + 1.0) * 0.2 * sway;
-      vec3.set(this.desiredPos, px - back, py + up, pz + side);
-      // Keep the lens clear of the whitewater heap at the break.
-      this.desiredPos[0] = Math.max(this.desiredPos[0], ride.xb + 3.9);
+      const back = 11.2 + Math.sin(time * 0.11) * 0.45 * sway;
+      const camY = 3.0 + 1.3 * hs + ride.p * 2.5 + Math.sin(time * 0.15 + 1.0) * 0.18 * sway;
+      const camZ = Math.max(pz + 17.8 + Math.sin(time * 0.085 + 0.5) * 0.4 * sway, 3.0);
+      // Stay just ahead of the whitewater heap so it never fills the frame.
+      vec3.set(this.desiredPos, Math.max(px - back, ride.xb - 1.2), camY, camZ);
       vec3.set(
         this.desiredTarget,
-        px + 4.2 + Math.sin(time * 0.085) * 0.3 * sway,
-        py + 2.0 + ride.p * 1.0 + Math.sin(time * 0.16) * 0.15 * sway,
-        pz - 6.4 + Math.sin(time * 0.11) * 0.25 * sway,
+        px + 7.2 * narrow * (0.55 + 0.45 * narrow) + Math.sin(time * 0.07) * 0.35 * sway,
+        2.1 + py * 0.66 + ride.p * 1.2 + Math.sin(time * 0.16) * 0.10 * sway,
+        pz + 7.2 * narrow + Math.sin(time * 0.09) * 0.3 * sway,
       );
-      this.desiredFov = 64;
-      this.desiredRoll = Math.sin(time * 0.12) * 0.006 * sway;
+      this.desiredFov = 57;
+      this.desiredRoll = Math.sin(time * 0.12) * 0.005 * sway;
       this.groundClamp(this.desiredPos, ride, 1.5);
-      const kp = 1.9;
-      const kt = 2.3;
       if (snap) {
         vec3.copy(this.pos, this.desiredPos);
         vec3.copy(this.target, this.desiredTarget);
@@ -99,31 +100,32 @@ export class CameraRig {
       const b = ride.inBarrel ? ride.barrel : 0;
       const carve = clamp(ride.vp / 0.42, -1, 1);
       const speedK = clamp((ride.vx - 14.5) * 0.05, -0.45, 0.95);
-      const airSoft = ride.mode === 'air' ? 0.62 : 1;
 
-      let back = lerp(6.25, 5.25, b) + speedK * 0.25;
-      let side = lerp(4.05, 2.95, b) - carve * 0.28;
-      let up = lerp(2.45, 1.55, b) + ride.p * lerp(1.25, 1.05, b);
-
+      // In the tube the lens drops to the mouth of the barrel and looks up
+      // under the pitching lip, so the rider stays in clear view below the roof
+      // instead of hiding behind the falling curtain near the break.
+      let back = lerp(10.2, 7.4, b) + speedK * 0.55;
+      let camY = lerp(2.8 + 1.4 * hs + ride.p * 2.5, 2.2 + 0.5 * hs, b);
+      let camZ = Math.max(pz + lerp(17.6, 19.2, b) - carve * 0.9, 3.0);
       if (wipe) {
-        back += 1.1 * wipeT;
-        side += 1.6 * wipeT;
-        up += 1.25 * wipeT;
+        back += 1.8 * wipeT;
+        camY += 1.6 * wipeT;
+        camZ += 1.4 * wipeT;
+      }
+      vec3.set(this.desiredPos, Math.max(px - back, ride.xb - 1.2 + 2.2 * b), camY, camZ);
+
+      const ahead = lerp(6.6, 1.8, b) * (0.55 + 0.45 * narrow) - (ride.mode === 'air' ? 0.4 : 0);
+      const ty = lerp(2.0 + py * 0.64 + ride.p * 1.15, py * 0.88 + 0.3, b) + ride.airY * 0.12;
+      let tz = pz + lerp(7.6, 5.6, b) * narrow + carve * 0.28;
+      if (wipe) {
+        tz += 1.4 * wipeT;
+        vec3.set(this.desiredTarget, px + ahead, ty - wipeT * 0.9, tz);
+      } else {
+        vec3.set(this.desiredTarget, px + ahead, ty, tz);
       }
 
-      vec3.set(this.desiredPos, px - back, pp[1] + ride.airY * airSoft + up, pz + side);
-
-      const ahead = lerp(4.85, 5.65, b) + speedK * 1.25 - (ride.mode === 'air' ? 0.2 : 0);
-      let ty = pp[1] + ride.airY * 0.46 + lerp(1.50, 1.35, b) + ride.p * 0.42;
-      let tz = pz - lerp(1.5, 0.72, b) + carve * 0.3;
-      if (wipe) {
-        ty = pp[1] + 0.8 - wipeT * 0.5;
-        tz = pz + 0.5 * wipeT;
-      }
-      vec3.set(this.desiredTarget, px + ahead, ty, tz);
-
-      this.desiredFov = 58 + clamp((ride.vx - 14.5) * 0.55, -4, 9.5) + b * 7.2;
-      this.desiredRoll = -carve * 0.036 - (wipe ? Math.sin(wipeT * 9) * 0.04 * (1 - wipeT) : 0);
+      this.desiredFov = 55 + clamp((ride.vx - 14.5) * 0.5, -3.5, 7.0) + b * 5.4;
+      this.desiredRoll = -carve * 0.02 - (wipe ? Math.sin(wipeT * 9) * 0.03 * (1 - wipeT) : 0);
       this.groundClamp(this.desiredPos, ride, 1.35);
 
       if (snap) {
@@ -132,12 +134,15 @@ export class CameraRig {
         this.fov = this.desiredFov;
         this.roll = this.desiredRoll;
       } else {
-        const kp = wipe ? 3.2 : 6.4;
-        const kt = wipe ? 4.6 : 8.2;
+        const kp = wipe ? 3.2 : 5.6;
+        const kt = wipe ? 4.6 : 7.4;
         vec3.lerp(this.pos, this.pos, this.desiredPos, 1 - Math.exp(-kp * dt));
         vec3.lerp(this.target, this.target, this.desiredTarget, 1 - Math.exp(-kt * dt));
-        this.fov = damp(this.fov, this.desiredFov, wipe ? 2.2 : 3.6, dt);
-        this.roll = damp(this.roll, this.desiredRoll, 5.5, dt);
+        // Track the peel in x so the rider never drifts off the frame edge.
+        this.pos[0] = this.desiredPos[0];
+        this.target[0] = this.desiredTarget[0];
+        this.fov = damp(this.fov, this.desiredFov, wipe ? 2.2 : 3.4, dt);
+        this.roll = damp(this.roll, this.desiredRoll, 5.0, dt);
       }
     }
 
@@ -170,20 +175,29 @@ export class CameraRig {
     if (Math.abs(this.roll) > 1e-5) {
       mat4.rotateZ(this.view, this.view, this.roll);
     }
-    mat4.perspective(this.proj, (this.fov * Math.PI) / 180, Math.max(aspect, 0.2), 0.12, 5200);
+    // Keep a wide horizontal view on portrait phones by opening the vertical FOV.
+    let vfov = this.fov;
+    if (aspect < 1.3) {
+      const half = Math.tan((this.fov * Math.PI) / 360) * (1.3 / Math.max(0.35, aspect));
+      vfov = Math.min(86, (Math.atan(half) * 360) / Math.PI);
+    }
+    mat4.perspective(this.proj, (vfov * Math.PI) / 180, Math.max(aspect, 0.2), 0.12, 5200);
     mat4.multiply(this.viewProj, this.proj, this.view);
     mat4.invert(this.invViewProj, this.viewProj);
   }
 
   private groundClamp(pos: vec3, ride: Ride, clearance: number): void {
+    // Stay clear of the clean face if the lens ever swings over the trough line.
     const pCam = -pos[2] / WAVE.ZC;
-    if (pCam > -0.08 && pCam < 1.25) {
+    if (pCam > 0 && pCam < 1.02) {
       const dCam = pos[0] - ride.xb;
       const pc = clamp(pCam, 0, 1);
       const h = faceHeight(Math.max(0.5, dCam), pc);
       const minY = h + clearance;
       if (pos[1] < minY) pos[1] = minY;
     }
-    if (pos[1] < 1.2) pos[1] = 1.2;
+    if (pos[1] < 1.6) pos[1] = 1.6;
+    // Never move inside the whitewater heap toward the wave's crest.
+    if (pos[0] < ride.xb + 5.0 && pos[0] > ride.xb - 90 && pos[1] < 2.2) pos[1] = 2.2;
   }
 }

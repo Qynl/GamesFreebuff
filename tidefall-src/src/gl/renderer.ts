@@ -28,10 +28,12 @@ import { SprayFX } from '../game/particles';
 import { Ride } from '../game/physics';
 import { computeSurfer, drawSurfer } from '../game/surfer';
 import {
+  WAVE,
   buildHeapGeometry,
   buildWaveGeometry,
   WaveGeometry,
 } from '../game/wave';
+import { LOOKS, SceneLook } from '../game/waves';
 import { BOATS, buildBoatMesh, buildIslandMesh } from '../game/world';
 import { clamp, smoothstep } from '../game/noise';
 
@@ -55,6 +57,7 @@ interface FrameExtras {
   exposure: number;
   reducedMotion: boolean;
   extraBarrel?: number;
+  look?: SceneLook;
 }
 
 export class Renderer {
@@ -431,13 +434,24 @@ export class Renderer {
     this.heapIndexCount = geo.indexCount;
   }
 
+  /** Uploads the per-wave palette to a scene shader (declared in common.glsl). */
+  private applyLook(sh: Shader, look: SceneLook): void {
+    sh.v3a('uSunColor', look.sunColor)
+      .v3a('uZenith', look.zenith)
+      .v3a('uMidCool', look.midCool)
+      .v3a('uMidWarm', look.midWarm)
+      .v3a('uHorizonCool', look.horizonCool)
+      .v3a('uHorizonWarm', look.horizonWarm);
+  }
+
   render(ride: Ride, camera: CameraRig, fx: SprayFX, clock: number, extras: FrameExtras): void {
     const gl = this.gl;
     const w = this.width;
     const h = this.height;
     if (!w || !h || !this.resolve) return;
     const camPos = camera.pos;
-    const sunDir = SUN_DIR;
+    const look = extras.look ?? LOOKS.golden;
+    const sunDir = look.sunDir;
 
     // Dynamic wave geometry.
     this.uploadWave(buildWaveGeometry(ride.xb, ride.time), ride.xb, ride.time);
@@ -463,6 +477,7 @@ export class Renderer {
       .v3('uSunDir', sunDir[0], sunDir[1], sunDir[2])
       .f('uTime', clock)
       .v2('uRes', w, h);
+    this.applyLook(this.sky, look);
     gl.bindVertexArray(this.emptyVAO);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
 
@@ -475,6 +490,7 @@ export class Renderer {
       .v3('uCamPos', camPos[0], camPos[1], camPos[2])
       .v3('uSunDir', sunDir[0], sunDir[1], sunDir[2])
       .f('uTime', clock);
+    this.applyLook(this.ocean, look);
     gl.bindVertexArray(this.oceanVAO);
     gl.drawElements(gl.TRIANGLES, this.oceanCount, gl.UNSIGNED_SHORT, 0);
 
@@ -485,6 +501,7 @@ export class Renderer {
       .v3('uCamPos', camPos[0], camPos[1], camPos[2])
       .v3('uSunDir', sunDir[0], sunDir[1], sunDir[2])
       .f('uTime', clock);
+    this.applyLook(this.island, look);
     gl.bindVertexArray(this.islandVAO.vao);
     gl.drawElements(gl.TRIANGLES, this.islandVAO.count, gl.UNSIGNED_INT, 0);
 
@@ -493,7 +510,8 @@ export class Renderer {
       .use()
       .m4('uViewProj', camera.viewProj)
       .v3('uCamPos', camPos[0], camPos[1], camPos[2])
-      .v3('uSunDir', sunDir[0], sunDir[1], sunDir[2]);
+      .v3('uSunDir', sunDir[0], sunDir[1], sunDir[2])
+      .v3a('uSunColor', look.sunColor);
     const model = mat4.create();
     const nMat = mat3.create();
     for (const boat of BOATS) {
@@ -517,7 +535,9 @@ export class Renderer {
       .v3('uSunDir', sunDir[0], sunDir[1], sunDir[2])
       .f('uTime', ride.time)
       .f('uBarrel', barrelVisual)
-      .f('uBreakX', ride.xb);
+      .f('uBreakX', ride.xb)
+      .f('uCrestH', WAVE.H0);
+    this.applyLook(this.wave, look);
     gl.bindVertexArray(this.waveVAO);
     gl.drawElements(gl.TRIANGLES, this.waveIndexCount, gl.UNSIGNED_SHORT, 0);
     gl.bindVertexArray(this.heapVAO);
@@ -611,6 +631,8 @@ export class Renderer {
       flash: extras.flash,
       sunUV,
       rayStrength,
+      grade: look.grade,
+      sunColor: look.sunColor,
     });
     void danger;
     void wipe;

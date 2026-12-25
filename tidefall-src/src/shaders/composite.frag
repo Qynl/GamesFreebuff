@@ -11,6 +11,8 @@ uniform float uDanger;
 uniform float uWipe;
 uniform float uFlash;
 uniform float uAspect;
+uniform vec3 uGrade;
+uniform vec3 uSunColor;
 
 in vec2 vUv;
 out vec4 outColor;
@@ -70,10 +72,10 @@ void main() {
   col += bloom * 0.22;
 
   float rays = texture(uRays, uv).r;
-  col += vec3(1.0, 0.72, 0.44) * rays * 0.17 * (1.0 - 0.45 * uBarrel);
+  col += uSunColor * rays * 0.17 * (1.0 - 0.45 * uBarrel);
 
-  // Exposure and filmic grade.
-  col *= uExposure;
+  // Exposure, per-wave grade and filmic tone curve.
+  col *= uExposure * uGrade;
   col += vec3(0.20, 0.32, 0.36) * uFlash;
 
   float lum = dot(col, vec3(0.2126, 0.7152, 0.0722));

@@ -6,9 +6,8 @@ in vec3 vWorld;
 in vec3 vNormal;
 out vec4 outColor;
 
-const vec3 SUN = vec3(1.0, 0.68, 0.38);
-
 void main() {
+  vec3 SUN = uSunColor;
   vec3 sunDir = normalize(uSunDir);
   vec3 N = normalize(vNormal);
   if (!gl_FrontFacing) N = -N;
@@ -48,15 +47,12 @@ void main() {
   float back = pow(clamp(dot(-V, sunDir) * 0.5 + 0.5, 0.0, 1.0), 3.2);
   col += SUN * back * pow(1.0 - NoV, 2.4) * 0.52 * (0.30 + albedo * 2.6);
 
-  // Cool blue-teal aerial perspective, warmed only toward the sun's azimuth.
+  // Aerial perspective into the exact horizon colour behind the island.
   vec3 viewDir = normalize(vWorld - uCamPos);
-  float az = pow(max(dot(normalize(viewDir.xz + 1e-5), normalize(sunDir.xz + 1e-5)), 0.0), 2.0);
-  vec3 coolHaze = vec3(0.17, 0.34, 0.47);
-  vec3 warmHaze = vec3(0.72, 0.55, 0.40);
-  vec3 fogCol = mix(coolHaze, warmHaze, az * 0.45) * 0.56;
-  float fog = 1.0 - exp(-dist * 0.00024);
-  float mist = smoothstep(26.0, 0.0, height) * (1.0 - exp(-dist * 0.0011));
-  fog = clamp(fog + mist * 0.18, 0.0, 0.86);
+  vec3 fogCol = skyGradient(normalize(vec3(viewDir.x, 0.045, viewDir.z)), sunDir) * 0.80;
+  float fog = 1.0 - exp(-dist * 0.00030);
+  float mist = smoothstep(30.0, 0.0, height) * (1.0 - exp(-dist * 0.0012));
+  fog = clamp(fog + mist * 0.16, 0.0, 0.88);
   col = mix(col, fogCol, fog);
 
   outColor = vec4(max(col, 0.0), 1.0);

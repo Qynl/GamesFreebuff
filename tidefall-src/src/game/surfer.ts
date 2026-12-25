@@ -15,18 +15,20 @@ export interface SurferDraw {
   boardModel: mat4;
   shadowModel: mat4;
   parts: SurferPart[];
+  root: V3;
+  scale: number;
 }
 
 type V3 = [number, number, number];
 
 const COL = {
-  wetsuit: hexToLinear('#0f202b'),
-  wetsuitLight: hexToLinear('#1a3442'),
-  jersey: hexToLinear('#ff5a2c'),
-  jerseyDark: hexToLinear('#d9421f'),
-  skin: hexToLinear('#cf956c'),
-  hair: hexToLinear('#221812'),
-  glove: hexToLinear('#0a141a'),
+  wetsuit: hexToLinear('#132a37'),
+  wetsuitLight: hexToLinear('#21475a'),
+  jersey: hexToLinear('#ff6a35'),
+  jerseyDark: hexToLinear('#dd4722'),
+  skin: hexToLinear('#d69c70'),
+  hair: hexToLinear('#2a1d15'),
+  glove: hexToLinear('#0c181f'),
   stripe: hexToLinear('#7fe3d4'),
 };
 
@@ -139,8 +141,8 @@ export function computeSurfer(ride: Ride, _clock: number): SurferDraw {
     Fb[2] * lx + Nb[2] * ly + Rb[2] * lz,
   ];
 
-  // Pose parameters: deep athletic crouch, chest over the front knee.
-  const crouch = clamp(0.30 + barrel * 0.26 + (air ? 0.16 : 0) + Math.abs(carve) * 0.14 - clamp((ride.vx - 16) * 0.012, 0, 0.2), 0.16, 0.78);
+  // Pose parameters: athletic crouch, chest over the front knee, not a lunge.
+  const crouch = clamp(0.24 + barrel * 0.26 + (air ? 0.16 : 0) + Math.abs(carve) * 0.13 - clamp((ride.vx - 16) * 0.012, 0, 0.2), 0.14, 0.74);
   const tuck = barrel * 0.55;
   const top = 0.085;
 
@@ -150,7 +152,7 @@ export function computeSurfer(ride: Ride, _clock: number): SurferDraw {
   const frontAnkle = W(0.46, top + 0.20, -0.07);
   const backAnkle = W(-0.44, top + 0.20, 0.07);
 
-  const hipY = top + 0.98 - crouch * 0.30;
+  const hipY = top + 1.02 - crouch * 0.30;
   const hipShiftX = carve * 0.08 + tuck * 0.02 - 0.02;
   const hipShiftZ = 0.03 - carve * 0.10 + crouch * 0.06;
   const hip = W(hipShiftX, hipY, hipShiftZ);
@@ -161,7 +163,7 @@ export function computeSurfer(ride: Ride, _clock: number): SurferDraw {
 
   const shoulderCenter = add3(
     hip,
-    D(0.15 - tuck * 0.06 + carve * 0.06, 0.60 - crouch * 0.07 - tuck * 0.08, 0.05 - tuck * 0.02 - Math.abs(carve) * 0.03),
+    D(0.11 - tuck * 0.06 + carve * 0.06, 0.63 - crouch * 0.07 - tuck * 0.08, 0.05 - tuck * 0.02 - Math.abs(carve) * 0.03),
   );
   const chest = mix3(hip, shoulderCenter, 0.60);
 
@@ -231,7 +233,7 @@ export function computeSurfer(ride: Ride, _clock: number): SurferDraw {
     }
   }
 
-  return { boardModel, shadowModel, parts };
+  return { boardModel, shadowModel, parts, root, scale: 1.1 };
 }
 
 export function drawSurfer(
@@ -244,6 +246,14 @@ export function drawSurfer(
   draw: SurferDraw,
 ): void {
   const normalMat = mat3.create();
+  // Grow the rider a little about its feet so it reads clearly on a huge wave.
+  const grow = mat4.create();
+  if (draw.scale !== 1) {
+    mat4.translate(grow, grow, draw.root);
+    mat4.scale(grow, grow, [draw.scale, draw.scale, draw.scale]);
+    mat4.translate(grow, grow, [-draw.root[0], -draw.root[1], -draw.root[2]]);
+    mat4.multiply(draw.boardModel, grow, draw.boardModel);
+  }
   shader.f('uEmissive', 0.0).v3('uTint', 1, 1, 1);
   // Board.
   shader.m4('uModel', draw.boardModel);
@@ -256,8 +266,9 @@ export function drawSurfer(
   // Rider parts.
   gl.bindVertexArray(ellipsoidVAO);
   for (const p of draw.parts) {
-    shader.m4('uModel', p.model);
-    mat3.normalFromMat4(normalMat, p.model);
+    const model = draw.scale !== 1 ? mat4.multiply(mat4.create(), grow, p.model) : p.model;
+    shader.m4('uModel', model);
+    mat3.normalFromMat4(normalMat, model);
     shader.m3('uNormalMat', normalMat);
     shader.v3('uTint', p.tint[0], p.tint[1], p.tint[2]);
     shader.v3('uMat', p.mat[0], p.mat[1], p.mat[2]);

@@ -28,14 +28,30 @@ export interface RideResult {
   wipe: boolean;
 }
 
+/** How long the wipeout tumble lasts (seconds of simulation time). */
+export const WIPE_TIME = 1.35;
+
+/**
+ * One rider on one wave.
+ *
+ * While on the face the board glides toward the peel speed. W pushes ahead of
+ * the curl, S eases back into the pocket, dropping toward the trough (D) gains
+ * speed and climbing (A) trades speed for height. The wave is cleared when the
+ * rider travels `section` metres down the line to the channel.
+ */
 export class Ride {
   mode: 'ride' | 'air' | 'wipe' | 'done' = 'ride';
   time = 0;
+  /** World x of the break front this frame. */
   xb = breakXAt(0);
+  /** World x where this wave starts (break front at time 0). */
+  waveStartX = WAVE.XB0;
+  /** Metres from the wave start to the channel. */
+  section = 190;
   startX = 0;
   d: number = WAVE.D_START;
   p: number = WAVE.P_START;
-  vx = 15.6;
+  vx = 12.0;
   vp = 0;
   airY = 0;
   vy = 0;
@@ -72,10 +88,12 @@ export class Ride {
     this.isAttract = attract;
     this.mode = 'ride';
     this.time = 0;
+    this.waveStartX = WAVE.XB0;
+    this.section = 190;
     this.xb = breakXAt(0);
     this.d = attract ? WAVE.D_AHEAD : WAVE.D_START;
     this.p = attract ? 0.6 : WAVE.P_START;
-    this.vx = 15.8;
+    this.vx = peelSpeed(0);
     this.vp = 0;
     this.airY = 0;
     this.vy = 0;
@@ -101,14 +119,31 @@ export class Ride {
     this.bestAir = 0;
     this.distance = 0;
     this.events.length = 0;
-    this.xb = breakXAt(0);
     this.startX = this.xb + this.d;
+  }
+
+  /** Places the rider on the next wave of a session. */
+  startWave(startX: number, section: number): void {
+    this.reset(false);
+    this.waveStartX = startX;
+    this.section = section;
+    this.xb = startX;
+    this.startX = startX + this.d;
+  }
+
+  /** Metres travelled down the line on this wave. */
+  get progress(): number {
+    return Math.max(0, this.xb + this.d - this.waveStartX);
+  }
+
+  private syncBreak(): void {
+    this.xb = this.waveStartX + (breakXAt(this.time) - WAVE.XB0);
   }
 
   autoInput(targetD: number, targetP: number): RideInput {
     const peel = peelSpeed(this.time);
-    const wantVx = peel + clamp((targetD - this.d) * 0.62, -5.5, 6.5);
-    const pace = clamp((wantVx - this.vx) * 0.8, -1, 1);
+    const wantVx = peel + clamp((targetD - this.d) * 0.62, -5.5, 5.5);
+    const pace = clamp((wantVx - this.vx) * 0.9, -1, 1);
     const carve = clamp((targetP - this.p) * 5.8 - this.vp * 0.5, -1, 1);
     return { carve, pace, jump: false };
   }
@@ -117,7 +152,7 @@ export class Ride {
     if (this.mode === 'wipe' || this.mode === 'done') return;
     this.mode = 'wipe';
     this.wipeCause = cause;
-    this.wipeTimer = 1.75;
+    this.wipeTimer = WIPE_TIME;
     this.inAir = false;
     this.airY = 0;
     this.inBarrel = false;
@@ -133,14 +168,11 @@ export class Ride {
     this.mode = 'done';
     this.cleanExit = true;
     this.finished = true;
-    this.score += 300;
     this.inAir = false;
     this.airY = 0;
+    this.inBarrel = false;
+    this.barrel = 0;
     this.events.push({ type: 'exit' });
-  }
-
-  private prefer(finished: boolean): void {
-    this.finished = finished;
   }
 
   get inAir(): boolean {
@@ -155,13 +187,12 @@ export class Ride {
     if (this.mode === 'wipe') {
       this.wipeTimer -= dt;
       this.time += dt * 0.45;
-      this.xb = breakXAt(this.time);
+      this.syncBreak();
       this.d = Math.max(0.8, this.d - dt * 2.2);
       this.spin += this.wipeSpin * dt;
       this.vx = damp(this.vx, 4, 1.6, dt);
       if (this.wipeTimer <= 0 && !this.finished) {
         this.finished = true;
-        this.prefer(true);
       }
       return;
     }
@@ -169,7 +200,7 @@ export class Ride {
 
     this.time += dt;
     const peel = peelSpeed(this.time);
-    this.xb = breakXAt(this.time);
+    this.syncBreak();
 
     const carve = clamp(input.carve, -1, 1);
     const pace = clamp(input.pace, -1, 1);
@@ -189,7 +220,7 @@ export class Ride {
       this.d += (this.vx - peel) * dt;
       this.barrel = 0;
       this.inBarrel = false;
-      this.distance = Math.max(this.distance, this.xb + this.d - this.startX);
+      this.distance = Math.max(this.distance, this.progress);
       this.topSpeed = Math.max(this.topSpeed, this.vx * 3.6);
 
       if (this.airY <= 0 && this.vy < 0) {
@@ -226,14 +257,14 @@ export class Ride {
         this.startWipe('foam');
         return;
       }
-      if (this.d > WAVE.D_END) {
+      if (this.progress >= this.section) {
         this.finishClean();
       }
       return;
     }
 
     // ------------------------------------------------------------- on the face
-    if (input.jump && this.d > WAVE.D_WIPE + 1.2) {
+    if (input.jump && this.d > WAVE.D_WIPE + 1.4) {
       this.mode = 'air';
       this.vy = 8.9 + Math.max(0, this.vx - 14) * 0.05;
       this.airY = 0.02;
@@ -247,12 +278,13 @@ export class Ride {
       return;
     }
 
-    // Speed: gravity from dropping the face, drag toward trim speed, pump input.
-    const drag = (14.6 - this.vx) * 0.62;
-    const pump = pace > 0 ? pace * 8.0 : pace * 11.5;
-    const slope = -carve * 3.35;
-    const tuck = -0.25 * Math.abs(carve);
-    this.vx += (drag + pump + slope + tuck) * dt;
+    // Speed: the board glides toward the peel speed on its own, so a rider who
+    // does nothing holds the pocket. W pushes ahead of the curl, S eases back,
+    // dropping toward the trough (D) adds speed and climbing (A) trades it away.
+    const drag = (peel - this.vx) * 2.6;
+    const pump = pace > 0 ? pace * 11.5 : pace * 11.0;
+    const slope = -carve * 4.2;
+    this.vx += (drag + pump + slope) * dt;
     this.vx = clamp(this.vx, 7.2, 28.5);
 
     // Position across the face.
@@ -268,14 +300,14 @@ export class Ride {
 
     // Relative position to the peel.
     this.d += (this.vx - peel) * dt;
-    this.distance = Math.max(this.distance, this.xb + this.d - this.startX);
+    this.distance = Math.max(this.distance, this.progress);
     this.topSpeed = Math.max(this.topSpeed, this.vx * 3.6);
 
     if (this.d < WAVE.D_WIPE) {
       this.startWipe('foam');
       return;
     }
-    if (this.d > WAVE.D_END) {
+    if (this.progress >= this.section) {
       this.finishClean();
       return;
     }

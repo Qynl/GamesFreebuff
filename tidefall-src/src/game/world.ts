@@ -13,11 +13,11 @@ interface IslandSpec {
 
 const ISLANDS: IslandSpec[] = [
   {
-    cx: 400,
-    cz: -170,
-    rx: 250,
-    rz: 175,
-    peak: 134,
+    cx: 500,
+    cz: -760,
+    rx: 330,
+    rz: 210,
+    peak: 126,
     seed: 3.1,
     peaks: [
       [-0.38, -0.05, 0.34, 0.58],

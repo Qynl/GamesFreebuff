@@ -17,6 +17,8 @@ export interface PostParams {
   flash: number;
   sunUV: [number, number];
   rayStrength: number;
+  grade: [number, number, number];
+  sunColor: [number, number, number];
 }
 
 export class Post {
@@ -130,7 +132,9 @@ export class Post {
       .f('uDanger', params.danger)
       .f('uWipe', params.wipe)
       .f('uFlash', params.flash)
-      .f('uAspect', this.w / Math.max(1, this.h));
+      .f('uAspect', this.w / Math.max(1, this.h))
+      .v3a('uGrade', params.grade)
+      .v3a('uSunColor', params.sunColor);
     gl.bindVertexArray(this.emptyVAO);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
     gl.bindVertexArray(null);

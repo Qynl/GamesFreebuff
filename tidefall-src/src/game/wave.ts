@@ -22,7 +22,19 @@ export const WAVE = {
   PEEL_GAIN: 3.6,
   XB0: 60.0,
   D_AHEAD: 8.5,
-} as const;
+  /** Curl multiplier for the pitching lip (set per wave). */
+  CURL: 1.0,
+};
+
+/** Applies the physical shape of one wave. */
+export function setWaveShape(height: number, curl: number, peelBase: number, peelGain: number): void {
+  WAVE.H0 = height;
+  WAVE.CURL = curl;
+  WAVE.O_MAX = 18.5 * curl;
+  WAVE.D_MAX = 11.2 * curl;
+  WAVE.PEEL_BASE = peelBase;
+  WAVE.PEEL_GAIN = peelGain;
+}
 
 export type Vec3 = [number, number, number];
 
@@ -113,12 +125,19 @@ export interface WaveLocal {
 export function localProfile(d: number, v: number, time: number): WaveLocal {
   const h = crestHeight(d);
   if (v <= WAVE.V_FACE_END) {
-    const p = clamp(v / WAVE.V_FACE_END, 0, 1);
-    return { y: h * Math.pow(p, WAVE.FACE_P) + 0.08 * (1 - p), z: -WAVE.ZC * p };
+    const p = v / WAVE.V_FACE_END;
+    if (p < 0) {
+      // Extend the face just below the sea surface so the ocean plane cuts it
+      // with a clean waterline instead of a sharp ramp edge.
+      const pp = clamp(p, -0.12, 0);
+      return { y: 0.08 + 2.45 * pp, z: -WAVE.ZC * pp };
+    }
+    const pc = clamp(p, 0, 1);
+    return { y: h * Math.pow(pc, WAVE.FACE_P) + 0.08 * (1 - pc), z: -WAVE.ZC * pc };
   }
   const l = clamp((v - WAVE.V_FACE_END) / (1 - WAVE.V_FACE_END), 0, 1);
   const c = curlAt(d, time);
-  const size = clamp(h / WAVE.H0, 0.35, 1.06);
+  const size = clamp(h / Math.max(1, WAVE.H0), 0.35, 1.06);
   const wob = 1 + 0.06 * Math.sin(d * 0.27 + 1.2) + 0.035 * Math.sin(d * 0.61 - time * 0.6);
   const O = WAVE.O_MAX * c * size * wob;
   const D = WAVE.D_MAX * c * size * (1 + 0.055 * Math.sin(d * 0.23 + time * 0.7 + 2.0));
@@ -157,8 +176,10 @@ export function wavePoint(xb: number, d: number, v: number, time: number): Vec3 
 
 /** How enclosed the surfer is under the pitching lip (0..1). */
 export function barrelFactor(d: number, p: number): number {
-  const wd = smoothstep(22.5, 13.5, d) * smoothstep(1.9, 4.2, d);
-  const wp = smoothstep(0.36, 0.52, p) * (1 - smoothstep(0.92, 0.995, p));
+  // The tube only opens near the break (small d) and high on the face, so the
+  // rider has to climb with A and stay in the pocket with S to pull in.
+  const wd = smoothstep(20.5, 11.5, d) * smoothstep(1.5, 3.4, d);
+  const wp = smoothstep(0.57, 0.69, p) * (1 - smoothstep(0.90, 0.985, p));
   return clamp(wd * wp, 0, 1);
 }
 
@@ -199,10 +220,10 @@ export function buildWaveGeometry(xb: number, time: number): WaveGeometry {
       let zone: number;
       let param: number;
       if (j <= FACE_SEGS) {
-        const p = j / FACE_SEGS;
+        const p = -0.12 + (j / FACE_SEGS) * 1.12;
         v = p * WAVE.V_FACE_END;
         zone = 0;
-        param = p;
+        param = Math.max(0, p);
       } else {
         const l = (j - FACE_SEGS) / LIP_SEGS;
         v = WAVE.V_FACE_END + l * (1 - WAVE.V_FACE_END);
@@ -266,17 +287,19 @@ export function buildWaveGeometry(xb: number, time: number): WaveGeometry {
   return { positions, normals, infos, indices, vertexCount: count, indexCount: ptr };
 }
 
-const HEAP_D0 = -86;
-const HEAP_D1 = 4.6;
+const HEAP_D0 = -90;
+const HEAP_D1 = -3.6;
 const HEAP_ND = 96;
 const HEAP_NV = 26;
 
 export function heapPoint(xb: number, d: number, p: number, time: number): Vec3 {
   const pp = clamp(p, 0, 1);
-  const z = 6.0 - 29.0 * pp;
+  // Keep the heap on the wave itself (z <= ~3.8) and behind the break front so
+  // the channel-side camera always has a clear view of the face and the surfer.
+  const z = 3.8 - 26.0 * pp;
   const env = Math.pow(Math.max(0, Math.sin(pp * Math.PI)), 0.58);
   const back = smoothstep(HEAP_D0, HEAP_D0 + 42, d);
-  const front = 1 - smoothstep(0.8, 4.6, d);
+  const front = 1 - smoothstep(-9.5, -3.6, d);
   const rise = 0.12 + 0.88 * smoothstep(HEAP_D0 + 28, HEAP_D0 + 55, d);
   const amp = back * front * rise;
 
@@ -290,8 +313,8 @@ export function heapPoint(xb: number, d: number, p: number, time: number): Vec3 
   // Lift the leading face of the whitewater wall a little, and build the heap
   // up at the break so it hides the clean swell's upstream end.
   y += amp * env * 1.1;
-  y += amp * env * (1.0 - smoothstep(-1.5, 1.4, d)) * 10.0;
-  return [xb + d, y, z + (n2 - 0.5) * 1.6 * env];
+  y += amp * env * (1.0 - smoothstep(-8.5, -4.6, d)) * 10.0;
+  return [xb + d, y, z + (n2 - 0.5) * 1.2 * env];
 }
 
 export function buildHeapGeometry(xb: number, time: number): WaveGeometry {

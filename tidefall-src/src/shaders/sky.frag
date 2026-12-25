@@ -32,8 +32,8 @@ void main() {
     vec2 hp = (uCamPos.xz + dir.xz * tHigh) * 0.00019 + vec2(uTime * 0.0022, 0.0);
     float wisp = fbm4(vec2(hp.x * 1.2, hp.y * 3.4) + vec2(2.0, 7.0));
     wisp = smoothstep(0.52, 0.80, wisp) * smoothstep(0.06, 0.22, dir.y) * (1.0 - smoothstep(0.55, 0.9, dir.y));
-    vec3 wispCol = mix(vec3(0.70, 0.80, 0.92), vec3(1.20, 0.94, 0.70), 0.35 + 0.65 * pow(sd, 1.6));
-    col = mix(col, wispCol, wisp * 0.28);
+    vec3 wispCol = mix(vec3(0.62, 0.74, 0.88), uSunColor * 1.05 + vec3(0.12), 0.30 + 0.70 * pow(sd, 1.6));
+    col = mix(col, wispCol, wisp * 0.24);
   }
 
   // Low cumulus banks, built on a plane overhead.
@@ -45,37 +45,31 @@ void main() {
     float cfSun = cloudField(cp + vec2(0.050, 0.020)).x;
     float alt = dir.y;
     // Keep the lowest horizon clear so the sun and islands stay legible.
-    float band = smoothstep(0.11, 0.30, alt) * (1.0 - smoothstep(0.38, 0.62, alt));
-    float midBand = smoothstep(0.24, 0.41, alt) * (1.0 - smoothstep(0.58, 0.84, alt));
-    float billow = (fbm3(cp * 6.5 + cf.yz * 2.4) - 0.5) * 0.34;
-    float puff = (fbm3(cp * 19.0 + cf.yz * 3.1 + billow * 2.0) - 0.5) * 0.15;
+    float band = smoothstep(0.10, 0.28, alt) * (1.0 - smoothstep(0.36, 0.60, alt));
+    float midBand = smoothstep(0.22, 0.40, alt) * (1.0 - smoothstep(0.56, 0.84, alt));
+    float billow = (fbm3(cp * 6.5 + cf.yz * 2.4) - 0.5) * 0.36;
+    float puff = (fbm3(cp * 19.0 + cf.yz * 3.1 + billow * 2.0) - 0.5) * 0.18;
     float dens = cf.x + billow + puff + band * 0.085 + midBand * 0.03;
-    float cover = smoothstep(0.55, 0.68, dens) * max(band, midBand * 0.45);
-    // Low cloud dissolves into the warm horizon haze instead of ending on a line.
-    cover *= smoothstep(0.05, 0.25, alt);
+    float cover = smoothstep(0.555, 0.675, dens) * max(band, midBand * 0.42);
+    cover *= smoothstep(0.05, 0.24, alt);
 
     float thick = smoothstep(0.58, 0.84, dens);
-    float core = 1.0 - thick * 0.50;
-    // Directional shading: compare density toward the sun for sculpted puffs.
-    float light = clamp(0.46 + (dens - cfSun) * 6.0, 0.0, 1.0);
-    vec3 shadeCol = mix(vec3(0.11, 0.21, 0.41), vec3(0.36, 0.48, 0.66), core);
-    vec3 litCol = mix(vec3(0.93, 0.87, 0.79), vec3(1.06, 0.90, 0.72), pow(sd, 2.0));
-    // Silver lining where thin cloud sits near the sun.
-    float edge = smoothstep(0.525, 0.60, dens) * (1.0 - smoothstep(0.62, 0.74, dens));
-    vec3 cloudCol = mix(shadeCol, litCol, clamp(light * 0.84 + core * 0.16 + 0.10 * pow(sd, 2.0), 0.0, 1.0));
-    cloudCol += vec3(1.0, 0.68, 0.38) * edge * pow(sd, 4.0) * 0.40;
-    cloudCol *= 1.0 + pow(sd, 10.0) * 0.10;
-    // Low clouds get a cooler shaded belly so they read as volumes, not slabs.
-    cloudCol = mix(cloudCol, shadeCol * 0.82, (1.0 - smoothstep(0.12, 0.36, alt)) * 0.55);
-    col = mix(col, cloudCol, clamp(cover * 0.92, 0.0, 0.93));
+    float core = 1.0 - thick * 0.55;
+    float light = clamp(0.46 + (dens - cfSun) * 6.5, 0.0, 1.0);
+    // Cool blue-grey shadows, cream-lit tops warmed by the low sun.
+    vec3 shadeCol = mix(vec3(0.10, 0.18, 0.36), vec3(0.32, 0.42, 0.60), core);
+    vec3 warmLit = mix(vec3(0.98, 0.93, 0.86), uSunColor * 1.06 + vec3(0.16), 0.45 + 0.55 * pow(sd, 1.4));
+    float edge = smoothstep(0.53, 0.60, dens) * (1.0 - smoothstep(0.62, 0.74, dens));
+    vec3 cloudCol = mix(shadeCol, warmLit, clamp(light * 0.86 + core * 0.14 + 0.08 * pow(sd, 2.0), 0.0, 1.0));
+    cloudCol += uSunColor * edge * pow(sd, 4.0) * 0.34;
+    cloudCol = mix(cloudCol, shadeCol * 0.84, (1.0 - smoothstep(0.12, 0.34, alt)) * 0.50);
+    col = mix(col, cloudCol, clamp(cover * 0.92, 0.0, 0.92));
   }
 
-  // Sun disc, corona and wide warm scatter — kept soft so the tube opening
-  // reads as warm sky and cloud instead of a white glare card.
-  vec3 sunCol = vec3(1.0, 0.70, 0.40);
-  float disc = smoothstep(0.99970, 0.99990, sd);
-  col += sunCol * disc * 14.0;
-  col += sunCol * (pow(sd, 900.0) * 1.20 + pow(sd, 110.0) * 0.14 + pow(sd, 14.0) * 0.035);
+  // Sun disc, corona and wide warm scatter.
+  float disc = smoothstep(0.99972, 0.99990, sd);
+  col += uSunColor * disc * 15.0;
+  col += uSunColor * (pow(sd, 900.0) * 1.05 + pow(sd, 110.0) * 0.10 + pow(sd, 14.0) * 0.03);
 
   // Blend the lower rim into the horizon haze.
   float below = smoothstep(0.0, -0.08, dir.y);
