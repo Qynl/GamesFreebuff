@@ -8,21 +8,22 @@ import '@fontsource/manrope/latin-700.css';
 import '@fontsource/manrope/latin-800.css';
 import './style.css';
 
-import { Renderer } from './gl/renderer';
+import { Renderer, FreeDrawState } from './gl/renderer';
 import { AudioEngine } from './game/audio';
-import { CameraRig, CameraMode } from './game/camera';
+import { CameraRig, FreeView } from './game/camera';
 import { Input } from './game/input';
-import { clamp, smoothstep } from './game/noise';
+import { clamp } from './game/noise';
 import { SprayFX } from './game/particles';
-import { Ride, RideEvent, RideInput, WipeCause } from './game/physics';
+import { Ride, RideEvent, RideInput } from './game/physics';
+import { ExploreState, swellAt } from './game/explore';
+import { LOOKS, SceneLook, applyWaveShape, cloneLook, lerpLook } from './game/waves';
+import { BREAKS, HOME, SurfBreak, breakById, collideWorld, nearestBreak, regionLook } from './game/world';
 import { peelSpeed } from './game/wave';
-import { WaveConfig, applyWaveShape, waveConfig } from './game/waves';
 
-type AppState = 'boot' | 'title' | 'playing' | 'paused' | 'wiping' | 'intermission' | 'ended';
+type AppState = 'boot' | 'title' | 'explore' | 'riding' | 'wiping' | 'paused';
 
 const STEP = 1 / 120;
-const BEST_KEY = 'tidefall.best.v2';
-const MAX_LIVES = 3;
+const SAVE_KEY = 'tidefall.world.v1';
 
 const $ = <T extends HTMLElement>(id: string): T => {
   const el = document.getElementById(id);
@@ -41,216 +42,200 @@ const ui = {
   fatal: $<HTMLDivElement>('fatal'),
   title: $<HTMLElement>('title'),
   titleBest: $<HTMLElement>('title-best'),
-  btnDrop: $<HTMLButtonElement>('btn-drop'),
+  titleFound: $<HTMLElement>('title-found'),
+  btnStart: $<HTMLButtonElement>('btn-start'),
   btnHowto: $<HTMLButtonElement>('btn-howto'),
   btnSound: $<HTMLButtonElement>('btn-sound'),
   soundLabel: $<HTMLSpanElement>('sound-label'),
   btnPause: $<HTMLButtonElement>('btn-pause'),
   hud: $<HTMLDivElement>('hud'),
-  score: $<HTMLElement>('score'),
-  combo: $<HTMLElement>('combo'),
-  distance: $<HTMLElement>('distance'),
-  speed: $<HTMLElement>('speed'),
+  hudPlace: $<HTMLElement>('hud-place'),
+  scoreLabel: $<HTMLElement>('score-label'),
+  hudScore: $<HTMLElement>('hud-score'),
+  hudCombo: $<HTMLElement>('hud-combo'),
+  hudSub: $<HTMLElement>('hud-sub'),
+  compass: $<HTMLDivElement>('compass'),
+  compassTrack: $<HTMLDivElement>('compass-track'),
+  compassNorth: $<HTMLElement>('compass-north'),
+  compassName: $<HTMLElement>('compass-name'),
+  compassDist: $<HTMLElement>('compass-dist'),
+  compassState: $<HTMLElement>('compass-state'),
+  hudBarrel: $<HTMLDivElement>('hud-barrel'),
   barrelTime: $<HTMLElement>('barrel-time'),
-  hudHint: $<HTMLDivElement>('hud-hint'),
-  waveNum: $<HTMLElement>('wave-num'),
-  waveSize: $<HTMLElement>('wave-size'),
-  hudLives: $<HTMLElement>('hud-lives'),
-  waveProgress: $<HTMLElement>('wave-progress'),
   waveBanner: $<HTMLDivElement>('wave-banner'),
-  waveBannerTitle: $<HTMLElement>('wave-banner-title'),
-  waveBannerSub: $<HTMLElement>('wave-banner-sub'),
-  howto: $<HTMLDivElement>('howto'),
-  pause: $<HTMLDivElement>('pause'),
-  intermission: $<HTMLDivElement>('intermission'),
-  interKicker: $<HTMLElement>('inter-kicker'),
-  interTitle: $<HTMLElement>('inter-title'),
-  interNote: $<HTMLElement>('inter-note'),
-  interScore: $<HTMLElement>('inter-score'),
-  interTotal: $<HTMLElement>('inter-total'),
-  interBar: $<HTMLElement>('inter-bar'),
-  btnNext: $<HTMLButtonElement>('btn-next'),
-  results: $<HTMLDivElement>('results'),
-  resultsKicker: $<HTMLElement>('results-kicker'),
-  resultsTitle: $<HTMLElement>('results-title'),
-  resultsNote: $<HTMLElement>('results-note'),
-  resultsScore: $<HTMLElement>('results-score'),
-  resultsBest: $<HTMLElement>('results-best'),
-  resultsWaves: $<HTMLElement>('results-waves'),
-  resultsWaveBest: $<HTMLElement>('results-wave-best'),
-  resultsDistance: $<HTMLElement>('results-distance'),
-  resultsSpeed: $<HTMLElement>('results-speed'),
-  resultsBarrel: $<HTMLElement>('results-barrel'),
-  resultsAir: $<HTMLElement>('results-air'),
-  resultsCombo: $<HTMLElement>('results-combo'),
-  btnResume: $<HTMLButtonElement>('btn-resume'),
-  btnRestart: $<HTMLButtonElement>('btn-restart'),
-  btnQuit: $<HTMLButtonElement>('btn-quit'),
-  btnAgain: $<HTMLButtonElement>('btn-again'),
-  btnLeave: $<HTMLButtonElement>('btn-leave'),
+  wbTitle: $<HTMLElement>('wb-title'),
+  wbSub: $<HTMLElement>('wb-sub'),
+  runToast: $<HTMLDivElement>('run-toast'),
+  toastTitle: $<HTMLElement>('toast-title'),
+  toastSub: $<HTMLElement>('toast-sub'),
+  speedVal: $<HTMLElement>('speed-val'),
+  speedFill: $<HTMLElement>('speed-fill'),
+  boostFill: $<HTMLElement>('boost-fill'),
+  hudHint: $<HTMLDivElement>('hud-hint'),
   touch: $<HTMLDivElement>('touch'),
   stickZone: $<HTMLDivElement>('stick-zone'),
   stickKnob: $<HTMLDivElement>('stick-knob'),
-  airBtn: $<HTMLButtonElement>('btn-air'),
+  stickCaption: $<HTMLElement>('stick-caption'),
+  btnAir: $<HTMLButtonElement>('btn-air'),
+  airLabel: $<HTMLElement>('air-label'),
+  airKey: $<HTMLElement>('air-key'),
+  howto: $<HTMLDivElement>('howto'),
+  pause: $<HTMLDivElement>('pause'),
+  btnResume: $<HTMLButtonElement>('btn-resume'),
+  btnQuit: $<HTMLButtonElement>('btn-quit'),
 };
 
-// ---------------------------------------------------------------- runtime
+// ---------------------------------------------------------------- state
+interface SpotRt {
+  def: SurfBreak;
+  armed: boolean;
+  restUntil: number;
+}
+
 let renderer: Renderer;
-let ride: Ride;
 let camera: CameraRig;
 let fx: SprayFX;
 let input: Input;
-let audio: AudioEngine;
+let audio: AudioEngine | null = null;
+let ride: Ride;
+let explore: ExploreState;
+let spots: SpotRt[] = [];
+let activeSpot: SpotRt | null = null;
+
 let state: AppState = 'boot';
+let pausedFrom: AppState = 'title';
 let clock = 0;
+let titleT = 0;
+let flash = 0;
+let reducedMotion = false;
+let isCoarse = false;
+let coarseDevice = false;
+let muted = false;
+let shotMode = false;
+
+let aspect = 1;
 let lastTime = 0;
 let accumulator = 0;
-let flash = 0;
-let exposure = 0.98;
+let raf = 0;
+let pendingResize = true;
+let lastCssW = 0;
+let lastCssH = 0;
+let lastDpr = 0;
+let perfAccum = 0;
+let perfFrames = 0;
+
+let curLook: SceneLook = cloneLook(LOOKS.golden);
+let waveBannerUntil = 0;
+let barrelTipShown = false;
+let titleHintShown = false;
+
+// Session + saved progress
+const session = { total: 0, bestWave: 0, wavesCleared: 0, rides: 0 };
+let found = new Set<string>();
+let spotBest: Record<string, number> = {};
+
+// Toast + hint
+let toastUntil = 0;
+let toastVisible = false;
 let hintUntil = 0;
 let hintText = '';
 let hintKind = '';
 let hintPriority = 0;
-let muted = false;
-let reducedMotion = false;
-let isCoarse = false;
-let best = 0;
-let raf = 0;
-let pendingResize = true;
-let perfAccum = 0;
-let perfFrames = 0;
-let shotMode = false;
-let shotHud = false;
-const titleView = { targetD: 8.8, targetP: 0.6 };
 
-// Session state: one run is a set of waves. Each wave is ridden to the channel
-// (clean exit) or lost to the foam (one of three boards). The run ends when the
-// last board is gone.
-interface RunState {
-  wave: number;
-  lives: number;
-  banked: number;
-  wavesCleared: number;
-  distance: number;
-  topSpeed: number;
-  longestBarrel: number;
-  bestAir: number;
-  bestCombo: number;
-  bestWaveScore: number;
+const hudCache = new Map<string, string>();
+const pipEls = new Map<string, HTMLElement>();
+
+// ---------------------------------------------------------------- helpers
+function setText(key: string, el: HTMLElement, value: string): void {
+  if (hudCache.get(key) === value) return;
+  hudCache.set(key, value);
+  el.textContent = value;
 }
 
-function freshRun(): RunState {
-  return {
-    wave: 1,
-    lives: MAX_LIVES,
-    banked: 0,
-    wavesCleared: 0,
-    distance: 0,
-    topSpeed: 0,
-    longestBarrel: 0,
-    bestAir: 0,
-    bestCombo: 1,
-    bestWaveScore: 0,
-  };
-}
-
-let run: RunState = freshRun();
-let wave: WaveConfig = waveConfig(1);
-let intermissionNext = 2;
-let intermissionUntil = 0;
-let intermissionDuration = 2.6;
-let waveBannerUntil = 0;
-let barrelTipShown = false;
-
-const lifeEls: HTMLElement[] = [];
-for (let i = 0; i < MAX_LIVES; i++) {
-  const pip = document.createElement('i');
-  ui.hudLives.appendChild(pip);
-  lifeEls.push(pip);
-}
-
-function waveBonus(cfg: WaveConfig): number {
-  return 200 + 60 * (cfg.index - 1);
-}
-
-interface ShotConfig {
-  name: string;
-  camera: CameraMode;
-  targetD: number;
-  targetP: number;
-  t: number;
-  hud: boolean;
-  ui: boolean;
-  camOverride?: CameraMode;
-}
-
-function loadBest(): number {
-  try {
-    const v = Number(localStorage.getItem(BEST_KEY));
-    return Number.isFinite(v) && v > 0 ? v : 0;
-  } catch {
-    return 0;
-  }
-}
-
-function saveBest(v: number): void {
-  try {
-    localStorage.setItem(BEST_KEY, String(Math.round(v)));
-  } catch {
-    /* storage can be blocked; the run still counts */
-  }
-}
-
-function updateBestUI(): void {
-  if (best > 0) ui.titleBest.textContent = best.toLocaleString('en-US');
-  else ui.titleBest.textContent = '—';
-}
-
-function setText(el: HTMLElement, text: string): void {
-  if (el.textContent !== text) el.textContent = text;
-}
-
-function setState(next: AppState): void {
-  state = next;
-  app.dataset.state = next;
-}
-
-function setOverlay(el: HTMLElement, open: boolean, focusEl?: HTMLElement): void {
-  el.hidden = !open;
-  if (open && focusEl) {
-    window.setTimeout(() => focusEl.focus({ preventScroll: true }), 40);
-  }
+function setStyle(key: string, el: HTMLElement, prop: string, value: string): void {
+  const k = `${key}:${prop}`;
+  if (hudCache.get(k) === value) return;
+  hudCache.set(k, value);
+  el.style.setProperty(prop, value);
 }
 
 function showFatal(message: string): void {
-  ui.boot.classList.add('is-done');
   ui.fatal.hidden = false;
-  const p = ui.fatal.querySelector('p');
-  if (p && message) p.textContent = message;
+  ui.fatal.textContent = message;
+  ui.boot.classList.add('is-done');
+}
+
+function loadSave(): void {
+  try {
+    const raw = localStorage.getItem(SAVE_KEY);
+    if (!raw) return;
+    const data = JSON.parse(raw) as { bestWave?: number; found?: string[]; spotBest?: Record<string, number>; muted?: boolean };
+    session.bestWave = typeof data.bestWave === 'number' && data.bestWave > 0 ? data.bestWave : 0;
+    found = new Set(Array.isArray(data.found) ? data.found.filter((id) => !!breakById(id)) : []);
+    spotBest = data.spotBest && typeof data.spotBest === 'object' ? data.spotBest : {};
+    muted = !!data.muted;
+  } catch {
+    /* storage may be blocked: play without saved progress */
+  }
+}
+
+function saveProgress(): void {
+  try {
+    localStorage.setItem(SAVE_KEY, JSON.stringify({ bestWave: session.bestWave, found: [...found], spotBest, muted }));
+  } catch {
+    /* ignore */
+  }
 }
 
 function populateAudioUI(): void {
   ui.btnSound.setAttribute('aria-pressed', muted ? 'false' : 'true');
   ui.soundLabel.textContent = muted ? 'Sound off' : 'Sound on';
-  ui.btnSound.setAttribute('aria-label', muted ? 'Turn sound on' : 'Turn sound off');
+  ui.btnSound.classList.toggle('is-muted', muted);
 }
 
-async function toggleSound(): Promise<void> {
-  muted = !muted;
-  populateAudioUI();
-  audio?.setMuted(muted);
-  if (audio && !muted) {
-    await audio.unlock();
-    audio.setPaused(state === 'paused');
+function updateBestUI(): void {
+  ui.titleBest.textContent = session.bestWave > 0 ? session.bestWave.toLocaleString('en-US') : '—';
+  ui.titleFound.textContent = String(found.size);
+}
+
+function createCompassPips(): void {
+  for (const b of BREAKS) {
+    const pip = document.createElement('i');
+    pip.className = 'compass-pip';
+    pip.style.backgroundColor = b.accent;
+    pip.style.boxShadow = `0 0 12px ${b.accent}`;
+    pip.dataset.id = b.id;
+    ui.compassTrack.appendChild(pip);
+    pipEls.set(b.id, pip);
   }
 }
 
-// ------------------------------------------------------------- game flow
+function setOverlay(el: HTMLElement, show: boolean, focusEl?: HTMLElement): void {
+  el.hidden = !show;
+  if (show && focusEl) {
+    window.setTimeout(() => {
+      try {
+        focusEl.focus({ preventScroll: true });
+      } catch {
+        /* ignore */
+      }
+    }, 40);
+  } else if (!show) {
+    const a = document.activeElement as HTMLElement | null;
+    if (a && el.contains(a)) a.blur();
+  }
+}
+
+function hideAllOverlays(): void {
+  ui.howto.hidden = true;
+  ui.pause.hidden = true;
+}
 
 function clearHint(): void {
   hintText = '';
   hintKind = '';
   hintPriority = 0;
+  hintUntil = 0;
   ui.hudHint.className = 'hud-hint';
 }
 
@@ -262,219 +247,324 @@ function showTransientHint(text: string, kind: string, duration: number, priorit
   hintUntil = clock + duration;
 }
 
-function hideAllOverlays(): void {
-  ui.pause.hidden = true;
-  ui.results.hidden = true;
-  ui.howto.hidden = true;
-  ui.intermission.hidden = true;
+function showToast(title: string, sub: string, duration = 3.8): void {
+  ui.toastTitle.textContent = title;
+  ui.toastSub.textContent = sub;
+  ui.runToast.classList.add('is-visible');
+  toastVisible = true;
+  toastUntil = clock + duration;
 }
 
-/** Puts the rider on wave `n` and starts riding it. */
-function startWave(n: number, restartMusic = false): void {
-  wave = waveConfig(n);
-  run.wave = n;
-  applyWaveShape(wave);
-  ride.startWave(wave.startX, wave.section);
+function clearToast(): void {
+  toastVisible = false;
+  toastUntil = 0;
+  ui.runToast.classList.remove('is-visible');
+}
+
+function updateModeUI(): void {
+  const riding = app.dataset.mode === 'ride';
+  ui.airLabel.textContent = riding ? 'Air' : 'Boost';
+  ui.stickCaption.textContent = riding ? 'Carve · Pace' : 'Ride · Steer';
+}
+
+function camFree(): FreeView {
+  return {
+    x: explore.x,
+    y: explore.y,
+    z: explore.z,
+    heading: explore.heading,
+    speed: Math.abs(explore.speed),
+    boostK: explore.boostK,
+    steer: explore.steer,
+  };
+}
+
+function drawFree(): FreeDrawState {
+  return {
+    x: explore.x,
+    y: explore.y,
+    z: explore.z,
+    heading: explore.heading,
+    pitch: explore.pitch,
+    roll: explore.roll,
+    lean: explore.steer,
+    speedK: clamp(Math.abs(explore.speed) / 32, 0, 1),
+  };
+}
+
+// ---------------------------------------------------------------- flow
+function goTitle(): void {
+  hideAllOverlays();
+  state = 'title';
+  pausedFrom = 'title';
+  app.dataset.state = 'title';
+  app.dataset.mode = 'explore';
+  input.enabled = false;
+  input.clear();
+  activeSpot = null;
+  waveBannerUntil = 0;
+  barrelTipShown = false;
+  titleHintShown = false;
+  clearHint();
+  clearToast();
+  explore.reset(false);
+  explore.x = 165;
+  explore.z = 182;
+  explore.heading = HOME.heading;
+  explore.speed = 8.5;
+  explore.steer = 0;
+  explore.boost = 1;
+  explore.boostTime = 0;
+  explore.boostK = 0;
+  explore.y = swellAt(explore.x, explore.z, clock).y;
+  explore.pitch = 0;
+  explore.roll = 0;
+  titleT = 0;
   fx.clear();
   fx.resetRng();
-  accumulator = 0;
-  lastTime = performance.now();
-  camera.trauma = 0;
-  camera.mode = 'chase';
-  flash = Math.max(flash, 0.2);
-  setState('playing');
+  fx.zOffset = 0;
+  curLook = regionLook(explore.x, explore.z);
+  if (audio) {
+    audio.setPaused(false);
+    audio.setScene('title');
+    audio.setMuted(muted);
+  }
+  ui.btnPause.hidden = true;
+  updateBestUI();
+  updateModeUI();
+  camera.update(1 / 60, ride, 'title', clock, aspect, reducedMotion, true, 0, camFree());
+}
+
+function startGame(): void {
+  hideAllOverlays();
+  session.total = 0;
+  session.wavesCleared = 0;
+  session.rides = 0;
+  state = 'explore';
+  pausedFrom = 'explore';
+  app.dataset.state = 'explore';
+  app.dataset.mode = 'explore';
+  explore.reset(true);
+  explore.y = swellAt(explore.x, explore.z, clock).y;
+  for (const rt of spots) {
+    rt.armed = true;
+    rt.restUntil = 0;
+  }
+  activeSpot = null;
+  waveBannerUntil = 0;
+  clearHint();
+  clearToast();
+  fx.clear();
+  fx.resetRng();
+  fx.zOffset = 0;
+  curLook = regionLook(explore.x, explore.z);
   input.enabled = true;
   input.clear();
   ui.btnPause.hidden = false;
   if (audio) {
+    void audio.unlock().catch(() => undefined);
     audio.setPaused(false);
-    audio.setScene('playing', { restartMusic });
+    audio.setScene('playing', { restartMusic: true });
     audio.setMuted(muted);
   }
-  clearHint();
-  hintText = isCoarse
-    ? 'Drag to carve. Push up to race, pull back to slow. Air button to jump.'
-    : 'A/D carve · W push down the line · S ease back · Space air';
-  hintKind = 'intro';
-  hintPriority = 1;
-  hintUntil = clock + 4.8;
-  ui.waveBannerTitle.textContent = `Wave ${n}`;
-  ui.waveBannerSub.textContent = `${wave.height} m swell · ${wave.name} · ${wave.section} m to the channel`;
-  waveBannerUntil = clock + 2.9;
-  (document.activeElement as HTMLElement | null)?.blur?.();
+  showTransientHint(
+    isCoarse ? 'Push up to ride · drag to steer · Boost to fly' : 'W to ride · A/D steer · Space boost',
+    '',
+    5.0,
+    1,
+  );
+  updateModeUI();
+  updateHud();
+  camera.update(1 / 60, ride, 'explore', clock, aspect, reducedMotion, true, 0, camFree());
   canvas.focus({ preventScroll: true });
-  // Snap the camera to the new wave so the cut never lags behind the rider.
-  const aspect = renderer.width / Math.max(1, renderer.height);
-  camera.update(1 / 60, ride, 'chase', clock, aspect, true, true);
-}
-
-function startRun(): void {
-  if (state === 'wiping') return;
-  hideAllOverlays();
-  void audio?.unlock();
-  run = freshRun();
-  barrelTipShown = false;
-  fx.clear();
-  fx.resetRng();
-  flash = 0.35;
-  startWave(1, true);
-  updateBestUI();
 }
 
 function pauseGame(): void {
-  if (state !== 'playing') return;
-  setState('paused');
+  if (state !== 'explore' && state !== 'riding' && state !== 'wiping') return;
+  pausedFrom = state;
+  state = 'paused';
+  app.dataset.state = 'paused';
   input.enabled = false;
   input.clear();
-  audio.setPaused(true);
+  if (audio) audio.setPaused(true);
   setOverlay(ui.pause, true, ui.btnResume);
 }
 
 function resumeGame(): void {
   if (state !== 'paused') return;
   setOverlay(ui.pause, false);
-  if (ui.howto.hidden === false) setOverlay(ui.howto, false);
-  void audio.unlock();
-  audio.setPaused(false);
-  setState('playing');
+  state = pausedFrom;
+  app.dataset.state = state;
   input.enabled = true;
   input.clear();
-  accumulator = 0;
+  if (audio) audio.setPaused(false);
   lastTime = performance.now();
+  accumulator = 0;
   canvas.focus({ preventScroll: true });
 }
 
-function goTitle(): void {
-  hideAllOverlays();
-  audio?.setPaused(false);
-  audio?.setScene('title');
-  run = freshRun();
-  barrelTipShown = false;
-  wave = waveConfig(1);
-  applyWaveShape(wave);
-  ride.reset(true);
+// ---------------------------------------------------------------- spots
+function discoverSpot(rt: SpotRt): void {
+  if (found.has(rt.def.id)) return;
+  found.add(rt.def.id);
+  saveProgress();
+  updateBestUI();
+  showToast('New break found', `${rt.def.name} · ${rt.def.kind}`);
+  if (audio) audio.event({ type: 'exit' });
+}
+
+function startSpotWave(rt: SpotRt): void {
+  const b = rt.def;
+  if (!found.has(b.id)) discoverSpot(rt);
+  activeSpot = rt;
+  applyWaveShape(b);
+  ride.startWave(b.x, b.section);
   fx.clear();
   fx.resetRng();
-  accumulator = 0;
-  camera.trauma = 0;
-  setState('title');
-  input.enabled = false;
+  fx.zOffset = 0;
+  rt.armed = false;
+  rt.restUntil = clock + 7;
+  state = 'riding';
+  pausedFrom = 'riding';
+  app.dataset.state = 'riding';
+  app.dataset.mode = 'ride';
+  curLook = LOOKS[b.lookName];
+  flash = Math.max(flash, 0.35);
+  waveBannerUntil = clock + 3.0;
+  ui.wbTitle.textContent = b.name;
+  ui.wbSub.textContent = b.kind;
+  barrelTipShown = false;
+  session.rides++;
+  input.enabled = true;
   input.clear();
-  ui.btnPause.hidden = true;
-  clearHint();
-  waveBannerUntil = 0;
-  updateBestUI();
+  ui.btnPause.hidden = false;
+  if (audio) {
+    audio.setScene('playing');
+    audio.setMuted(muted);
+  }
+  showTransientHint(
+    isCoarse ? 'Drop in! Drag to carve · Air to jump' : 'Drop in! A/D carve · W push · S ease back · Space air',
+    'good',
+    4.2,
+    1,
+  );
+  updateModeUI();
   updateHud();
   canvas.focus({ preventScroll: true });
 }
 
-const CLEAN_LINES = ['Clean line.', 'Made the channel.', 'Untouched.'];
-const WIPE_LINES: Record<WipeCause, string[]> = {
-  foam: ['The foam took you.', 'Caught by the whitewater.', 'Washed out.'],
-  landing: ['Bad landing.', 'Lost it on the drop.', 'Off the board.'],
-  lip: ['The lip got you.', 'Over the falls.', 'Thrown by the lip.'],
-};
-
-/** Banks the finished wave and either moves to the next wave or ends the run. */
-function endWave(clean: boolean): void {
-  if (state !== 'playing' && state !== 'wiping') return;
+function endSpotWave(clean: boolean): void {
+  const rt = activeSpot;
+  if (!rt) return;
+  const b = rt.def;
   const res = ride.getResult();
-  const bonus = clean ? waveBonus(wave) : 0;
-  run.banked += res.score + bonus;
-  run.distance += res.distance;
-  run.topSpeed = Math.max(run.topSpeed, res.topSpeed);
-  run.longestBarrel = Math.max(run.longestBarrel, res.longestBarrel);
-  run.bestAir = Math.max(run.bestAir, res.bestAir);
-  run.bestCombo = Math.max(run.bestCombo, res.bestCombo);
-  run.bestWaveScore = Math.max(run.bestWaveScore, res.score + bonus);
-  if (clean) run.wavesCleared++;
-  else run.lives = Math.max(0, run.lives - 1);
-  input.enabled = false;
-  input.clear();
-  clearHint();
-  ui.btnPause.hidden = true;
-  waveBannerUntil = 0;
-
-  if (run.lives <= 0) {
-    showResults();
-    return;
-  }
-
-  intermissionNext = run.wave + 1;
-  const nextCfg = waveConfig(intermissionNext);
-  intermissionDuration = clean ? 2.4 : 2.9;
-  intermissionUntil = clock + intermissionDuration;
-  const pick = clean ? run.wave : run.wave * 3 + run.lives;
-  const wipeLines = WIPE_LINES[res.wipeCause ?? 'foam'];
-  ui.interKicker.textContent = clean ? `Wave ${wave.index} cleared · +${bonus}` : `Wipeout · wave ${wave.index}`;
-  ui.interTitle.textContent = clean ? CLEAN_LINES[pick % CLEAN_LINES.length] : wipeLines[pick % wipeLines.length];
-  ui.interNote.textContent = clean
-    ? `Next up: Wave ${intermissionNext} — ${nextCfg.height} m, ${nextCfg.name.toLowerCase()}. ${nextCfg.section} m to the channel.`
-    : `${run.lives} ${run.lives === 1 ? 'board' : 'boards'} left. Next up: Wave ${intermissionNext} — ${nextCfg.height} m, ${nextCfg.name.toLowerCase()}.`;
-  ui.interScore.textContent = clean
-    ? `+${bonus.toLocaleString('en-US')} wave bonus`
-    : `+${res.score.toLocaleString('en-US')} on the wave`;
-  ui.interTotal.textContent = `Total ${run.banked.toLocaleString('en-US')}`;
-  ui.interBar.style.width = '0%';
-  setState('intermission');
-  setOverlay(ui.intermission, true, ui.btnNext);
-  if (audio) {
-    audio.setScene('title');
-    audio.setMuted(muted);
-  }
-  updateHud();
-}
-
-function advanceWave(): void {
-  if (state !== 'intermission') return;
-  setOverlay(ui.intermission, false);
-  startWave(intermissionNext, false);
-}
-
-function showResults(): void {
-  if (state === 'ended') return;
-  const score = run.banked;
-  const newBest = score > best;
-  if (newBest) {
-    best = score;
-    saveBest(best);
-  }
+  const bonus = clean ? 150 + Math.round(b.section * 0.8) : 0;
+  const gained = res.score + bonus;
+  session.total += gained;
+  if (clean) session.wavesCleared++;
+  const newBest = gained > session.bestWave;
+  if (newBest) session.bestWave = gained;
+  spotBest[b.id] = Math.max(spotBest[b.id] ?? 0, gained);
+  saveProgress();
   updateBestUI();
-  ui.resultsKicker.textContent = `Session over · ${run.wave} ${run.wave === 1 ? 'wave' : 'waves'}`;
-  ui.resultsTitle.textContent =
-    run.wavesCleared >= 3 ? 'A session to remember.' : run.wavesCleared >= 1 ? 'The ocean wins this one.' : 'Washed out.';
-  ui.resultsNote.textContent = `You rode ${run.wave} ${run.wave === 1 ? 'wave' : 'waves'} and made the channel ${run.wavesCleared} ${run.wavesCleared === 1 ? 'time' : 'times'}. Paddle back out — the next set comes in bigger and faster.`;
-  ui.resultsScore.textContent = score.toLocaleString('en-US');
-  ui.resultsBest.hidden = !(newBest && score > 0);
-  ui.resultsWaves.textContent = `${run.wavesCleared} of ${run.wave}`;
-  ui.resultsWaveBest.textContent = run.bestWaveScore.toLocaleString('en-US');
-  ui.resultsDistance.textContent = `${run.distance.toLocaleString('en-US')} m`;
-  ui.resultsSpeed.textContent = `${Math.round(run.topSpeed)} km/h`;
-  ui.resultsBarrel.textContent = `${run.longestBarrel.toFixed(1)} s`;
-  ui.resultsAir.textContent = `${run.bestAir.toFixed(1)} s`;
-  ui.resultsCombo.textContent = `×${run.bestCombo.toFixed(1)}`;
-  setState('ended');
-  input.enabled = false;
+
+  const wipeLine =
+    res.wipeCause === 'lip' ? 'Over the falls.' : res.wipeCause === 'landing' ? 'Bad landing.' : 'The foam took you.';
+  if (newBest && gained > 0) {
+    showToast('New best wave', `+${gained.toLocaleString('en-US')} pts at ${b.name}`);
+  } else if (clean) {
+    showToast('Clean exit', `${b.name} · +${bonus} channel bonus · ${gained.toLocaleString('en-US')} pts`);
+  } else {
+    showToast('Wipeout', `${wipeLine} ${b.name} · ${gained.toLocaleString('en-US')} pts`);
+  }
+
+  // Back out into the channel beside the break.
+  activeSpot = null;
+  const back = { x: ride.xb + 13, z: b.z + 16 };
+  const col = collideWorld(back.x, back.z);
+  explore.x = col.x;
+  explore.z = col.z;
+  explore.heading = 0;
+  explore.speed = 9;
+  explore.steer = 0;
+  explore.boost = Math.max(explore.boost, 0.7);
+  explore.boostTime = 0;
+  explore.boostK = 0;
+  explore.y = swellAt(explore.x, explore.z, clock).y;
+  explore.pitch = 0;
+  explore.roll = 0;
+  rt.armed = false;
+  rt.restUntil = clock + 7;
+  fx.clear();
+  fx.resetRng();
+  fx.zOffset = 0;
+  state = 'explore';
+  pausedFrom = 'explore';
+  app.dataset.state = 'explore';
+  app.dataset.mode = 'explore';
+  waveBannerUntil = 0;
+  input.enabled = true;
   input.clear();
-  ui.btnPause.hidden = true;
   if (audio) {
-    audio.setScene('ended');
+    audio.setScene('playing');
     audio.setMuted(muted);
   }
-  setOverlay(ui.results, true, ui.btnAgain);
+  showTransientHint('Sail back to the coral buoy for the next set', '', 4.4, 1);
+  updateModeUI();
   updateHud();
 }
 
-function restartRun(): void {
-  hideAllOverlays();
-  startRun();
+// ---------------------------------------------------------------- simulation
+function stepTitle(dt: number, t: number): void {
+  titleT += dt;
+  let carve = Math.sin(titleT * 0.33) * 0.42 + Math.sin(titleT * 0.11) * 0.2;
+  const dx = HOME.x + 10 - explore.x;
+  const dz = HOME.z + 22 - explore.z;
+  if (Math.hypot(dx, dz) > 85) {
+    let diff = Math.atan2(dz, dx) - explore.heading;
+    while (diff > Math.PI) diff -= Math.PI * 2;
+    while (diff < -Math.PI) diff += Math.PI * 2;
+    carve = clamp(-diff * 1.8, -1, 1) + Math.sin(titleT * 0.5) * 0.18;
+  }
+  const inp: RideInput = { carve, pace: 0.26, jump: false };
+  explore.update(dt, inp, t);
+  const fxD = Math.cos(explore.heading);
+  const fzD = Math.sin(explore.heading);
+  fx.emitWake(explore.x, explore.y, explore.z, fxD, fzD, Math.abs(explore.speed), dt, explore.boostK);
+  fx.update(dt);
 }
 
-// ------------------------------------------------------------- simulation
+function stepExplore(dt: number, inp: RideInput): void {
+  explore.update(dt, inp, clock);
+  const fxD = Math.cos(explore.heading);
+  const fzD = Math.sin(explore.heading);
+  fx.emitWake(explore.x, explore.y, explore.z, fxD, fzD, Math.abs(explore.speed), dt, explore.boostK);
+  fx.update(dt);
 
-function applyEvent(ev: RideEvent): void {
+  for (const rt of spots) {
+    const b = rt.def;
+    const dPeak = Math.hypot(explore.x - b.x, explore.z - b.z);
+    if (!found.has(b.id) && dPeak < b.zoneR + 75) discoverSpot(rt);
+    if (!rt.armed && clock >= rt.restUntil) {
+      const dzx = explore.x - b.zoneX;
+      const dzz = explore.z - b.zoneZ;
+      if (Math.hypot(dzx, dzz) > b.zoneR + 24) rt.armed = true;
+    }
+  }
+  for (const rt of spots) {
+    if (!rt.armed) continue;
+    const b = rt.def;
+    const dx = explore.x - b.zoneX;
+    const dz = explore.z - b.zoneZ;
+    if (dx * dx + dz * dz < b.zoneR * b.zoneR) {
+      startSpotWave(rt);
+      break;
+    }
+  }
+}
+
+function applyRideEvent(ev: RideEvent): void {
   if (audio) audio.event(ev);
-  if (ride.isAttract) return;
   switch (ev.type) {
     case 'jump':
       fx.burstJump(ride);
@@ -492,17 +582,21 @@ function applyEvent(ev: RideEvent): void {
     }
     case 'barrel-enter':
       camera.addTrauma(0.1);
-      if (!barrelTipShown && run.wave === 1) {
+      if (!barrelTipShown) {
         barrelTipShown = true;
-        showTransientHint('In the barrel — tap A to hold your line', 'good', 2.4, 1);
+        showTransientHint('In the barrel — tap A to hold your line', 'good', 2.6, 1);
       }
+      break;
+    case 'barrel-exit':
       break;
     case 'wipe':
       camera.addTrauma(0.95);
-      flash = 0.85;
+      flash = Math.max(flash, 0.85);
       fx.burstWipe(ride);
-      if (state === 'playing') {
-        setState('wiping');
+      if (state === 'riding') {
+        state = 'wiping';
+        pausedFrom = 'wiping';
+        app.dataset.state = 'wiping';
         input.enabled = false;
         input.clear();
         clearHint();
@@ -525,124 +619,126 @@ function emitContinuous(dt: number, carveInput: number): void {
   fx.emitRail(ride, dt, ride.mode === 'ride' ? carveInput : 0);
 }
 
-function stepSim(dt: number, inp: RideInput): void {
+function stepRide(dt: number, inp: RideInput): void {
   ride.events.length = 0;
   ride.update(dt, inp);
-  for (const ev of ride.events) applyEvent(ev);
+  for (const ev of ride.events) applyRideEvent(ev);
   emitContinuous(dt, inp.carve);
   fx.update(dt);
 }
 
-function attractInput(): RideInput {
-  const targetP = titleView.targetP + Math.sin(clock * 0.33) * 0.045;
-  return ride.autoInput(titleView.targetD, targetP);
-}
-
-function stepTitle(dt: number): void {
-  ride.isAttract = true;
-  stepSim(dt, attractInput());
-  if (ride.mode !== 'ride' || ride.finished || ride.d < 5.5 || ride.d > 60) {
-    // Attract mode should never end: quietly put the rider back in the pocket.
-    ride.reset(true);
-    ride.d = titleView.targetD;
-    ride.p = titleView.targetP;
-    fx.clear();
-    fx.resetRng();
-    accumulator = 0;
-  }
-}
-
 // ---------------------------------------------------------------- HUD
+function updateCompass(): void {
+  const hDeg = (explore.heading * 180) / Math.PI;
+  const placePip = (el: HTMLElement, rel: number): void => {
+    el.style.left = `${(50 + (rel / 78) * 50).toFixed(1)}%`;
+    el.style.opacity = Math.abs(rel) > 82 ? '0' : '1';
+  };
+  const relOf = (deg: number): number => {
+    let d = deg - hDeg;
+    while (d > 180) d -= 360;
+    while (d < -180) d += 360;
+    return d;
+  };
+  placePip(ui.compassNorth, relOf(-90));
 
-const hudCache = {
-  score: '',
-  combo: '',
-  dist: '',
-  speed: '',
-  barrel: '',
-  wave: '',
-  size: '',
-  lives: -1,
-  banner: '',
-  hintClass: 'hud-hint',
-  hintText: '',
-};
+  let nearest = spots[0];
+  let nearestD = Infinity;
+  for (const rt of spots) {
+    const b = rt.def;
+    const dx = b.zoneX - explore.x;
+    const dz = b.zoneZ - explore.z;
+    const d = Math.hypot(dx, dz);
+    if (d < nearestD) {
+      nearestD = d;
+      nearest = rt;
+    }
+    const pip = pipEls.get(b.id);
+    if (!pip) continue;
+    placePip(pip, relOf((Math.atan2(dz, dx) * 180) / Math.PI));
+    pip.classList.toggle('is-near', rt === nearest);
+    pip.classList.toggle('is-resting', !rt.armed);
+  }
+
+  const nb = nearest.def;
+  const distPeak = Math.hypot(nb.x - explore.x, nb.z - explore.z);
+  const distTxt = distPeak >= 1000 ? `${(distPeak / 1000).toFixed(1)} km` : `${Math.max(0, Math.round(distPeak / 10) * 10)} m`;
+  const st = nearest.armed ? (nearestD < nb.zoneR + 30 ? 'Drop in' : 'Ready') : clock < nearest.restUntil ? 'Reforming' : 'Resting';
+  setText('cmpName', ui.compassName, nb.name);
+  setText('cmpDist', ui.compassDist, distTxt);
+  setText('cmpState', ui.compassState, st);
+  setStyle('cmpStateColor', ui.compassState, 'color', nearest.armed ? nb.accent : 'rgba(243,240,228,0.55)');
+}
 
 function updateHud(): void {
-  const riding = state === 'playing' || state === 'wiping' || state === 'paused';
-  const shown = run.banked + (riding ? Math.round(ride.score) : 0);
-  const score = shown.toLocaleString('en-US');
-  if (score !== hudCache.score) {
-    hudCache.score = score;
-    setText(ui.score, score);
-  }
-  const combo = `×${ride.combo.toFixed(1)}`;
-  if (combo !== hudCache.combo) {
-    hudCache.combo = combo;
-    setText(ui.combo, combo);
-    ui.combo.classList.toggle('is-hot', ride.combo > 2.0);
-  }
-  const remain = Math.max(0, Math.ceil(wave.section - ride.progress));
-  const dist = String(remain);
-  if (dist !== hudCache.dist) {
-    hudCache.dist = dist;
-    setText(ui.distance, dist);
-  }
-  const speed = String(Math.round(ride.vx * 3.6));
-  if (speed !== hudCache.speed) {
-    hudCache.speed = speed;
-    setText(ui.speed, speed);
-  }
-  const speedPct = clamp((ride.vx * 3.6) / 102, 0, 1) * 100;
-  app.style.setProperty('--speed', `${speedPct.toFixed(1)}%`);
-  const trimPct = (1 - (ride.p - 0.03) / 0.935) * 100;
-  app.style.setProperty('--trim', `${clamp(trimPct, 0, 100).toFixed(1)}%`);
-  const progPct = clamp(ride.progress / wave.section, 0, 1) * 100;
-  ui.waveProgress.style.width = `${progPct.toFixed(1)}%`;
+  if (state === 'title' || state === 'boot') return;
+  const mode = app.dataset.mode;
+  const riding = mode === 'ride' && !!activeSpot;
 
-  const wv = String(run.wave);
-  if (wv !== hudCache.wave) {
-    hudCache.wave = wv;
-    setText(ui.waveNum, wv);
+  setText('label', ui.scoreLabel, riding ? 'Wave score' : 'Session');
+  setText('score', ui.hudScore, (riding ? Math.round(ride.score) : session.total).toLocaleString('en-US'));
+  setText('combo', ui.hudCombo, riding ? `×${ride.combo.toFixed(1)}` : '');
+  setText(
+    'sub',
+    ui.hudSub,
+    riding
+      ? activeSpot!.def.kind
+      : session.bestWave > 0
+        ? `Best wave ${session.bestWave.toLocaleString('en-US')}`
+        : 'No waves ridden yet',
+  );
+  setText('place', ui.hudPlace, riding ? activeSpot!.def.name : 'Blackreach Archipelago');
+
+  const kmh = riding ? Math.round(ride.vx * 3.6) : Math.round(Math.abs(explore.speed) * 3.6);
+  setText('speed', ui.speedVal, String(kmh));
+  const speedFrac = riding ? clamp(ride.vx / 28.5, 0, 1) : clamp(Math.abs(explore.speed) / 42, 0, 1);
+  setStyle('speedFill', ui.speedFill, 'width', `${(speedFrac * 100).toFixed(1)}%`);
+  if (!riding) {
+    setStyle('boostFill', ui.boostFill, 'width', `${Math.round(clamp(explore.boost, 0, 1) * 100)}%`);
+    const charge = String(Math.round(clamp(explore.boost, 0, 1) * 40) / 40);
+    setStyle('charge', ui.btnAir, '--charge', charge);
   }
-  const size = String(wave.height);
-  if (size !== hudCache.size) {
-    hudCache.size = size;
-    setText(ui.waveSize, size);
+
+  const barrelOn = riding && ride.inBarrel && state === 'riding';
+  if (hudCache.get('barrelOn') !== String(barrelOn)) {
+    hudCache.set('barrelOn', String(barrelOn));
+    app.classList.toggle('is-barrel', barrelOn);
   }
-  if (run.lives !== hudCache.lives) {
-    hudCache.lives = run.lives;
-    for (let i = 0; i < lifeEls.length; i++) lifeEls[i].classList.toggle('is-lost', i >= run.lives);
-  }
-  const bannerOn = state === 'playing' && clock < waveBannerUntil;
-  const bannerCls = bannerOn ? ' is-visible' : '';
-  if (bannerCls !== hudCache.banner) {
-    hudCache.banner = bannerCls;
-    ui.waveBanner.className = `wave-banner${bannerCls}`;
+  if (barrelOn) setText('barrelTime', ui.barrelTime, ride.currentBarrel.toFixed(1));
+  setStyle('lensBarrel', app, '--barrel', (barrelOn ? clamp(0.55 + ride.barrel * 0.45, 0, 1) : 0).toFixed(2));
+  setStyle('lensDanger', app, '--danger', (riding ? clamp((7.4 - ride.d) / 4.4, 0, 1) : 0).toFixed(2));
+
+  const bannerOn = riding && clock < waveBannerUntil;
+  if (hudCache.get('bannerOn') !== String(bannerOn)) {
+    hudCache.set('bannerOn', String(bannerOn));
+    ui.waveBanner.classList.toggle('is-visible', bannerOn);
     app.classList.toggle('is-banner', bannerOn);
   }
-  if (state === 'intermission') {
-    const t = clamp(1 - (intermissionUntil - clock) / Math.max(0.1, intermissionDuration), 0, 1);
-    ui.interBar.style.width = `${(t * 100).toFixed(1)}%`;
+
+  if (toastVisible && clock >= toastUntil) {
+    toastVisible = false;
+    ui.runToast.classList.remove('is-visible');
   }
 
-  const barrelVis = ride.inBarrel ? ride.barrel : 0;
-  app.classList.toggle('is-barrel', ride.inBarrel && state === 'playing');
-  app.style.setProperty('--barrel', clamp(barrelVis, 0, 1).toFixed(3));
-  const dangerVis = state === 'playing' || state === 'wiping' ? smoothstep(6.6, 3.0, ride.d) : 0;
-  app.style.setProperty('--danger', clamp(dangerVis, 0, 1).toFixed(3));
-  if (ride.inBarrel) {
-    const bt = ride.currentBarrel.toFixed(1);
-    if (bt !== hudCache.barrel) {
-      hudCache.barrel = bt;
-      setText(ui.barrelTime, bt);
-    }
-  }
+  if (mode === 'explore') updateCompass();
 
-  // Hint priority: danger > racing ahead > timed messages.
+  // Hint priority: danger > racing ahead > form notice > timed messages.
   let text = '';
   let kind = '';
-  if (state === 'playing') {
+  if (state === 'explore' && mode === 'explore') {
+    let nearRest = false;
+    for (const rt of spots) {
+      const d = Math.hypot(explore.x - rt.def.zoneX, explore.z - rt.def.zoneZ);
+      if (d < rt.def.zoneR + 55 && !rt.armed) nearRest = true;
+    }
+    if (clock < hintUntil && hintText) {
+      text = hintText;
+      kind = hintKind;
+    } else if (nearRest) {
+      text = 'Next set is forming — swing wide and come back';
+      kind = '';
+    }
+  } else if (riding) {
     if (ride.d < 6.9) {
       text = isCoarse ? 'Foam behind you — push up now!' : 'Foam behind you — push with W';
       kind = ride.d < 4.4 ? 'danger' : 'warn';
@@ -651,41 +747,87 @@ function updateHud(): void {
       kind = 'warn';
     } else if (clock < hintUntil && hintText) {
       text = hintText;
-      kind = hintKind === 'intro' ? '' : hintKind;
+      kind = hintKind;
     }
   }
   if (clock >= hintUntil) hintText = '';
-  const cls = `hud-hint${text ? ' is-visible' : ''}${kind && kind !== 'intro' ? ` is-${kind}` : ''}`;
-  if (cls !== hudCache.hintClass) {
-    hudCache.hintClass = cls;
-    ui.hudHint.className = cls;
+  const hintCls = `hud-hint${text ? ' is-visible' : ''}${kind ? ` is-${kind}` : ''}`;
+  if (hudCache.get('hintCls') !== hintCls) {
+    hudCache.set('hintCls', hintCls);
+    ui.hudHint.className = hintCls;
   }
-  if (text !== hudCache.hintText) {
-    hudCache.hintText = text;
-    ui.hudHint.textContent = text;
-  }
+  setText('hintText', ui.hudHint, text);
 }
 
-// ------------------------------------------------------------- shot mode
+// ---------------------------------------------------------------- render
+function renderWorld(flashAmt: number): void {
+  const visual = state === 'paused' ? pausedFrom : state;
+  if ((visual === 'riding' || visual === 'wiping') && activeSpot) {
+    const b = activeSpot.def;
+    renderer.render(ride, camera, fx, clock, {
+      flash: flashAmt,
+      exposure: visual === 'wiping' ? 0.92 : 0.98,
+      reducedMotion,
+      extraBarrel: visual === 'wiping' ? 0.2 : 0,
+      look: curLook,
+      rideWave: true,
+      waveZ: b.z,
+      ambient: null,
+      free: null,
+    });
+    return;
+  }
+  // Title / explore (and paused from them): free rider on the open sea.
+  const nb = nearestBreak(explore.x, explore.z);
+  applyWaveShape(nb);
+  const camDist = Math.hypot(camera.pos[0] - nb.x, camera.pos[2] - nb.z);
+  const ambient = camDist < 1500 ? { xb: nb.x + 8, time: clock, z: nb.z, crestH: nb.height } : null;
+  renderer.render(ride, camera, fx, clock, {
+    flash: flashAmt,
+    exposure: 0.98,
+    reducedMotion,
+    look: curLook,
+    rideWave: false,
+    ambient,
+    free: drawFree(),
+  });
+}
+
+// ---------------------------------------------------------------- shot mode (dev)
+interface ShotConfig {
+  name: string;
+  spotId: string;
+  t: number;
+  targetD: number;
+  targetP: number;
+  hud: boolean;
+  ui: boolean;
+  wipe: boolean;
+}
 
 function parseShot(): ShotConfig | null {
   const q = new URLSearchParams(window.location.search);
   const name = q.get('shot');
   if (!name) return null;
-  const presets: Record<string, ShotConfig> = {
-    title: { name: 'title', camera: 'title', targetD: 8.8, targetP: 0.6, t: 6.4, hud: false, ui: true },
-    signature: { name: 'signature', camera: 'title', targetD: 8.8, targetP: 0.6, t: 6.8, hud: false, ui: false },
-    face: { name: 'face', camera: 'chase', targetD: 26, targetP: 0.52, t: 5.6, hud: false, ui: false },
-    barrel: { name: 'barrel', camera: 'chase', targetD: 8.4, targetP: 0.68, t: 8.6, hud: false, ui: false },
-    hud: { name: 'hud', camera: 'chase', targetD: 8.4, targetP: 0.68, t: 8.6, hud: true, ui: false },
-    wipeout: { name: 'wipeout', camera: 'chase', targetD: 4.4, targetP: 0.5, t: 4.2, hud: false, ui: false },
+  const presets: Record<string, Omit<ShotConfig, 'name' | 'spotId'>> = {
+    title: { t: 0, targetD: 13, targetP: 0.54, hud: false, ui: true, wipe: false },
+    hero: { t: 0, targetD: 13, targetP: 0.54, hud: false, ui: false, wipe: false },
+    explore: { t: 0, targetD: 13, targetP: 0.54, hud: true, ui: false, wipe: false },
+    spot: { t: 0, targetD: 13, targetP: 0.54, hud: true, ui: false, wipe: false },
+    ride: { t: 5.2, targetD: 14, targetP: 0.58, hud: true, ui: false, wipe: false },
+    hud: { t: 8.6, targetD: 8.4, targetP: 0.68, hud: true, ui: false, wipe: false },
+    barrel: { t: 8.6, targetD: 8.4, targetP: 0.68, hud: false, ui: false, wipe: false },
+    face: { t: 5.6, targetD: 26, targetP: 0.52, hud: false, ui: false, wipe: false },
+    wipeout: { t: 4.2, targetD: 4.4, targetP: 0.5, hud: false, ui: false, wipe: true },
   };
-  const base = presets[name] ?? presets.signature;
-  const cfg: ShotConfig = { ...base, name };
+  const base = presets[name] ?? presets.title;
+  const cfg: ShotConfig = { ...base, name, spotId: q.get('at') ?? 'blackreach' };
   const t = parseFloat(q.get('t') ?? '');
   if (Number.isFinite(t) && t >= 0 && t < 80) cfg.t = t;
-  const cam = q.get('cam');
-  if (cam === 'title' || cam === 'chase') cfg.camOverride = cam;
+  const d = parseFloat(q.get('d') ?? '');
+  if (Number.isFinite(d) && d > 2 && d < 60) cfg.targetD = d;
+  const p = parseFloat(q.get('p') ?? '');
+  if (Number.isFinite(p) && p > 0.05 && p < 0.95) cfg.targetP = p;
   if (q.get('hud') === '1') cfg.hud = true;
   if (q.get('hud') === '0') cfg.hud = false;
   if (q.get('ui') === '1') cfg.ui = true;
@@ -695,64 +837,113 @@ function parseShot(): ShotConfig | null {
 
 function setupShot(cfg: ShotConfig): void {
   shotMode = true;
-  shotHud = cfg.hud;
   app.classList.add('is-shot');
   if (cfg.hud) app.classList.add('with-hud');
   if (cfg.ui) app.classList.add('with-ui');
   ui.boot.classList.add('is-done');
   ui.btnSound.style.display = cfg.hud || cfg.ui ? '' : 'none';
   ui.btnPause.hidden = true;
+  fx.clear();
+  fx.resetRng();
+  fx.zOffset = 0;
+  input.enabled = false;
+  const b = breakById(cfg.spotId) ?? BREAKS[0];
 
-  wave = waveConfig(1);
-  applyWaveShape(wave);
-  ride.reset(false);
-  ride.isAttract = false;
+  if (cfg.name === 'title' || cfg.name === 'hero') {
+    state = 'title';
+    app.dataset.state = 'title';
+    app.dataset.mode = 'explore';
+    explore.reset(false);
+    explore.x = 165;
+    explore.z = 182;
+    explore.heading = HOME.heading;
+    explore.speed = 9;
+    explore.steer = 0.1;
+    titleT = 0;
+    const t0 = clock;
+    for (let i = 0; i < 60 * 4.5; i++) {
+      stepTitle(1 / 60, t0 + i / 60);
+    }
+    clock = t0 + 4.5;
+    curLook = regionLook(explore.x, explore.z);
+    for (let i = 0; i < 120; i++) camera.update(1 / 60, ride, 'title', clock - 2 + i / 60, aspect, false, false, 0, camFree());
+    camera.update(1 / 60, ride, 'title', clock, aspect, false, true, 0, camFree());
+    updateModeUI();
+    renderWorld(0);
+    return;
+  }
+
+  if (cfg.name === 'explore' || cfg.name === 'spot') {
+    state = 'explore';
+    pausedFrom = 'explore';
+    app.dataset.state = 'explore';
+    app.dataset.mode = 'explore';
+    explore.reset();
+    if (cfg.name === 'spot') {
+      explore.x = b.x - 82;
+      explore.z = b.z + 134;
+      explore.heading = Math.atan2(b.z + 18 - explore.z, b.x + 34 - explore.x);
+      explore.speed = 11;
+      explore.steer = -0.2;
+    }
+    const steps = Math.round((cfg.name === 'spot' ? 1.2 : 2.0) * 120);
+    for (let i = 0; i < steps; i++) {
+      explore.update(1 / 120, { carve: cfg.name === 'spot' ? -0.12 : 0.1, pace: 1, jump: false }, clock + i / 120);
+    }
+    explore.y = swellAt(explore.x, explore.z, clock).y;
+    const fxD = Math.cos(explore.heading);
+    const fzD = Math.sin(explore.heading);
+    for (let i = 0; i < 36; i++) {
+      const k = 1 - i / 36;
+      fx.emitWake(explore.x - fxD * explore.speed * k * 0.9, explore.y, explore.z - fzD * explore.speed * k * 0.9, fxD, fzD, Math.abs(explore.speed), 1 / 36, explore.boostK);
+      fx.update(1 / 36);
+    }
+    curLook = regionLook(explore.x, explore.z);
+    camera.update(1 / 60, ride, 'explore', clock, aspect, false, false, 0, camFree());
+    for (let i = 0; i < 100; i++) camera.update(1 / 60, ride, 'explore', clock + i / 60, aspect, false, false, 0, camFree());
+    camera.update(1 / 60, ride, 'explore', clock + 2, aspect, false, true, 0, camFree());
+    updateModeUI();
+    updateHud();
+    renderWorld(0);
+    return;
+  }
+
+  // Wave-riding shots.
+  state = 'riding';
+  pausedFrom = 'riding';
+  app.dataset.state = 'riding';
+  app.dataset.mode = 'ride';
+  activeSpot = spots.find((s) => s.def.id === b.id) ?? spots[0];
+  applyWaveShape(b);
+  ride.startWave(b.x, b.section);
   ride.d = cfg.targetD;
   ride.p = cfg.targetP;
   ride.vx = peelSpeed(0) + 1.0;
   ride.vp = 0;
   ride.startX = ride.xb + ride.d;
-  fx.clear();
-  fx.resetRng();
-
-  const isWipe = cfg.name === 'wipeout';
+  clock = 4.2 + cfg.t;
   const steps = Math.round(cfg.t * 120);
   for (let i = 0; i < steps; i++) {
     const inp = ride.autoInput(cfg.targetD, cfg.targetP);
-    if (isWipe) {
+    if (cfg.wipe) {
       inp.pace = -1.0;
       inp.carve = clamp((cfg.targetP - ride.p) * 3, -1, 1);
     }
     ride.events.length = 0;
     ride.update(1 / 120, inp);
-    if (isWipe && ride.mode === 'wipe') {
-      // Keep the wipe pose frozen for the shot.
-      ride.wipeTimer = Math.max(ride.wipeTimer, 0.85);
-    }
+    if (cfg.wipe && ride.mode === 'wipe') ride.wipeTimer = Math.max(ride.wipeTimer, 0.85);
     ride.events.length = 0;
     emitContinuous(1 / 120, inp.carve);
     fx.update(1 / 120);
-    if (!isWipe && (ride.mode === 'wipe' || ride.finished)) break;
+    if (!cfg.wipe && (ride.mode === 'wipe' || ride.finished)) break;
   }
-  clock = 4.2 + cfg.t;
-  const camMode = cfg.camOverride ?? cfg.camera;
-  const aspect = renderer.width / Math.max(1, renderer.height);
-  for (let i = 0; i < 90; i++) {
-    camera.update(1 / 60, ride, camMode, clock - (90 - i) / 60, aspect, false, false);
-  }
-  camera.update(1 / 60, ride, camMode, clock, aspect, false, true);
-  exposure = 0.98;
-  if (cfg.hud) updateHudForced();
-}
-
-function updateHudForced(): void {
-  // HUD shot: refresh labels immediately without running the live state machine.
-  const save = state;
-  state = 'playing';
-  app.dataset.state = 'playing';
-  app.classList.add('is-shot', 'with-hud');
+  curLook = LOOKS[b.lookName];
+  waveBannerUntil = 0;
+  updateModeUI();
   updateHud();
-  state = save;
+  for (let i = 0; i < 90; i++) camera.update(1 / 60, ride, 'chase', clock - (90 - i) / 60, aspect, false, false, b.z);
+  camera.update(1 / 60, ride, 'chase', clock, aspect, false, true, b.z);
+  renderWorld(0);
 }
 
 function exitShotToLive(): void {
@@ -764,56 +955,62 @@ function exitShotToLive(): void {
   ui.boot.classList.add('is-done');
   lastTime = performance.now();
   accumulator = 0;
-  raf = requestAnimationFrame(frame);
 }
 
-// ------------------------------------------------------------------ loop
-
+// ---------------------------------------------------------------- loop
 function maybeResize(): void {
   const w = window.innerWidth;
   const h = window.innerHeight;
   if (!w || !h) return;
-  // Small windows (embedded previews, phones in landscape) fall back to touch-style UI.
   const narrow = w < 720;
-  if (narrow !== isCoarse && !shotMode) {
-    isCoarse = narrow || window.matchMedia('(pointer: coarse)').matches || (navigator.maxTouchPoints ?? 0) > 0;
-    app.dataset.touch = isCoarse ? '1' : '0';
-    pendingResize = true;
-  }
-  const dpr = window.devicePixelRatio || 1;
-  const changed = renderer.resize(w, h, dpr);
-  if (changed || pendingResize) {
-    pendingResize = false;
-    if (shotMode) {
-      const aspect = renderer.width / Math.max(1, renderer.height);
-      camera.update(1 / 60, ride, camera.mode, clock, aspect, false, true);
+  if ((narrow && !isCoarse) || (!narrow && isCoarse && !coarseDevice)) {
+    if (!shotMode) {
+      isCoarse = narrow || coarseDevice;
+      app.dataset.touch = isCoarse ? '1' : '0';
+      pendingResize = true;
     }
   }
+  const dpr = window.devicePixelRatio || 1;
+  if (!pendingResize && w === lastCssW && h === lastCssH && dpr === lastDpr) return;
+  lastCssW = w;
+  lastCssH = h;
+  lastDpr = dpr;
+  pendingResize = false;
+  renderer.resize(w, h, dpr);
+  renderer.post.resize(renderer.width, renderer.height);
+  aspect = renderer.width / Math.max(1, renderer.height);
+}
+
+function tickRideFrame(dt: number, inp: RideInput): void {
+  camera.update(dt, ride, 'chase', clock, aspect, reducedMotion, false, activeSpot ? activeSpot.def.z : 0);
+  if (audio) audio.update(dt, ride, state === 'riding' ? inp.carve : 0);
+  updateHud();
+  renderWorld(0);
 }
 
 function frame(now: number): void {
   raf = requestAnimationFrame(frame);
-  maybeResize();
-  let dt = (now - lastTime) / 1000;
-  const rawDt = dt;
+  const dt = Math.min(0.1, Math.max(0.001, (now - lastTime) / 1000));
   lastTime = now;
-  if (!Number.isFinite(dt)) dt = 0;
-  dt = Math.min(dt, 0.05);
   clock += dt;
-  flash *= Math.exp(-dt * 5.5);
-  if (flash < 0.002) flash = 0;
-  const aspect = renderer.width / Math.max(1, renderer.height);
+  flash = Math.max(0, flash - dt * 2.4);
 
-  // Drop internal render resolution when the frame rate sags, and recover it
-  // when there is headroom. Keeps weaker GPUs playable without changing CSS.
-  if (!shotMode) {
-    perfAccum += Math.min(rawDt, 0.25);
+  if (shotMode) {
+    // Fixed framing for dev screenshots: keep the canvas and camera as set up.
+    renderWorld(0);
+    return;
+  }
+  maybeResize();
+
+  // Dynamic resolution scaling to hold frame rate on slower GPUs.
+  if (state !== 'title' && state !== 'paused') {
+    perfAccum += Math.min(dt, 0.25);
     perfFrames++;
     if (perfAccum >= 1.5 && perfFrames >= 6) {
       const fps = perfFrames / perfAccum;
       const cur = renderer.dynamicScale;
       let next = cur;
-      if (fps < 28) next = Math.max(0.62, cur - 0.10);
+      if (fps < 28) next = Math.max(0.62, cur - 0.1);
       else if (fps > 54) next = Math.min(1, cur + 0.06);
       if (Math.abs(next - cur) > 0.001) {
         renderer.dynamicScale = next;
@@ -824,104 +1021,115 @@ function frame(now: number): void {
     }
   }
 
-  if (shotMode) {
-    renderer.render(ride, camera, fx, clock, {
-      flash: 0,
-      exposure,
-      reducedMotion: true,
-      look: wave.look,
-    });
-    return;
-  }
-
   if (state === 'title') {
     accumulator += dt;
     let guard = 0;
     while (accumulator >= STEP && guard++ < 6) {
-      stepTitle(STEP);
+      stepTitle(STEP, clock);
       accumulator -= STEP;
     }
     if (accumulator > STEP * 6) accumulator = 0;
-    camera.update(dt, ride, 'title', clock, aspect, reducedMotion, false);
-    audio?.update(dt, ride, 0);
-    renderer.render(ride, camera, fx, clock, { flash, exposure: 0.98, reducedMotion, look: wave.look });
+    curLook = lerpLook(curLook, regionLook(explore.x, explore.z), 1 - Math.exp(-0.9 * dt));
+    camera.update(dt, ride, 'title', clock, aspect, reducedMotion, false, 0, camFree());
+    ride.vx = 8 + Math.abs(explore.speed) * 0.5;
+    if (audio) audio.update(dt, ride, 0);
+    renderWorld(0);
     return;
   }
 
-  if (state === 'intermission') {
-    camera.update(dt, ride, 'title', clock, aspect, reducedMotion, false);
-    fx.update(dt);
-    renderer.render(ride, camera, fx, clock, { flash: 0, exposure: 0.98, reducedMotion, look: wave.look });
-    updateHud();
-    if (clock >= intermissionUntil) advanceWave();
+  if (state === 'paused') {
+    renderWorld(0);
     return;
   }
 
-  if (state === 'paused' || state === 'ended') {
-    camera.update(dt, ride, 'chase', clock, aspect, reducedMotion, false);
-    renderer.render(ride, camera, fx, clock, { flash: 0, exposure: 0.98, reducedMotion, look: wave.look });
+  if (state === 'explore') {
+    const inp = input.sample(dt, clock);
+    if (input.consumePause()) {
+      pauseGame();
+      renderWorld(0);
+      return;
+    }
+    if (inp.jump) {
+      if (explore.triggerBoost()) {
+        camera.addTrauma(0.16);
+        if (audio) audio.event({ type: 'jump' });
+      }
+    }
+    accumulator += dt;
+    let guard = 0;
+    while (accumulator >= STEP && guard++ < 8) {
+      stepExplore(STEP, inp);
+      accumulator -= STEP;
+      if (state !== 'explore') break;
+    }
+    if (accumulator > STEP * 8) accumulator = 0;
+    curLook = lerpLook(curLook, regionLook(explore.x, explore.z), 1 - Math.exp(-0.8 * dt));
+    if (state === 'explore') {
+      camera.update(dt, ride, 'explore', clock, aspect, reducedMotion, false, 0, camFree());
+      ride.vx = 8 + Math.abs(explore.speed) * 0.5;
+      if (audio) audio.update(dt, ride, clamp(explore.steer * 0.28, -0.3, 0.3));
+      updateHud();
+      renderWorld(0);
+      return;
+    }
+    // A set picked the rider up inside the step loop: switch straight to the wave camera.
+    tickRideFrame(dt, input.sample(dt, clock));
     return;
   }
 
-  // Playing or wiping.
-  if (state === 'playing' && input.consumePause()) {
+  // Riding or wiping.
+  const inp: RideInput = state === 'riding' ? input.sample(dt, clock) : { carve: 0, pace: 0, jump: false };
+  if (state === 'riding' && input.consumePause()) {
     pauseGame();
+    renderWorld(0);
+    return;
   }
-  const inp: RideInput =
-    state === 'playing' ? input.sample(dt, clock) : { carve: 0, pace: 0, jump: false };
   accumulator += dt * (state === 'wiping' ? 0.5 : 1.0);
   let guard = 0;
-  while (accumulator >= STEP && guard++ < 6) {
-    stepSim(STEP, inp);
+  while (accumulator >= STEP && guard++ < 8) {
+    stepRide(STEP, inp);
     accumulator -= STEP;
-    if ((state as AppState) === 'ended' || (state as AppState) === 'intermission') break;
-    if ((state === 'wiping' || state === 'playing') && ride.finished) break;
+    if ((state === 'riding' || state === 'wiping') && ride.finished) break;
   }
-  if (accumulator > STEP * 6) accumulator = 0;
-  camera.update(dt, ride, 'chase', clock, aspect, reducedMotion, false);
-  audio?.update(dt, ride, state === 'playing' ? inp.carve : 0);
-  updateHud();
-  renderer.render(ride, camera, fx, clock, {
-    flash,
-    exposure: state === 'wiping' ? 0.92 : 0.98,
-    reducedMotion,
-    extraBarrel: state === 'wiping' ? 0.2 : 0,
-    look: wave.look,
-  });
-  if (state === 'wiping' && ride.finished) {
-    endWave(false);
-  } else if (state === 'playing' && ride.finished) {
-    endWave(true);
+  if (accumulator > STEP * 8) accumulator = 0;
+  if ((state === 'riding' || state === 'wiping') && ride.finished) {
+    endSpotWave(state === 'riding');
+    accumulator = 0;
+    camera.update(dt, ride, 'explore', clock, aspect, reducedMotion, false, 0, camFree());
+    if (audio) audio.update(dt, ride, 0);
+    updateHud();
+    renderWorld(0);
+    return;
   }
+  tickRideFrame(dt, inp);
 }
 
 // ------------------------------------------------------------ init & events
-
 function bindUI(): void {
-  ui.btnDrop.addEventListener('click', () => startRun());
+  ui.btnStart.addEventListener('click', () => startGame());
   ui.btnHowto.addEventListener('click', () => {
     setOverlay(ui.howto, true, (ui.howto.querySelector('.btn-primary') as HTMLElement | null) ?? undefined);
   });
   ui.howto.querySelectorAll<HTMLElement>('[data-close="howto"]').forEach((el) => {
     el.addEventListener('click', () => {
       setOverlay(ui.howto, false);
-      ui.btnDrop.focus({ preventScroll: true });
+      if (state === 'title') ui.btnStart.focus({ preventScroll: true });
     });
   });
-  ui.btnSound.addEventListener('click', () => void toggleSound());
+  ui.btnSound.addEventListener('click', () => {
+    muted = !muted;
+    populateAudioUI();
+    saveProgress();
+    if (audio) {
+      audio.setMuted(muted);
+      if (!muted) void audio.unlock().catch(() => undefined);
+    }
+  });
   ui.btnPause.addEventListener('click', () => pauseGame());
   ui.btnResume.addEventListener('click', () => resumeGame());
-  ui.btnRestart.addEventListener('click', () => restartRun());
   ui.btnQuit.addEventListener('click', () => goTitle());
-  ui.btnAgain.addEventListener('click', () => restartRun());
-  ui.btnLeave.addEventListener('click', () => goTitle());
-  ui.btnNext.addEventListener('click', () => advanceWave());
-
   ui.pause.addEventListener('click', (e) => {
     if (e.target === ui.pause) resumeGame();
-  });
-  ui.intermission.addEventListener('click', (e) => {
-    if (e.target === ui.intermission) advanceWave();
   });
 
   window.addEventListener('keydown', (e) => {
@@ -935,51 +1143,35 @@ function bindUI(): void {
       if (e.code === 'Escape') {
         e.preventDefault();
         setOverlay(ui.howto, false);
-        ui.btnDrop.focus({ preventScroll: true });
+        if (state === 'title') ui.btnStart.focus({ preventScroll: true });
       }
       return;
     }
     if (state === 'title') {
       if ((e.code === 'Enter' || e.code === 'Space') && !onControl) {
         e.preventDefault();
-        startRun();
+        startGame();
       }
       if (e.code === 'KeyH' && !onControl) {
         e.preventDefault();
         setOverlay(ui.howto, true, (ui.howto.querySelector('.btn-primary') as HTMLElement | null) ?? undefined);
       }
-    } else if (state === 'playing') {
+    } else if (state === 'explore' || state === 'riding' || state === 'wiping') {
       if (e.code === 'KeyP' || e.code === 'Escape') {
         e.preventDefault();
         pauseGame();
       }
     } else if (state === 'paused') {
-      // P and Escape always toggle pause, even when a dialog button has focus.
       const confirm = e.code === 'Enter' && !onControl;
       if (e.code === 'KeyP' || e.code === 'Escape' || confirm) {
         e.preventDefault();
         resumeGame();
       }
-    } else if (state === 'intermission') {
-      const confirm = (e.code === 'Enter' || e.code === 'Space') && !onControl;
-      if (confirm || e.code === 'KeyP' || e.code === 'Escape') {
-        e.preventDefault();
-        advanceWave();
-      }
-    } else if (state === 'ended') {
-      if (e.code === 'Enter' && !onControl) {
-        e.preventDefault();
-        restartRun();
-      }
-      if (e.code === 'Escape') {
-        e.preventDefault();
-        goTitle();
-      }
     }
   });
 
   document.addEventListener('visibilitychange', () => {
-    if (document.hidden && state === 'playing' && !shotMode) pauseGame();
+    if (document.hidden && state === 'explore' && !shotMode) pauseGame();
   });
   window.addEventListener('resize', () => {
     pendingResize = true;
@@ -987,19 +1179,17 @@ function bindUI(): void {
   window.addEventListener('orientationchange', () => {
     pendingResize = true;
   });
-  // Keep Space from activating a focused button after a click focus.
   canvas.addEventListener('pointerdown', () => {
-    if (state === 'playing') canvas.focus({ preventScroll: true });
+    if (state !== 'title' && state !== 'paused') canvas.focus({ preventScroll: true });
   });
 }
 
 async function init(): Promise<void> {
   reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const coarsePointer = window.matchMedia('(pointer: coarse)').matches || (navigator.maxTouchPoints ?? 0) > 0;
-  isCoarse = coarsePointer || window.innerWidth < 720;
+  coarseDevice = window.matchMedia('(pointer: coarse)').matches || (navigator.maxTouchPoints ?? 0) > 0;
+  isCoarse = coarseDevice || window.innerWidth < 720;
   app.dataset.touch = isCoarse ? '1' : '0';
-  best = loadBest();
-  updateBestUI();
+  loadSave();
   populateAudioUI();
 
   const cfg = parseShot();
@@ -1017,24 +1207,23 @@ async function init(): Promise<void> {
     return;
   }
 
-  wave = waveConfig(1);
-  applyWaveShape(wave);
+  spots = BREAKS.map((def) => ({ def, armed: true, restUntil: 0 }));
   ride = new Ride();
   ride.reset(true);
+  explore = new ExploreState();
   camera = new CameraRig();
   fx = new SprayFX(renderer.gl);
-  input = new Input({ stickZone: ui.stickZone, stickKnob: ui.stickKnob, airBtn: ui.airBtn });
+  input = new Input({ stickZone: ui.stickZone, stickKnob: ui.stickKnob, airBtn: ui.btnAir });
   audio = new AudioEngine();
+  createCompassPips();
   bindUI();
   ui.bootFill.style.width = '38%';
 
   renderer.resize(window.innerWidth, window.innerHeight, window.devicePixelRatio || 1);
   renderer.post.resize(renderer.width, renderer.height);
-  window.setTimeout(() => {
-    ui.bootFill.style.width = '72%';
-  }, 50);
+  ui.bootFill.style.width = '66%';
+  ui.bootNote.textContent = 'Charting the islands';
 
-  // Wait briefly for the local display and UI fonts so the first frame is final.
   try {
     await Promise.race([
       Promise.all([
@@ -1045,66 +1234,84 @@ async function init(): Promise<void> {
       new Promise((resolve) => window.setTimeout(resolve, 1600)),
     ]);
   } catch {
-    /* fall back to system serif if a font fails */
+    /* fall back to system fonts if a font fails */
   }
   ui.bootFill.style.width = '100%';
-  ui.bootNote.textContent = 'Dropping in';
+  ui.bootNote.textContent = 'Paddling out';
 
   (window as unknown as { __tidefall?: unknown }).__tidefall = {
+    explore,
     ride,
     camera,
     renderer,
     fx,
     input,
     audio,
-    startRun,
+    spots,
+    spot: (id: string) => spots.find((s) => s.def.id === id),
+    startGame,
+    goTitle,
     pauseGame,
     resumeGame,
-    goTitle,
-    endWave,
-    advanceWave,
-    get run() {
-      return run;
+    startSpotWave: (id: string) => {
+      const rt = spots.find((s) => s.def.id === id);
+      if (rt) startSpotWave(rt);
     },
-    get wave() {
-      return wave;
+    endSpotWave,
+    boost: () => explore.triggerBoost(),
+    setMuted: (m: boolean) => {
+      muted = m;
+      populateAudioUI();
+      if (audio) {
+        audio.setMuted(m);
+        if (!m) void audio.unlock().catch(() => undefined);
+      }
     },
     get state() {
       return state;
     },
-    setMuted: (m: boolean) => {
-      muted = m;
-      populateAudioUI();
-      audio.setMuted(m);
-      if (!m) void audio.unlock();
+    get pausedFrom() {
+      return pausedFrom;
+    },
+    get session() {
+      return session;
+    },
+    get activeSpot() {
+      return activeSpot;
+    },
+    get found() {
+      return [...found];
+    },
+    get clock() {
+      return clock;
     },
   };
 
   if (cfg) {
     maybeResize();
     setupShot(cfg);
-    renderer.render(ride, camera, fx, clock, { flash: 0, exposure, reducedMotion: true, look: wave.look });
+    renderer.render(ride, camera, fx, clock, {
+      flash: 0,
+      exposure: 0.98,
+      reducedMotion: true,
+      look: curLook,
+      rideWave: state === 'riding',
+      waveZ: activeSpot ? activeSpot.def.z : 0,
+      ambient: state === 'riding' ? null : { xb: nearestBreak(explore.x, explore.z).x + 8, time: clock, z: nearestBreak(explore.x, explore.z).z, crestH: nearestBreak(explore.x, explore.z).height },
+      free: state === 'riding' ? null : drawFree(),
+    });
     requestAnimationFrame(() => {
-      renderer.render(ride, camera, fx, clock, { flash: 0, exposure, reducedMotion: true, look: wave.look });
+      renderWorld(0);
       (window as unknown as { __ready?: boolean }).__ready = true;
       raf = requestAnimationFrame(frame);
     });
     return;
   }
 
-  // First live frame behind the boot screen, then reveal the title.
   maybeResize();
-  const aspect = renderer.width / Math.max(1, renderer.height);
-  for (let i = 0; i < 300; i++) {
-    stepTitle(STEP);
-  }
-  camera.update(1 / 60, ride, 'title', clock + 4.2, aspect, reducedMotion, true);
-  clock = 4.2;
-  renderer.render(ride, camera, fx, clock, { flash: 0, exposure: 0.98, reducedMotion, look: wave.look });
-  setState('title');
+  goTitle();
+  renderWorld(0);
   lastTime = performance.now();
-  ui.btnPause.hidden = true;
-  updateHud();
   raf = requestAnimationFrame(frame);
   window.setTimeout(() => {
     ui.boot.classList.add('is-done');

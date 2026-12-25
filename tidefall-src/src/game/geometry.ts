@@ -382,3 +382,71 @@ export function buildBoatMesh(): MeshData {
   for (let i = 0; i < raw.positions.length; i++) raw.positions[i] *= s;
   return raw;
 }
+
+/**
+ * Lineup marker buoy: coral float with a cream band, a slim mast, a top light
+ * and a pennant. About 5.6 m tall so it reads from across the bay.
+ */
+export function buildBuoyMesh(): MeshData {
+  const b = new MeshBuilder();
+  const coral = lin('#ff5a36');
+  const coralDark = lin('#c63a22');
+  const cream = lin('#f4ead4');
+  const steel = lin('#26343c');
+
+  const addSphere = (cx: number, cy: number, cz: number, r: number, seg: number, rings: number, col: Tri) => {
+    const P = (t: number, p: number): Tri => [
+      cx + r * Math.sin(t) * Math.cos(p),
+      cy + r * Math.cos(t),
+      cz + r * Math.sin(t) * Math.sin(p),
+    ];
+    for (let i = 0; i < rings; i++) {
+      const t0 = (Math.PI * i) / rings;
+      const t1 = (Math.PI * (i + 1)) / rings;
+      for (let j = 0; j < seg; j++) {
+        const p0 = (2 * Math.PI * j) / seg;
+        const p1 = (2 * Math.PI * (j + 1)) / seg;
+        const a = P(t0, p0);
+        const bb = P(t0, p1);
+        const c = P(t1, p0);
+        const d = P(t1, p1);
+        b.tri(a, bb, c, col);
+        b.tri(bb, d, c, col);
+      }
+    }
+  };
+
+  // Float body with a darker keel underneath and a cream equator band.
+  addSphere(0, 0, 0, 0.95, 12, 8, coral);
+  addSphere(0, -0.45, 0, 0.72, 10, 5, coralDark);
+  const bandR = 0.985;
+  for (let j = 0; j < 14; j++) {
+    const a0 = (2 * Math.PI * j) / 14;
+    const a1 = (2 * Math.PI * (j + 1)) / 14;
+    const p0: Tri = [Math.cos(a0) * bandR, -0.13, Math.sin(a0) * bandR];
+    const p1: Tri = [Math.cos(a1) * bandR, -0.13, Math.sin(a1) * bandR];
+    const p2: Tri = [Math.cos(a1) * bandR, 0.13, Math.sin(a1) * bandR];
+    const p3: Tri = [Math.cos(a0) * bandR, 0.13, Math.sin(a0) * bandR];
+    b.quad(p0, p1, p2, p3, cream, [Math.cos((a0 + a1) / 2), 0.15, Math.sin((a0 + a1) / 2)]);
+  }
+
+  // Mast: slim square column.
+  const mw = 0.085;
+  const yTop = 5.4;
+  b.quad([-mw, 0.6, mw], [-mw, yTop, mw * 0.7], [mw, yTop, mw * 0.7], [mw, 0.6, mw], steel, [0, 0, 1]);
+  b.quad([-mw, 0.6, -mw], [-mw, yTop, -mw * 0.7], [mw, yTop, -mw * 0.7], [mw, 0.6, -mw], steel, [0, 0, -1]);
+  b.quad([-mw, 0.6, -mw], [-mw, yTop, -mw * 0.7], [-mw, yTop, mw * 0.7], [-mw, 0.6, mw], steel, [-1, 0, 0]);
+  b.quad([mw, 0.6, -mw], [mw, yTop, -mw * 0.7], [mw, yTop, mw * 0.7], [mw, 0.6, mw], steel, [1, 0, 0]);
+
+  // Top light.
+  addSphere(0, yTop + 0.16, 0, 0.22, 8, 6, cream);
+
+  // Pennant streaming back toward -x.
+  const fl: Tri = [-0.03, yTop - 0.25, 0.03];
+  const fb: Tri = [-0.03, yTop - 1.05, 0.03];
+  const tip: Tri = [-1.55, yTop - 0.66, 0.16];
+  b.tri(fl, fb, tip, coral);
+  b.tri(fb, fl, tip, coral);
+
+  return b.build();
+}

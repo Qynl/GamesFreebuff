@@ -143,8 +143,8 @@ export class ParticlePool {
     this.count = n;
   }
 
-  /** Packs live particles into the GPU buffer. */
-  fill(): void {
+  /** Packs live particles into the GPU buffer, shifting z by zOff for world placement. */
+  fill(zOff = 0): void {
     const arr = this.data;
     let k = 0;
     for (let i = 0; i < this.items.length; i++) {
@@ -160,7 +160,7 @@ export class ParticlePool {
       }
       arr[k++] = p.x;
       arr[k++] = p.y;
-      arr[k++] = p.z;
+      arr[k++] = p.z + zOff;
       arr[k++] = size;
       arr[k++] = alpha;
       arr[k++] = p.r;
@@ -193,6 +193,8 @@ export class ParticlePool {
 export class SprayFX {
   readonly mist: ParticlePool;
   readonly glint: ParticlePool;
+  /** World-space z shift for every particle (set per frame by the renderer). */
+  zOffset = 0;
   private rng = mulberry32(0x71de);
 
   constructor(gl: WebGL2RenderingContext) {
@@ -216,8 +218,8 @@ export class SprayFX {
   }
 
   fill(): void {
-    this.mist.fill();
-    this.glint.fill();
+    this.mist.fill(this.zOffset);
+    this.glint.fill(this.zOffset);
   }
 
   private rand(): number {
@@ -424,6 +426,53 @@ export class SprayFX {
       });
       if (this.rand() < 0.10 + Math.abs(carve) * 0.20) {
         this.emitGlint(x, y + 0.1, z, -1.8 - this.rand() * 3.2, 1.6 + this.rand() * 3.4 * power, 1.0 + this.rand() * 2.6, 0.45 + this.rand() * 0.55, 0.012 + this.rand() * 0.012, 0.9);
+      }
+    }
+  }
+
+  /** Foam wake and bow spray trailing the jet board in free roam (world coords). */
+  emitWake(x: number, y: number, z: number, fx: number, fz: number, speed: number, dt: number, boostK: number): void {
+    const sk = clamp(speed / 32, 0, 1);
+    const rate = 36 + sk * 150 + boostK * 110;
+    let n = Math.round(dt * rate + this.rand() * 0.6);
+    if (n <= 0) return;
+    n = Math.min(n, 9);
+    const rx = -fz;
+    const rz = fx;
+    for (let i = 0; i < n; i++) {
+      const back = 1.0 + this.rand() * 0.7;
+      const lat = (this.rand() - 0.5) * (0.5 + sk * 1.3);
+      const px = x - fx * back + rx * lat;
+      const pz = z - fz * back + rz * lat;
+      this.mist.spawn({
+        x: px,
+        y: y + 0.06 + this.rand() * 0.14,
+        z: pz,
+        vx: -fx * (0.6 + this.rand() * 1.6 + sk) + rx * lat * 1.5,
+        vy: 0.25 + this.rand() * (0.7 + sk * 0.9),
+        vz: -fz * (0.6 + this.rand() * 1.6 + sk) + rz * lat * 1.5,
+        life: 0.45 + this.rand() * 0.7,
+        s0: 0.04 + this.rand() * 0.05,
+        s1: 0.09 + this.rand() * 0.14 + boostK * 0.11,
+        a0: 0.13 + this.rand() * 0.13 + boostK * 0.07,
+        color: [0.9, 0.97, 0.98],
+        drag: 1.3,
+        grav: -0.15,
+        fadeIn: 0.14,
+        fadePow: 1.4,
+      });
+      if (this.rand() < 0.08 + boostK * 0.22) {
+        this.emitGlint(
+          px,
+          y + 0.14,
+          pz,
+          -fx * 1.2 + (this.rand() - 0.5) * 1.8,
+          0.9 + this.rand() * 1.9,
+          -fz * 1.2 + (this.rand() - 0.5) * 1.8,
+          0.35 + this.rand() * 0.45,
+          0.014 + this.rand() * 0.012,
+          0.9,
+        );
       }
     }
   }

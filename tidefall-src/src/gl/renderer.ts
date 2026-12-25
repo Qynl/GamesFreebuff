@@ -20,28 +20,18 @@ import { CameraRig } from '../game/camera';
 import {
   MeshData,
   buildBoardMesh,
+  buildBuoyMesh,
   buildOceanGrid,
   buildShadowQuad,
   buildUnitEllipsoid,
 } from '../game/geometry';
 import { SprayFX } from '../game/particles';
 import { Ride } from '../game/physics';
-import { computeSurfer, drawSurfer } from '../game/surfer';
-import {
-  WAVE,
-  buildHeapGeometry,
-  buildWaveGeometry,
-  WaveGeometry,
-} from '../game/wave';
+import { computeFreeSurfer, computeSurfer, drawSurfer } from '../game/surfer';
+import { WAVE, buildHeapGeometry, buildWaveGeometry, WaveGeometry } from '../game/wave';
 import { LOOKS, SceneLook } from '../game/waves';
-import { BOATS, buildBoatMesh, buildIslandMesh } from '../game/world';
+import { BOATS, BREAKS, buildBoatMesh, buildIslandMesh } from '../game/world';
 import { clamp, smoothstep } from '../game/noise';
-
-export const SUN_DIR: [number, number, number] = (() => {
-  const v = vec3.fromValues(0.985, 0.155, 0.04);
-  vec3.normalize(v, v);
-  return [v[0], v[1], v[2]];
-})();
 
 function assemble(body: string): string {
   return `#version 300 es\n${common}\n${body}`;
@@ -52,12 +42,40 @@ interface MeshVAO {
   count: number;
 }
 
-interface FrameExtras {
+/** A wave on show at a break while the rider is exploring nearby. */
+export interface AmbientWave {
+  xb: number;
+  time: number;
+  z: number;
+  crestH: number;
+}
+
+/** Open-water rider pose drawn instead of the wave rider. */
+export interface FreeDrawState {
+  x: number;
+  y: number;
+  z: number;
+  heading: number;
+  pitch: number;
+  roll: number;
+  lean: number;
+  speedK: number;
+}
+
+export interface FrameExtras {
   flash: number;
   exposure: number;
   reducedMotion: boolean;
   extraBarrel?: number;
   look?: SceneLook;
+  /** True while riding a break wave with the wave-rider physics. */
+  rideWave?: boolean;
+  /** World z of the break being ridden (shifts the wave mesh and particles). */
+  waveZ?: number;
+  /** Ambient wave drawn at a nearby break in free roam. */
+  ambient?: AmbientWave | null;
+  /** Free-roam board rider. */
+  free?: FreeDrawState | null;
 }
 
 export class Renderer {
@@ -92,6 +110,7 @@ export class Renderer {
   private oceanCount: number;
   private islandVAO: MeshVAO;
   private boatVAO: MeshVAO;
+  private buoyVAO: MeshVAO;
   private ellipsoidVAO: MeshVAO;
   private boardVAO: MeshVAO;
   private shadowVAO: MeshVAO;
@@ -155,7 +174,7 @@ export class Renderer {
     if (!empty) throw new Error('Could not create VAO');
     this.emptyVAO = empty;
 
-    // Ocean grid.
+    // Ocean grid (follows the camera in the vertex shader).
     const og = buildOceanGrid(72);
     const ov = gl.createVertexArray();
     const ob = gl.createBuffer();
@@ -172,12 +191,13 @@ export class Renderer {
     this.oceanVAO = ov;
     this.oceanCount = og.indices.length;
 
-    // Islands.
+    // Archipelago terrain.
     const isl = buildIslandMesh();
     this.islandVAO = this.makeTerrainVAO(isl.positions, isl.normals, isl.indices, isl.indexCount);
 
-    // Boats, rider primitives, board.
+    // Boats, buoys, rider primitives, board.
     this.boatVAO = this.makeColoredVAO(buildBoatMesh());
+    this.buoyVAO = this.makeColoredVAO(buildBuoyMesh());
     this.ellipsoidVAO = this.makeColoredVAO(buildUnitEllipsoid(16, 10));
     this.boardVAO = this.makeColoredVAO(buildBoardMesh());
     this.shadowVAO = this.makeShadowVAO();
@@ -397,7 +417,6 @@ export class Renderer {
         gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.RENDERBUFFER, depth);
         this.depthRB = depth;
         if (gl.checkFramebufferStatus(gl.FRAMEBUFFER) !== gl.FRAMEBUFFER_COMPLETE) {
-          // Last resort: remove the depth attachment; still renders without depth.
           gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.RENDERBUFFER, null);
         }
       }
@@ -406,9 +425,7 @@ export class Renderer {
     }
   }
 
-  private uploadWave(geo: WaveGeometry, xb: number, time: number): void {
-    void xb;
-    void time;
+  private uploadWave(geo: WaveGeometry): void {
     const gl = this.gl;
     gl.bindVertexArray(this.waveVAO);
     gl.bindBuffer(gl.ARRAY_BUFFER, this.wavePos);
@@ -434,7 +451,7 @@ export class Renderer {
     this.heapIndexCount = geo.indexCount;
   }
 
-  /** Uploads the per-wave palette to a scene shader (declared in common.glsl). */
+  /** Uploads the per-region palette to a scene shader (declared in common.glsl). */
   private applyLook(sh: Shader, look: SceneLook): void {
     sh.v3a('uSunColor', look.sunColor)
       .v3a('uZenith', look.zenith)
@@ -452,10 +469,18 @@ export class Renderer {
     const camPos = camera.pos;
     const look = extras.look ?? LOOKS.golden;
     const sunDir = look.sunDir;
+    const rideWave = !!extras.rideWave;
+    const ambient = extras.ambient ?? null;
+    const free = extras.free ?? null;
 
-    // Dynamic wave geometry.
-    this.uploadWave(buildWaveGeometry(ride.xb, ride.time), ride.xb, ride.time);
-    this.uploadHeap(buildHeapGeometry(ride.xb, ride.time));
+    // Dynamic wave geometry: the ridden wave, or the ambient break nearby.
+    if (rideWave) {
+      this.uploadWave(buildWaveGeometry(ride.xb, ride.time));
+      this.uploadHeap(buildHeapGeometry(ride.xb, ride.time));
+    } else if (ambient) {
+      this.uploadWave(buildWaveGeometry(ambient.xb, ambient.time));
+      this.uploadHeap(buildHeapGeometry(ambient.xb, ambient.time));
+    }
 
     const sceneFbo = this.useMSAA && this.msFbo ? this.msFbo : this.resolve.fbo;
     gl.bindFramebuffer(gl.FRAMEBUFFER, sceneFbo);
@@ -505,7 +530,7 @@ export class Renderer {
     gl.bindVertexArray(this.islandVAO.vao);
     gl.drawElements(gl.TRIANGLES, this.islandVAO.count, gl.UNSIGNED_INT, 0);
 
-    // --------------------------------------------------------------- boats
+    // ------------------------------------------- boats, buoys and markers
     this.mesh
       .use()
       .m4('uViewProj', camera.viewProj)
@@ -525,26 +550,62 @@ export class Renderer {
       gl.bindVertexArray(this.boatVAO.vao);
       gl.drawElements(gl.TRIANGLES, this.boatVAO.count, gl.UNSIGNED_INT, 0);
     }
+    for (const b of BREAKS) {
+      const mx = b.x + 16;
+      const mz = b.z + 15;
+      const bob = Math.sin(clock * 1.05 + b.x * 0.013) * 0.3;
+      mat4.identity(model);
+      mat4.translate(model, model, [mx, 0.32 + bob, mz]);
+      mat4.rotateY(model, model, Math.sin(clock * 0.23 + b.x * 0.01) * 0.3);
+      mat4.rotateZ(model, model, Math.sin(clock * 0.9 + b.x * 0.02) * 0.06);
+      mat4.scale(model, model, [1.15, 1.15, 1.15]);
+      mat3.normalFromMat4(nMat, model);
+      this.mesh.m4('uModel', model).m3('uNormalMat', nMat).v3('uMat', 0.3, 26, 0.5).v3('uTint', 1, 1, 1).f('uEmissive', 0.04);
+      gl.bindVertexArray(this.buoyVAO.vao);
+      gl.drawElements(gl.TRIANGLES, this.buoyVAO.count, gl.UNSIGNED_INT, 0);
+    }
 
     // ---------------------------------------------------------------- wave
-    const barrelVisual = clamp((ride.inBarrel ? ride.barrel : 0) + (extras.extraBarrel ?? 0), 0, 1.2);
-    this.wave
-      .use()
-      .m4('uViewProj', camera.viewProj)
-      .v3('uCamPos', camPos[0], camPos[1], camPos[2])
-      .v3('uSunDir', sunDir[0], sunDir[1], sunDir[2])
-      .f('uTime', ride.time)
-      .f('uBarrel', barrelVisual)
-      .f('uBreakX', ride.xb)
-      .f('uCrestH', WAVE.H0);
-    this.applyLook(this.wave, look);
-    gl.bindVertexArray(this.waveVAO);
-    gl.drawElements(gl.TRIANGLES, this.waveIndexCount, gl.UNSIGNED_SHORT, 0);
-    gl.bindVertexArray(this.heapVAO);
-    gl.drawElements(gl.TRIANGLES, this.heapIndexCount, gl.UNSIGNED_SHORT, 0);
+    if (rideWave || ambient) {
+      const wt = rideWave ? ride.time : ambient!.time;
+      const wxb = rideWave ? ride.xb : ambient!.xb;
+      const wz = rideWave ? (extras.waveZ ?? 0) : ambient!.z;
+      const wH = rideWave ? WAVE.H0 : ambient!.crestH;
+      const wBarrel = rideWave
+        ? clamp((ride.inBarrel ? ride.barrel : 0) + (extras.extraBarrel ?? 0), 0, 1.2)
+        : 0.42 + 0.22 * Math.sin(clock * 0.31);
+      this.wave
+        .use()
+        .m4('uViewProj', camera.viewProj)
+        .v3('uCamPos', camPos[0], camPos[1], camPos[2])
+        .v3('uSunDir', sunDir[0], sunDir[1], sunDir[2])
+        .f('uTime', wt)
+        .f('uBarrel', wBarrel)
+        .f('uBreakX', wxb)
+        .f('uCrestH', wH)
+        .f('uWaveZ', wz);
+      this.applyLook(this.wave, look);
+      gl.bindVertexArray(this.waveVAO);
+      gl.drawElements(gl.TRIANGLES, this.waveIndexCount, gl.UNSIGNED_SHORT, 0);
+      // The whitewater heap belongs to the ridden wave; in the distance the clean wave reads better alone.
+      if (rideWave) {
+        gl.bindVertexArray(this.heapVAO);
+        gl.drawElements(gl.TRIANGLES, this.heapIndexCount, gl.UNSIGNED_SHORT, 0);
+      }
+    }
 
     // -------------------------------------------------------------- surfer
-    const surfer = computeSurfer(ride, clock);
+    const surfer = free
+      ? computeFreeSurfer(free.x, free.y, free.z, free.heading, free.pitch, free.roll, free.lean, free.speedK, clock)
+      : computeSurfer(ride, clock);
+    // The wave and camera are shifted to the break's world z; shift the rider with them.
+    if (!free && rideWave && (extras.waveZ ?? 0) !== 0) {
+      const dz = extras.waveZ ?? 0;
+      surfer.boardModel[14] += dz;
+      surfer.shadowModel[14] += dz;
+      for (const part of surfer.parts) part.model[14] += dz;
+      surfer.root[2] += dz;
+    }
     // Soft contact shadow lying on the water under the board.
     gl.enable(gl.BLEND);
     gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
@@ -580,6 +641,7 @@ export class Renderer {
       .v3('uCamPos', camPos[0], camPos[1], camPos[2])
       .v3('uSunDir', sunDir[0], sunDir[1], sunDir[2])
       .f('uPointScale', pointScale);
+    fx.zOffset = rideWave ? (extras.waveZ ?? 0) : 0;
     fx.fill();
     fx.mist.draw(this.particle);
     fx.glint.draw(this.particle);
@@ -617,33 +679,35 @@ export class Renderer {
       }
     }
 
-    const danger = smoothstep(7.2, 2.9, ride.d);
-    const barrel = ride.inBarrel ? ride.barrel : 0;
-    const speedBlur = clamp((ride.vx - 14) / 14, 0, 1) * 0.65 + barrel * 0.35;
-    const wipe = ride.mode === 'wipe' ? clamp(ride.wipeTimer / 1.75, 0, 1) : 0;
+    let barrel = 0;
+    let speedBlur = 0;
+    let danger = 0;
+    let wipeK = 0;
+    if (rideWave) {
+      barrel = ride.inBarrel ? ride.barrel : 0;
+      speedBlur = clamp((ride.vx - 14) / 14, 0, 1) * 0.65 + barrel * 0.35;
+      danger = smoothstep(6.2, 2.8, ride.d);
+      wipeK = ride.mode === 'wipe' ? clamp(ride.wipeTimer / 1.75, 0, 1) : 0;
+    } else if (free) {
+      speedBlur = clamp((free.speedK - 0.55) * 1.1, 0, 0.35);
+    }
     this.post.render(this.resolve.tex, {
       time: clock,
       exposure: extras.exposure,
       barrel,
       speedBlur,
-      danger: climbDanger(ride),
-      wipe,
+      danger,
+      wipe: wipeK,
       flash: extras.flash,
       sunUV,
       rayStrength,
       grade: look.grade,
       sunColor: look.sunColor,
     });
-    void danger;
-    void wipe;
     this.frames++;
   }
 
   dispose(): void {
     this.post.dispose();
   }
-}
-
-function climbDanger(ride: Ride): number {
-  return smoothstep(6.2, 2.8, ride.d);
 }

@@ -2,7 +2,7 @@ import { setWaveShape } from './wave';
 
 export type V3 = [number, number, number];
 
-/** Full scene palette for one wave's light (linear RGB, matching the shaders). */
+/** Full scene palette for one region's light (linear RGB, matching the shaders). */
 export interface SceneLook {
   sunDir: V3;
   sunColor: V3;
@@ -14,12 +14,14 @@ export interface SceneLook {
   grade: V3;
 }
 
+export type LookName = 'golden' | 'azure' | 'ember' | 'jade' | 'titan';
+
 function sunAt(elevation: number, azimuth: number): V3 {
   const c = Math.cos(elevation);
   return [c * Math.cos(azimuth), Math.sin(elevation), c * Math.sin(azimuth)];
 }
 
-export const LOOKS: Record<'golden' | 'azure' | 'ember' | 'jade', SceneLook> = {
+export const LOOKS: Record<LookName, SceneLook> = {
   // Late golden hour: the classic Blackreach light.
   golden: {
     sunDir: sunAt(0.17, 0.07),
@@ -42,16 +44,16 @@ export const LOOKS: Record<'golden' | 'azure' | 'ember' | 'jade', SceneLook> = {
     horizonWarm: [0.95, 0.78, 0.56],
     grade: [0.97, 1.0, 1.05],
   },
-  // Sunset ember: low red sun, violet sea, copper horizon.
+  // Sunset ember: low red sun, deep violet sea, copper rim on the horizon.
   ember: {
-    sunDir: sunAt(0.085, 0.05),
-    sunColor: [1.0, 0.50, 0.25],
-    zenith: [0.016, 0.028, 0.14],
-    midCool: [0.10, 0.12, 0.38],
-    midWarm: [0.50, 0.26, 0.40],
-    horizonCool: [0.42, 0.36, 0.56],
-    horizonWarm: [1.15, 0.42, 0.13],
-    grade: [1.05, 0.97, 0.93],
+    sunDir: sunAt(0.10, 0.05),
+    sunColor: [1.0, 0.46, 0.22],
+    zenith: [0.010, 0.018, 0.095],
+    midCool: [0.045, 0.055, 0.22],
+    midWarm: [0.30, 0.14, 0.22],
+    horizonCool: [0.16, 0.13, 0.30],
+    horizonWarm: [0.88, 0.32, 0.12],
+    grade: [1.04, 0.97, 0.94],
   },
   // Fresh green morning: turquoise light, pale gold horizon.
   jade: {
@@ -64,53 +66,61 @@ export const LOOKS: Record<'golden' | 'azure' | 'ember' | 'jade', SceneLook> = {
     horizonWarm: [0.98, 0.72, 0.46],
     grade: [0.97, 1.02, 1.0],
   },
+  // Violet dusk: a heavy swell under a bruised sky with a copper rim.
+  titan: {
+    sunDir: sunAt(0.10, 0.035),
+    sunColor: [1.0, 0.50, 0.32],
+    zenith: [0.012, 0.014, 0.070],
+    midCool: [0.042, 0.040, 0.19],
+    midWarm: [0.27, 0.12, 0.24],
+    horizonCool: [0.15, 0.11, 0.29],
+    horizonWarm: [0.86, 0.31, 0.19],
+    grade: [1.04, 0.98, 1.0],
+  },
 };
 
-export interface WaveConfig {
-  /** 1-based wave number in the session. */
-  index: number;
-  name: string;
-  /** Crest height in metres. */
-  height: number;
-  /** Barrel size multiplier. */
-  curl: number;
-  peelBase: number;
-  peelGain: number;
-  /** Metres the rider must travel down the line to reach the channel. */
-  section: number;
-  /** World x where this wave's break begins. */
-  startX: number;
-  look: SceneLook;
-}
-
-const LOOK_ORDER: Array<keyof typeof LOOKS> = ['golden', 'azure', 'ember', 'jade'];
-const WAVE_NAMES = ['Late light', 'Blue hour', 'Ember swell', 'Green room'];
-
-/** Deterministic wave configuration: every wave is a little bigger and faster. */
-export function waveConfig(index: number): WaveConfig {
-  const i = Math.max(1, Math.floor(index));
-  const step = i - 1;
-  const height = [17, 20, 23, 26][Math.min(step, 3)] + Math.max(0, step - 3) * 1.5;
-  const peelBase = Math.min(11.6, 8.3 + step * 0.42);
-  const peelGain = 3.3;
-  const curl = Math.min(1.24, 0.90 + step * 0.07);
-  const section = Math.min(360, 185 + step * 32);
-  const startX = 60 + step * 330;
-  const look = LOOKS[LOOK_ORDER[step % LOOK_ORDER.length]];
+export function cloneLook(a: SceneLook): SceneLook {
   return {
-    index: i,
-    name: WAVE_NAMES[step % WAVE_NAMES.length],
-    height,
-    curl,
-    peelBase,
-    peelGain,
-    section,
-    startX,
-    look,
+    sunDir: [a.sunDir[0], a.sunDir[1], a.sunDir[2]],
+    sunColor: [a.sunColor[0], a.sunColor[1], a.sunColor[2]],
+    zenith: [a.zenith[0], a.zenith[1], a.zenith[2]],
+    midCool: [a.midCool[0], a.midCool[1], a.midCool[2]],
+    midWarm: [a.midWarm[0], a.midWarm[1], a.midWarm[2]],
+    horizonCool: [a.horizonCool[0], a.horizonCool[1], a.horizonCool[2]],
+    horizonWarm: [a.horizonWarm[0], a.horizonWarm[1], a.horizonWarm[2]],
+    grade: [a.grade[0], a.grade[1], a.grade[2]],
   };
 }
 
-/** Applies a wave's physical shape to the shared wave model. */
-export function applyWaveShape(cfg: WaveConfig): void {
-  setWaveShape(cfg.height, cfg.curl, cfg.peelBase, cfg.peelGain);
+/** Blends two scene palettes (sun direction re-normalised). */
+export function lerpLook(a: SceneLook, b: SceneLook, t: number): SceneLook {
+  const k = Math.max(0, Math.min(1, t));
+  const mix = (x: V3, y: V3): V3 => [x[0] + (y[0] - x[0]) * k, x[1] + (y[1] - x[1]) * k, x[2] + (y[2] - x[2]) * k];
+  const sunDir = mix(a.sunDir, b.sunDir);
+  const sl = Math.hypot(sunDir[0], sunDir[1], sunDir[2]) || 1;
+  sunDir[0] /= sl;
+  sunDir[1] /= sl;
+  sunDir[2] /= sl;
+  return {
+    sunDir,
+    sunColor: mix(a.sunColor, b.sunColor),
+    zenith: mix(a.zenith, b.zenith),
+    midCool: mix(a.midCool, b.midCool),
+    midWarm: mix(a.midWarm, b.midWarm),
+    horizonCool: mix(a.horizonCool, b.horizonCool),
+    horizonWarm: mix(a.horizonWarm, b.horizonWarm),
+    grade: mix(a.grade, b.grade),
+  };
+}
+
+export interface WaveStats {
+  height: number;
+  curl: number;
+  peelBase: number;
+  peelGain: number;
+}
+
+/** Applies the physical shape of one break's wave to the shared wave model. */
+export function applyWaveShape(stats: WaveStats): void {
+  setWaveShape(stats.height, stats.curl, stats.peelBase, stats.peelGain);
 }
