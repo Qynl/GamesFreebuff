@@ -479,7 +479,6 @@ export class Renderer {
       this.uploadHeap(buildHeapGeometry(ride.xb, ride.time));
     } else if (ambient) {
       this.uploadWave(buildWaveGeometry(ambient.xb, ambient.time));
-      this.uploadHeap(buildHeapGeometry(ambient.xb, ambient.time));
     }
 
     const sceneFbo = this.useMSAA && this.msFbo ? this.msFbo : this.resolve.fbo;

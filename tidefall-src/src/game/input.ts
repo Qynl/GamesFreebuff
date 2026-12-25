@@ -66,6 +66,11 @@ export class Input {
     this.updateKnob(0, 0);
   }
 
+  /** Drops only the buffered jump so held keys and the touch stick stay live. */
+  clearJump(): void {
+    this.jumpBuffer = 0;
+  }
+
   queueJump(): void {
     if (this.enabled) this.jumpBuffer = 0.15;
   }

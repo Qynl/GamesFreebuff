@@ -1501,11 +1501,11 @@ kbd {
 
 @media (max-width: 900px) {
   .compass {
-    top: calc(var(--chrome-top) + 58px + 64px);
+    top: calc(var(--chrome-top) + 56px + 92px);
     width: min(420px, calc(100vw - 40px));
   }
   .run-toast {
-    top: calc(var(--chrome-top) + 158px + 66px);
+    top: calc(var(--chrome-top) + 56px + 92px + 66px);
   }
   .hud-hint {
     max-width: 440px;
@@ -1800,6 +1800,200 @@ kbd {
   }
   .sheet-actions {
     margin-top: 16px;
+  }
+}
+
+/* Landscape phones and very short windows */
+@media (max-height: 460px) {
+  :root {
+    --chrome-top: max(10px, env(safe-area-inset-top));
+  }
+  .chrome-back,
+  .chip-btn {
+    height: 30px;
+    padding: 0 10px;
+    font-size: 9px;
+  }
+  .title {
+    padding: 54px 20px 12px;
+  }
+  .title-place {
+    font-size: 8.5px;
+    letter-spacing: 0.14em;
+  }
+  .title-logo {
+    margin: 2px 0 0 -6px;
+    padding: 0.1em 0.05em 0.04em;
+    font-size: clamp(46px, 19vh, 88px);
+  }
+  .title-lede,
+  .title-controls,
+  .title-foot {
+    display: none;
+  }
+  .title-actions {
+    margin-top: 10px;
+  }
+  .btn {
+    min-height: 38px;
+    padding: 9px 16px;
+    font-size: 10px;
+  }
+  .title-meta {
+    margin-top: 8px;
+    font-size: 8.5px;
+  }
+  .hud-top {
+    top: calc(var(--chrome-top) + 42px);
+    gap: 8px;
+  }
+  .hud-brand {
+    padding-top: 1px;
+  }
+  .hud-logo {
+    font-size: 19px;
+  }
+  .hud-place {
+    display: none;
+  }
+  .hud-score {
+    gap: 0;
+    padding: 5px 9px 6px;
+    border-radius: 12px;
+  }
+  .hud-label,
+  .hud-sub {
+    display: none;
+  }
+  .hud-score-row b {
+    font-size: 21px;
+  }
+  .combo {
+    padding: 1px 5px;
+    font-size: 8.5px;
+    transform: translateY(-1px);
+  }
+  .compass {
+    top: calc(var(--chrome-top) + 42px);
+    width: min(300px, 46vw);
+    padding: 5px 12px 6px;
+    border-radius: 14px;
+    transform: translateX(-50%) translateY(-8px);
+  }
+  #app[data-state='explore'] .compass {
+    transform: translateX(-50%);
+  }
+  .compass-track {
+    height: 14px;
+  }
+  .compass-read {
+    gap: 5px;
+    margin-top: 2px;
+    font-size: 8.5px;
+    letter-spacing: 0.08em;
+  }
+  .wave-banner,
+  .hud-barrel {
+    top: calc(var(--chrome-top) + 42px);
+  }
+  .wave-banner {
+    gap: 3px;
+  }
+  .wave-banner b {
+    font-size: clamp(24px, 6.2vh, 34px);
+  }
+  .wave-banner span {
+    max-width: 70vw;
+    font-size: 8px;
+    letter-spacing: 0.12em;
+    white-space: normal;
+  }
+  .hud-barrel {
+    padding: 6px 12px;
+    font-size: 8.5px;
+  }
+  .run-toast {
+    top: calc(var(--chrome-top) + 42px + 72px);
+    max-width: 72vw;
+    padding: 8px 14px 9px;
+    border-radius: 14px;
+    white-space: normal;
+  }
+  .run-toast b {
+    font-size: 18px;
+  }
+  .run-toast span {
+    font-size: 8.5px;
+    letter-spacing: 0.1em;
+  }
+  #app.is-banner .run-toast {
+    top: calc(var(--chrome-top) + 42px + 58px);
+  }
+  .speedo {
+    display: none;
+  }
+  .hud-hint {
+    position: absolute;
+    left: 50%;
+    right: auto;
+    bottom: 10px;
+    width: max-content;
+    max-width: min(300px, calc(100vw - 236px));
+    padding: 7px 12px;
+    border-radius: 12px;
+    font-size: 9px;
+    letter-spacing: 0.06em;
+    transform: translate(-50%, 8px);
+  }
+  .hud-hint.is-visible {
+    transform: translate(-50%, 0);
+  }
+  .stick-zone {
+    left: 10px;
+    bottom: max(8px, env(safe-area-inset-bottom));
+    width: 98px;
+    height: 108px;
+    gap: 4px;
+  }
+  .stick-base {
+    width: 86px;
+    height: 86px;
+  }
+  .stick-knob {
+    width: 34px;
+    height: 34px;
+  }
+  .air-btn {
+    right: 10px;
+    bottom: max(14px, calc(env(safe-area-inset-bottom) + 8px));
+    width: 68px;
+    height: 68px;
+    font-size: 10px;
+  }
+  .air-btn small {
+    font-size: 7px;
+  }
+  .overlay {
+    padding: 8px;
+  }
+  .sheet {
+    padding: 18px 20px;
+    border-radius: 20px;
+  }
+  .sheet h2 {
+    font-size: 30px;
+  }
+  .guide-grid {
+    grid-template-columns: 1fr 1fr;
+    gap: 10px 18px;
+    margin-top: 14px;
+  }
+  .guide-foot {
+    margin-top: 12px;
+    padding-top: 10px;
+  }
+  .sheet-actions {
+    margin-top: 14px;
   }
 }
 

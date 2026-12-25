@@ -459,13 +459,14 @@ export function breakById(id: string): SurfBreak | undefined {
 export function collideWorld(x: number, z: number): { x: number; z: number; hit: boolean } {
   let hit = false;
   for (const s of ISLANDS) {
-    const ex = s.rx * 0.95;
-    const ez = s.rz * 0.95;
+    // The terrain meets the sea near 0.90 of the island ellipse.
+    const ex = s.rx * 0.9;
+    const ez = s.rz * 0.9;
     let u = (x - s.cx) / ex;
     let v = (z - s.cz) / ez;
     const m = Math.hypot(u, v);
-    if (m < 1.05) {
-      const k = 1.05 / Math.max(m, 1e-4);
+    if (m < 1) {
+      const k = 1 / Math.max(m, 1e-4);
       u *= k;
       v *= k;
       x = s.cx + u * ex;
@@ -482,6 +483,26 @@ export function collideWorld(x: number, z: number): { x: number; z: number; hit:
     x = WORLD.cx + u * WORLD.rx;
     z = WORLD.cz + v * WORLD.rz;
     hit = true;
+  }
+  return { x, z, hit };
+}
+
+/**
+ * Keeps the board out of the visible body of each breaking wave.
+ * The wave wall runs along x from the break point and curls toward -z; the
+ * seaward edge (zFront) is where the open-water zone ring sits, so riders
+ * sail into the zone from the front. prevZ resolves which side to push to.
+ */
+export function collideSurf(x: number, z: number, prevZ: number): { x: number; z: number; hit: boolean } {
+  let hit = false;
+  for (const b of BREAKS) {
+    if (x < b.x - 4 || x > b.x + 205) continue;
+    const zFront = b.z + 2.5;
+    const zBack = b.z - 24;
+    if (z < zFront && z > zBack) {
+      hit = true;
+      z = prevZ >= zFront ? zFront : prevZ <= zBack ? zBack : zFront;
+    }
   }
   return { x, z, hit };
 }

@@ -236,7 +236,10 @@ function clearHint(): void {
   hintKind = '';
   hintPriority = 0;
   hintUntil = 0;
+  hudCache.set('hintCls', 'hud-hint');
+  hudCache.set('hintText', '');
   ui.hudHint.className = 'hud-hint';
+  ui.hudHint.textContent = '';
 }
 
 function showTransientHint(text: string, kind: string, duration: number, priority = 1): void {
@@ -323,6 +326,11 @@ function goTitle(): void {
   fx.clear();
   fx.resetRng();
   fx.zOffset = 0;
+  app.classList.remove('is-barrel', 'is-banner');
+  hudCache.set('barrelOn', 'false');
+  hudCache.set('bannerOn', 'false');
+  setStyle('lensBarrel', app, '--barrel', '0.00');
+  setStyle('lensDanger', app, '--danger', '0.00');
   curLook = regionLook(explore.x, explore.z);
   if (audio) {
     audio.setPaused(false);
@@ -436,7 +444,7 @@ function startSpotWave(rt: SpotRt): void {
   barrelTipShown = false;
   session.rides++;
   input.enabled = true;
-  input.clear();
+  input.clearJump();
   ui.btnPause.hidden = false;
   if (audio) {
     audio.setScene('playing');
@@ -504,7 +512,7 @@ function endSpotWave(clean: boolean): void {
   app.dataset.mode = 'explore';
   waveBannerUntil = 0;
   input.enabled = true;
-  input.clear();
+  input.clearJump();
   if (audio) {
     audio.setScene('playing');
     audio.setMuted(muted);
@@ -738,7 +746,7 @@ function updateHud(): void {
       text = 'Next set is forming — swing wide and come back';
       kind = '';
     }
-  } else if (riding) {
+  } else if (riding && state === 'riding') {
     if (ride.d < 6.9) {
       text = isCoarse ? 'Foam behind you — push up now!' : 'Foam behind you — push with W';
       kind = ride.d < 4.4 ? 'danger' : 'warn';
@@ -1171,7 +1179,7 @@ function bindUI(): void {
   });
 
   document.addEventListener('visibilitychange', () => {
-    if (document.hidden && state === 'explore' && !shotMode) pauseGame();
+    if (document.hidden && !shotMode && (state === 'explore' || state === 'riding' || state === 'wiping')) pauseGame();
   });
   window.addEventListener('resize', () => {
     pendingResize = true;
