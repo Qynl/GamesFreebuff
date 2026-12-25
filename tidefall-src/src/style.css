@@ -937,6 +937,11 @@ kbd {
   transform: translate(-50%, 0) scale(1);
 }
 
+/* Keep the toast below the wave banner when both are on screen together. */
+#app.is-banner .run-toast {
+  top: calc(var(--chrome-top) + 58px + 94px);
+}
+
 .run-toast b {
   font-family: var(--display);
   font-style: italic;
@@ -1641,6 +1646,9 @@ kbd {
     border-radius: 16px;
     white-space: normal;
   }
+  #app.is-banner .run-toast {
+    top: calc(var(--chrome-top) + 46px + 94px + 78px);
+  }
   .run-toast b {
     font-size: 21px;
   }
@@ -1768,6 +1776,9 @@ kbd {
   }
   .run-toast {
     top: calc(var(--chrome-top) + 132px);
+  }
+  #app.is-banner .run-toast {
+    top: calc(var(--chrome-top) + 134px);
   }
   .hud-bottom {
     bottom: 12px;
