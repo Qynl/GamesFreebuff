@@ -14,7 +14,7 @@ import { CameraRig, CameraMode } from './game/camera';
 import { Input } from './game/input';
 import { clamp, smoothstep } from './game/noise';
 import { SprayFX } from './game/particles';
-import { Ride, RideEvent, RideInput } from './game/physics';
+import { Ride, RideEvent, RideInput, WipeCause } from './game/physics';
 import { peelSpeed } from './game/wave';
 import { WaveConfig, applyWaveShape, waveConfig } from './game/waves';
 
@@ -369,7 +369,11 @@ function goTitle(): void {
 }
 
 const CLEAN_LINES = ['Clean line.', 'Made the channel.', 'Untouched.'];
-const WIPE_LINES = ['The foam took you.', 'The lip got you.', 'Washed out.'];
+const WIPE_LINES: Record<WipeCause, string[]> = {
+  foam: ['The foam took you.', 'Caught by the whitewater.', 'Washed out.'],
+  landing: ['Bad landing.', 'Lost it on the drop.', 'Off the board.'],
+  lip: ['The lip got you.', 'Over the falls.', 'Thrown by the lip.'],
+};
 
 /** Banks the finished wave and either moves to the next wave or ends the run. */
 function endWave(clean: boolean): void {
@@ -400,9 +404,10 @@ function endWave(clean: boolean): void {
   const nextCfg = waveConfig(intermissionNext);
   intermissionDuration = clean ? 2.4 : 2.9;
   intermissionUntil = clock + intermissionDuration;
-  const pick = run.wave + (clean ? 0 : run.lives);
+  const pick = clean ? run.wave : run.wave * 3 + run.lives;
+  const wipeLines = WIPE_LINES[res.wipeCause ?? 'foam'];
   ui.interKicker.textContent = clean ? `Wave ${wave.index} cleared · +${bonus}` : `Wipeout · wave ${wave.index}`;
-  ui.interTitle.textContent = clean ? CLEAN_LINES[pick % CLEAN_LINES.length] : WIPE_LINES[pick % WIPE_LINES.length];
+  ui.interTitle.textContent = clean ? CLEAN_LINES[pick % CLEAN_LINES.length] : wipeLines[pick % wipeLines.length];
   ui.interNote.textContent = clean
     ? `Next up: Wave ${intermissionNext} — ${nextCfg.height} m, ${nextCfg.name.toLowerCase()}. ${nextCfg.section} m to the channel.`
     : `${run.lives} ${run.lives === 1 ? 'board' : 'boards'} left. Next up: Wave ${intermissionNext} — ${nextCfg.height} m, ${nextCfg.name.toLowerCase()}.`;
@@ -489,7 +494,7 @@ function applyEvent(ev: RideEvent): void {
       camera.addTrauma(0.1);
       if (!barrelTipShown && run.wave === 1) {
         barrelTipShown = true;
-        showTransientHint('In the barrel — hold your line with S and A', 'good', 2.4, 1);
+        showTransientHint('In the barrel — tap A to hold your line', 'good', 2.4, 1);
       }
       break;
     case 'wipe':
@@ -949,12 +954,15 @@ function bindUI(): void {
         pauseGame();
       }
     } else if (state === 'paused') {
-      if ((e.code === 'KeyP' || e.code === 'Escape' || e.code === 'Enter') && !onControl) {
+      // P and Escape always toggle pause, even when a dialog button has focus.
+      const confirm = e.code === 'Enter' && !onControl;
+      if (e.code === 'KeyP' || e.code === 'Escape' || confirm) {
         e.preventDefault();
         resumeGame();
       }
     } else if (state === 'intermission') {
-      if ((e.code === 'Enter' || e.code === 'Space' || e.code === 'KeyP' || e.code === 'Escape') && !onControl) {
+      const confirm = (e.code === 'Enter' || e.code === 'Space') && !onControl;
+      if (confirm || e.code === 'KeyP' || e.code === 'Escape') {
         e.preventDefault();
         advanceWave();
       }
@@ -963,7 +971,7 @@ function bindUI(): void {
         e.preventDefault();
         restartRun();
       }
-      if (e.code === 'Escape' && !onControl) {
+      if (e.code === 'Escape') {
         e.preventDefault();
         goTitle();
       }

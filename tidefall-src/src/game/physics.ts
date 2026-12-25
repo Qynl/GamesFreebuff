@@ -31,6 +31,11 @@ export interface RideResult {
 /** How long the wipeout tumble lasts (seconds of simulation time). */
 export const WIPE_TIME = 1.35;
 
+/** Downhill pull on the high face (p per second) when no carve is held. */
+export function trimDrift(p: number): number {
+  return -0.105 * smoothstep(0.55, 0.72, p);
+}
+
 /**
  * One rider on one wave.
  *
@@ -47,7 +52,7 @@ export class Ride {
   /** World x where this wave starts (break front at time 0). */
   waveStartX = WAVE.XB0;
   /** Metres from the wave start to the channel. */
-  section = 190;
+  section = 185;
   startX = 0;
   d: number = WAVE.D_START;
   p: number = WAVE.P_START;
@@ -61,6 +66,7 @@ export class Ride {
   barrel = 0;
   inBarrel = false;
   wipeTimer = 0;
+  lipTimer = 0;
   wipeCause: WipeCause | null = null;
   wipeSpin = 0;
   finished = false;
@@ -89,7 +95,7 @@ export class Ride {
     this.mode = 'ride';
     this.time = 0;
     this.waveStartX = WAVE.XB0;
-    this.section = 190;
+    this.section = 185;
     this.xb = breakXAt(0);
     this.d = attract ? WAVE.D_AHEAD : WAVE.D_START;
     this.p = attract ? 0.6 : WAVE.P_START;
@@ -103,6 +109,7 @@ export class Ride {
     this.barrel = 0;
     this.inBarrel = false;
     this.wipeTimer = 0;
+    this.lipTimer = 0;
     this.wipeCause = null;
     this.wipeSpin = 0;
     this.finished = false;
@@ -144,7 +151,7 @@ export class Ride {
     const peel = peelSpeed(this.time);
     const wantVx = peel + clamp((targetD - this.d) * 0.62, -5.5, 5.5);
     const pace = clamp((wantVx - this.vx) * 0.9, -1, 1);
-    const carve = clamp((targetP - this.p) * 5.8 - this.vp * 0.5, -1, 1);
+    const carve = clamp((targetP - this.p) * 5.8 - this.vp * 0.5 - trimDrift(this.p) / 0.42, -1, 1);
     return { carve, pace, jump: false };
   }
 
@@ -274,21 +281,23 @@ export class Ride {
       this.spinVel = carve * 0.9;
       this.barrel = 0;
       this.inBarrel = false;
+      this.lipTimer = 0;
       this.events.push({ type: 'jump' });
       return;
     }
 
-    // Speed: the board glides toward the peel speed on its own, so a rider who
-    // does nothing holds the pocket. W pushes ahead of the curl, S eases back,
-    // dropping toward the trough (D) adds speed and climbing (A) trades it away.
-    const drag = (peel - this.vx) * 2.6;
+    // Speed: the board drifts a little behind the peel when you coast, so W
+    // pushes ahead of the curl and S eases back toward the foam. Dropping
+    // toward the trough (D) adds speed and climbing (A) trades it away.
+    const drag = (peel - 0.75 - this.vx) * 2.6;
     const pump = pace > 0 ? pace * 11.5 : pace * 11.0;
     const slope = -carve * 4.2;
     this.vx += (drag + pump + slope) * dt;
     this.vx = clamp(this.vx, 7.2, 28.5);
 
-    // Position across the face.
-    this.vp = damp(this.vp, carve * 0.42, 9.5, dt);
+    // Position across the face: gravity slides the board toward the trough on
+    // the high face, so the barrel needs A taps to hold the line.
+    this.vp = damp(this.vp, carve * 0.42 + trimDrift(this.p), 9.5, dt);
     this.p += this.vp * dt;
     if (this.p < 0.03) {
       this.p = 0.03;
@@ -296,6 +305,13 @@ export class Ride {
     } else if (this.p > 0.965) {
       this.p = 0.965;
       this.vp = Math.min(0, this.vp);
+    }
+    // Stall on top of the lip and the wave throws you over the falls.
+    if (this.p > 0.955) this.lipTimer += dt;
+    else this.lipTimer = 0;
+    if (this.lipTimer > 0.45) {
+      this.startWipe('lip');
+      return;
     }
 
     // Relative position to the peel.
@@ -320,7 +336,7 @@ export class Ride {
       this.currentBarrel += dt;
       this.barrelTime += dt;
       this.longestBarrel = Math.max(this.longestBarrel, this.currentBarrel);
-      this.combo = Math.min(9.9, this.combo + dt * (0.45 + 0.55 * this.barrel));
+      this.combo = Math.min(9.9, this.combo + dt * (0.16 + 0.24 * this.barrel));
       this.bestCombo = Math.max(this.bestCombo, this.combo);
       this.comboTimer = 0;
       if (!this.inBarrel && prevBarrel < 0.24) this.events.push({ type: 'barrel-enter' });
@@ -337,7 +353,10 @@ export class Ride {
     }
 
     if (!this.isAttract) {
-      const rate = 11 + this.vx * 1.08 + this.barrel * 122;
+      // Long tube rides still pay, but taper so parking in the barrel is not
+      // the only winning line.
+      const tubeRate = this.barrel * 118 * clamp(1 - this.currentBarrel / 16, 0.2, 1);
+      const rate = 11 + this.vx * 1.08 + tubeRate;
       this.score += rate * this.combo * dt;
     }
   }

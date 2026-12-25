@@ -1,6 +1,6 @@
 import { mat4, vec3 } from 'gl-matrix';
 import { clamp, damp, lerp } from './noise';
-import { Ride } from './physics';
+import { Ride, WIPE_TIME } from './physics';
 import { WAVE, faceHeight, facePoint } from './wave';
 
 export type CameraMode = 'title' | 'chase';
@@ -55,7 +55,7 @@ export class CameraRig {
     const py = pp[1];
     const pz = pp[2];
     const wipe = ride.mode === 'wipe';
-    const wipeT = wipe ? 1 - clamp(ride.wipeTimer / 1.35, 0, 1) : 0;
+    const wipeT = wipe ? 1 - clamp(ride.wipeTimer / WIPE_TIME, 0, 1) : 0;
     const hs = WAVE.H0 / 21;
     // On narrow (portrait) frames, aim closer to the rider so the surfer and
     // the tube stay inside the cropped horizontal field of view.
