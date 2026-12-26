@@ -570,9 +570,8 @@ export class Renderer {
       const wxb = rideWave ? ride.xb : ambient!.xb;
       const wz = rideWave ? (extras.waveZ ?? 0) : ambient!.z;
       const wH = rideWave ? WAVE.H0 : ambient!.crestH;
-      const wBarrel = rideWave
-        ? clamp((ride.inBarrel ? ride.barrel : 0) + (extras.extraBarrel ?? 0), 0, 1.2)
-        : 0.42 + 0.22 * Math.sin(clock * 0.31);
+      // An unridden wave is drawn exactly as a ride starts: no curl yet.
+      const wBarrel = rideWave ? clamp((ride.inBarrel ? ride.barrel : 0) + (extras.extraBarrel ?? 0), 0, 1.2) : 0;
       this.wave
         .use()
         .m4('uViewProj', camera.viewProj)

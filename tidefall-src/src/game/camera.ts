@@ -1,9 +1,9 @@
 import { mat4, vec3 } from 'gl-matrix';
 import { clamp, damp, lerp } from './noise';
-import { Ride, WIPE_TIME } from './physics';
+import { Ride } from './physics';
 import { WAVE, faceHeight, facePoint } from './wave';
 
-export type CameraMode = 'title' | 'chase' | 'explore';
+export type CameraMode = 'title' | 'explore';
 
 /** Open-water rider state the explore and title cameras follow. */
 export interface FreeView {
@@ -14,14 +14,19 @@ export interface FreeView {
   speed: number;
   boostK: number;
   steer: number;
+  /** 0..1: eases the lens down to the tube mouth while the rider is barrelled. */
+  tube?: number;
+  /** Lowest world x the lens may take (keeps it clear of the whitewater heap). */
+  minX?: number;
 }
 
 /**
  * One rig for the whole odyssey:
- * - explore: a chase camera behind the jet board that pulls back with speed.
+ * - explore: a chase camera behind the board that pulls back with speed. The
+ *   same rig follows the rider onto a wave (the caller feeds it the wave
+ *   position), so catching a set never cuts the camera. When the rider climbs
+ *   into the barrel it eases down to the tube mouth (free.tube).
  * - title: a slow cinematic tracking shot off the rider's quarter.
- * - chase: the low tube-mouth camera for riding a break (with a z offset so the
- *   wave sits at its break in world space).
  */
 export class CameraRig {
   pos = vec3.fromValues(30, 16, 2);
@@ -29,7 +34,7 @@ export class CameraRig {
   fov = 58;
   roll = 0;
   trauma = 0;
-  mode: CameraMode = 'chase';
+  mode: CameraMode = 'explore';
   private shakeClock = 0;
   private desiredPos = vec3.create();
   private desiredTarget = vec3.create();
@@ -37,6 +42,8 @@ export class CameraRig {
   private desiredFov = 58;
 
   private rollM = mat4.create();
+  private tubePos = vec3.create();
+  private tubeTarget = vec3.create();
 
   /** Dev-only fixed camera override (used for framing diagnostics). */
   debugPos: vec3 | null = null;
@@ -80,6 +87,42 @@ export class CameraRig {
         vec3.set(this.desiredTarget, free.x + fx * ahead, free.y + 1.5 + (1 - narrow) * 2.2, free.z + fz * ahead);
         this.desiredFov = 56 + sk * 7 + free.boostK * 7;
         this.desiredRoll = -free.steer * 0.045;
+        if (free.minX !== undefined && this.desiredPos[0] < free.minX) this.desiredPos[0] = free.minX;
+
+        // Deep in the tube the lens eases from the chase view down to the
+        // mouth of the barrel, so the rider stays in view under the pitching
+        // lip. The blend follows the barrel factor: it moves only as the
+        // rider climbs into the pocket, never as a cut.
+        const tube = free.tube ?? 0;
+        if (tube > 0.001) {
+          const pp = facePoint(ride.xb, ride.d, ride.p);
+          const px = pp[0];
+          const py = pp[1];
+          const pz = pp[2];
+          const hs = WAVE.H0 / 21;
+          const tb = ride.barrel;
+          const carve = clamp(ride.vp / 0.42, -1, 1);
+          const speedK = clamp((ride.vx - 14.5) * 0.05, -0.45, 0.95);
+          const back = lerp(10.2, 7.4, tb) + speedK * 0.55;
+          const tubeY = lerp(2.8 + 1.4 * hs + ride.p * 2.5, 2.2 + 0.5 * hs, tb);
+          const tubeZ = Math.max(pz + lerp(17.6, 19.2, tb) - carve * 0.9, 3.0);
+          vec3.set(this.tubePos, Math.max(px - back, ride.xb - 1.2 + 2.2 * tb), tubeY, tubeZ);
+          const aheadT = lerp(6.6, 1.8, tb) * (0.55 + 0.45 * narrow);
+          const ty = lerp(2.0 + py * 0.64 + ride.p * 1.15, py * 0.88 + 0.3, tb) + ride.airY * 0.12;
+          const tz = pz + lerp(7.6, 5.6, tb) * narrow + carve * 0.28;
+          vec3.set(this.tubeTarget, px + aheadT, ty, tz);
+          // The tube camera is built in wave-local space, then moved to the break.
+          this.groundClamp(this.tubePos, ride, 1.35);
+          this.tubePos[2] += zBase;
+          this.tubeTarget[2] += zBase;
+          if (free.minX !== undefined && this.tubePos[0] < free.minX) this.tubePos[0] = free.minX;
+          const tubeFov = 55 + clamp((ride.vx - 14.5) * 0.5, -3.5, 7.0) + tb * 5.4;
+          vec3.lerp(this.desiredPos, this.desiredPos, this.tubePos, tube);
+          vec3.lerp(this.desiredTarget, this.desiredTarget, this.tubeTarget, tube);
+          this.desiredFov = lerp(this.desiredFov, tubeFov, tube);
+          this.desiredRoll = lerp(this.desiredRoll, -carve * 0.02, tube);
+        }
+
         if (snap) {
           vec3.copy(this.pos, this.desiredPos);
           vec3.copy(this.target, this.desiredTarget);
@@ -90,6 +133,7 @@ export class CameraRig {
           vec3.lerp(this.target, this.target, this.desiredTarget, 1 - Math.exp(-6.5 * dt));
           this.fov = damp(this.fov, this.desiredFov, 3.0, dt);
           this.roll = damp(this.roll, this.desiredRoll, 4.0, dt);
+          if (free.minX !== undefined && this.pos[0] < free.minX) this.pos[0] = free.minX;
         }
       } else {
         // Title: slow drift off the rider's left quarter, looking down the line.
@@ -121,68 +165,9 @@ export class CameraRig {
           this.roll = damp(this.roll, this.desiredRoll, 2.0, dt);
         }
       }
-    } else {
-      // ------------------------------------------------------- wave chase
-      const pp = facePoint(ride.xb, ride.d, ride.p);
-      const px = pp[0];
-      const py = pp[1];
-      const pz = pp[2];
-      const wipe = ride.mode === 'wipe';
-      const wipeT = wipe ? 1 - clamp(ride.wipeTimer / WIPE_TIME, 0, 1) : 0;
-      const hs = WAVE.H0 / 21;
-      const b = ride.inBarrel ? ride.barrel : 0;
-      const carve = clamp(ride.vp / 0.42, -1, 1);
-      const speedK = clamp((ride.vx - 14.5) * 0.05, -0.45, 0.95);
-
-      // In the tube the lens drops to the mouth of the barrel and looks up
-      // under the pitching lip, so the rider stays in clear view below the roof.
-      let back = lerp(10.2, 7.4, b) + speedK * 0.55;
-      let camY = lerp(2.8 + 1.4 * hs + ride.p * 2.5, 2.2 + 0.5 * hs, b);
-      let camZ = Math.max(pz + lerp(17.6, 19.2, b) - carve * 0.9, 3.0);
-      if (wipe) {
-        back += 1.8 * wipeT;
-        camY += 1.6 * wipeT;
-        camZ += 1.4 * wipeT;
-      }
-      vec3.set(this.desiredPos, Math.max(px - back, ride.xb - 1.2 + 2.2 * b), camY, camZ);
-
-      const ahead = lerp(6.6, 1.8, b) * (0.55 + 0.45 * narrow) - (ride.mode === 'air' ? 0.4 : 0);
-      const ty = lerp(2.0 + py * 0.64 + ride.p * 1.15, py * 0.88 + 0.3, b) + ride.airY * 0.12;
-      let tz = pz + lerp(7.6, 5.6, b) * narrow + carve * 0.28;
-      if (wipe) {
-        tz += 1.4 * wipeT;
-        vec3.set(this.desiredTarget, px + ahead, ty - wipeT * 0.9, tz);
-      } else {
-        vec3.set(this.desiredTarget, px + ahead, ty, tz);
-      }
-
-      this.desiredFov = 55 + clamp((ride.vx - 14.5) * 0.5, -3.5, 7.0) + b * 5.4;
-      this.desiredRoll = -carve * 0.02 - (wipe ? Math.sin(wipeT * 9) * 0.03 * (1 - wipeT) : 0);
-      this.groundClamp(this.desiredPos, ride, 1.35);
-
-      // The break sits at zBase in world space; the wave maths is z-local.
-      this.desiredPos[2] += zBase;
-      this.desiredTarget[2] += zBase;
-
-      if (snap) {
-        vec3.copy(this.pos, this.desiredPos);
-        vec3.copy(this.target, this.desiredTarget);
-        this.fov = this.desiredFov;
-        this.roll = this.desiredRoll;
-      } else {
-        const kp = wipe ? 3.2 : 5.6;
-        const kt = wipe ? 4.6 : 7.4;
-        vec3.lerp(this.pos, this.pos, this.desiredPos, 1 - Math.exp(-kp * dt));
-        vec3.lerp(this.target, this.target, this.desiredTarget, 1 - Math.exp(-kt * dt));
-        // Track the peel in x so the rider never drifts off the frame edge.
-        this.pos[0] = this.desiredPos[0];
-        this.target[0] = this.desiredTarget[0];
-        this.fov = damp(this.fov, this.desiredFov, wipe ? 2.2 : 3.4, dt);
-        this.roll = damp(this.roll, this.desiredRoll, 5.0, dt);
-      }
     }
 
-    // Trauma-based shake (wave riding only).
+    // Trauma-based shake.
     this.shakeClock += dt;
     if (!reducedMotion) {
       if (this.trauma > 0.001) {

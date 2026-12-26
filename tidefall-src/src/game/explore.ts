@@ -1,6 +1,6 @@
 import { clamp, damp } from './noise';
 import { RideInput } from './physics';
-import { HOME, collideSurf, collideWorld } from './world';
+import { HOME, collideWorld } from './world';
 
 /**
  * Free-roam jet board: the open-world way to travel Blackreach.
@@ -85,15 +85,8 @@ export class ExploreState {
 
     const fx = Math.cos(this.heading);
     const fz = Math.sin(this.heading);
-    let nx = this.x + fx * this.speed * dt;
-    let nz = this.z + fz * this.speed * dt;
-    const wave = collideSurf(nx, nz, this.z);
-    if (wave.hit) {
-      nx = wave.x;
-      nz = wave.z;
-      this.speed *= 0.72;
-      this.boostTime = 0;
-    }
+    const nx = this.x + fx * this.speed * dt;
+    const nz = this.z + fz * this.speed * dt;
     const col = collideWorld(nx, nz);
     if (col.hit) {
       this.speed *= 0.55;

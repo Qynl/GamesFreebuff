@@ -17,8 +17,8 @@ import { SprayFX } from './game/particles';
 import { Ride, RideEvent, RideInput } from './game/physics';
 import { ExploreState, swellAt } from './game/explore';
 import { LOOKS, SceneLook, applyWaveShape, cloneLook, lerpLook } from './game/waves';
-import { BREAKS, HOME, SurfBreak, breakById, collideWorld, nearestBreak, regionLook } from './game/world';
-import { peelSpeed } from './game/wave';
+import { BREAKS, HOME, SurfBreak, breakById, collideSurf, collideWorld, nearestBreak, regionLook, waveBody } from './game/world';
+import { WAVE, breakXAt, facePoint, peelSpeed } from './game/wave';
 
 type AppState = 'boot' | 'title' | 'explore' | 'riding' | 'wiping' | 'paused';
 
@@ -52,7 +52,6 @@ const ui = {
   hudPlace: $<HTMLElement>('hud-place'),
   scoreLabel: $<HTMLElement>('score-label'),
   hudScore: $<HTMLElement>('hud-score'),
-  hudCombo: $<HTMLElement>('hud-combo'),
   hudSub: $<HTMLElement>('hud-sub'),
   compass: $<HTMLDivElement>('compass'),
   compassTrack: $<HTMLDivElement>('compass-track'),
@@ -62,9 +61,6 @@ const ui = {
   compassState: $<HTMLElement>('compass-state'),
   hudBarrel: $<HTMLDivElement>('hud-barrel'),
   barrelTime: $<HTMLElement>('barrel-time'),
-  waveBanner: $<HTMLDivElement>('wave-banner'),
-  wbTitle: $<HTMLElement>('wb-title'),
-  wbSub: $<HTMLElement>('wb-sub'),
   runToast: $<HTMLDivElement>('run-toast'),
   toastTitle: $<HTMLElement>('toast-title'),
   toastSub: $<HTMLElement>('toast-sub'),
@@ -75,9 +71,7 @@ const ui = {
   touch: $<HTMLDivElement>('touch'),
   stickZone: $<HTMLDivElement>('stick-zone'),
   stickKnob: $<HTMLDivElement>('stick-knob'),
-  stickCaption: $<HTMLElement>('stick-caption'),
   btnAir: $<HTMLButtonElement>('btn-air'),
-  airLabel: $<HTMLElement>('air-label'),
   airKey: $<HTMLElement>('air-key'),
   howto: $<HTMLDivElement>('howto'),
   pause: $<HTMLDivElement>('pause'),
@@ -125,9 +119,15 @@ let perfAccum = 0;
 let perfFrames = 0;
 
 let curLook: SceneLook = cloneLook(LOOKS.golden);
-let waveBannerUntil = 0;
 let barrelTipShown = false;
-let titleHintShown = false;
+/** The last ridden set, still peeling down the line after the rider leaves it. */
+let ghost: { breakId: string; waveStartX: number; time: number } | null = null;
+/** Camera heading while it swings from the entry heading to down the line. */
+let waveYaw = 0;
+
+function ghostX(g: { waveStartX: number; time: number }): number {
+  return g.waveStartX + (breakXAt(g.time) - WAVE.XB0);
+}
 
 // Session + saved progress
 const session = { total: 0, bestWave: 0, wavesCleared: 0, rides: 0 };
@@ -264,12 +264,6 @@ function clearToast(): void {
   ui.runToast.classList.remove('is-visible');
 }
 
-function updateModeUI(): void {
-  const riding = app.dataset.mode === 'ride';
-  ui.airLabel.textContent = riding ? 'Air' : 'Boost';
-  ui.stickCaption.textContent = riding ? 'Carve · Pace' : 'Ride · Steer';
-}
-
 function camFree(): FreeView {
   return {
     x: explore.x,
@@ -280,6 +274,36 @@ function camFree(): FreeView {
     boostK: explore.boostK,
     steer: explore.steer,
   };
+}
+
+/** Camera input while the board is on a wave: the same chase rig, fed the wave rider. */
+function waveFree(): FreeView {
+  const pp = facePoint(ride.xb, ride.d, ride.p);
+  const wz = activeSpot ? activeSpot.def.z : 0;
+  // The tube blend follows the barrel factor, so it eases in only as the
+  // rider climbs into the pocket.
+  const b = clamp((ride.barrel - 0.22) / 0.58, 0, 1);
+  return {
+    x: pp[0],
+    y: pp[1] + ride.airY,
+    z: wz + pp[2],
+    heading: waveYaw,
+    speed: ride.vx,
+    boostK: 0,
+    steer: clamp(ride.vp / 0.42, -1, 1),
+    tube: b * b * (3 - 2 * b),
+    // Never let the lens drop behind the break front into the whitewater heap.
+    minX: ride.xb - 3,
+  };
+}
+
+/** Where the rider is in the world right now (free roam or on a wave). */
+function riderWorld(): { x: number; z: number; heading: number } {
+  if (activeSpot && (state === 'riding' || state === 'wiping' || state === 'paused')) {
+    const pp = facePoint(ride.xb, ride.d, ride.p);
+    return { x: pp[0], z: activeSpot.def.z + pp[2], heading: 0 };
+  }
+  return { x: explore.x, z: explore.z, heading: explore.heading };
 }
 
 function drawFree(): FreeDrawState {
@@ -301,13 +325,12 @@ function goTitle(): void {
   state = 'title';
   pausedFrom = 'title';
   app.dataset.state = 'title';
-  app.dataset.mode = 'explore';
   input.enabled = false;
   input.clear();
   activeSpot = null;
-  waveBannerUntil = 0;
+  ghost = null;
+  waveYaw = 0;
   barrelTipShown = false;
-  titleHintShown = false;
   clearHint();
   clearToast();
   explore.reset(false);
@@ -326,9 +349,8 @@ function goTitle(): void {
   fx.clear();
   fx.resetRng();
   fx.zOffset = 0;
-  app.classList.remove('is-barrel', 'is-banner');
+  app.classList.remove('is-barrel');
   hudCache.set('barrelOn', 'false');
-  hudCache.set('bannerOn', 'false');
   setStyle('lensBarrel', app, '--barrel', '0.00');
   setStyle('lensDanger', app, '--danger', '0.00');
   curLook = regionLook(explore.x, explore.z);
@@ -339,7 +361,6 @@ function goTitle(): void {
   }
   ui.btnPause.hidden = true;
   updateBestUI();
-  updateModeUI();
   camera.update(1 / 60, ride, 'title', clock, aspect, reducedMotion, true, 0, camFree());
 }
 
@@ -351,15 +372,15 @@ function startGame(): void {
   state = 'explore';
   pausedFrom = 'explore';
   app.dataset.state = 'explore';
-  app.dataset.mode = 'explore';
   explore.reset(true);
+  waveYaw = 0;
   explore.y = swellAt(explore.x, explore.z, clock).y;
   for (const rt of spots) {
     rt.armed = true;
     rt.restUntil = 0;
   }
   activeSpot = null;
-  waveBannerUntil = 0;
+  ghost = null;
   clearHint();
   clearToast();
   fx.clear();
@@ -381,7 +402,6 @@ function startGame(): void {
     5.0,
     1,
   );
-  updateModeUI();
   updateHud();
   camera.update(1 / 60, ride, 'explore', clock, aspect, reducedMotion, true, 0, camFree());
   canvas.focus({ preventScroll: true });
@@ -421,44 +441,34 @@ function discoverSpot(rt: SpotRt): void {
   if (audio) audio.event({ type: 'exit' });
 }
 
-function startSpotWave(rt: SpotRt): void {
+/**
+ * Catches a set from open water. Nothing about the scene switches: the board
+ * stays where it is, the wake keeps its place, and the same camera, HUD and
+ * controls carry on. The wave lifts the board up its face.
+ */
+function catchWave(rt: SpotRt, entryX: number): void {
   const b = rt.def;
   if (!found.has(b.id)) discoverSpot(rt);
   activeSpot = rt;
   applyWaveShape(b);
-  ride.startWave(b.x, b.section);
-  fx.clear();
-  fx.resetRng();
-  fx.zOffset = 0;
+  const wb = waveBody(b);
+  const entryD = clamp(entryX - b.x, wb.doorFrom - b.x, wb.doorTo - b.x);
+  ride.catchWave(b.x, b.section, entryD, Math.abs(explore.speed));
+  waveYaw = Math.atan2(Math.sin(explore.heading), Math.cos(explore.heading));
+  // Particles were stored in world space; the wave renderer works in
+  // wave-local z, so shift them instead of clearing the wake behind the board.
+  fx.rebaseZ(-b.z);
+  ghost = null;
   rt.armed = false;
   rt.restUntil = clock + 7;
   state = 'riding';
   pausedFrom = 'riding';
   app.dataset.state = 'riding';
-  app.dataset.mode = 'ride';
-  curLook = LOOKS[b.lookName];
-  flash = Math.max(flash, 0.35);
-  waveBannerUntil = clock + 3.0;
-  ui.wbTitle.textContent = b.name;
-  ui.wbSub.textContent = b.kind;
   barrelTipShown = false;
   session.rides++;
   input.enabled = true;
-  input.clearJump();
   ui.btnPause.hidden = false;
-  if (audio) {
-    audio.setScene('playing');
-    audio.setMuted(muted);
-  }
-  showTransientHint(
-    isCoarse ? 'Drop in! Drag to carve · Air to jump' : 'Drop in! A/D carve · W push · S ease back · Space air',
-    'good',
-    4.2,
-    1,
-  );
-  updateModeUI();
   updateHud();
-  canvas.focus({ preventScroll: true });
 }
 
 function endSpotWave(clean: boolean): void {
@@ -470,9 +480,10 @@ function endSpotWave(clean: boolean): void {
   const gained = res.score + bonus;
   session.total += gained;
   if (clean) session.wavesCleared++;
-  const newBest = gained > session.bestWave;
+  // Only a completed wave can be a best wave; a wipeout still pays the session.
+  const newBest = clean && gained > session.bestWave;
   if (newBest) session.bestWave = gained;
-  spotBest[b.id] = Math.max(spotBest[b.id] ?? 0, gained);
+  if (clean) spotBest[b.id] = Math.max(spotBest[b.id] ?? 0, gained);
   saveProgress();
   updateBestUI();
 
@@ -486,14 +497,15 @@ function endSpotWave(clean: boolean): void {
     showToast('Wipeout', `${wipeLine} ${b.name} · ${gained.toLocaleString('en-US')} pts`);
   }
 
-  // Back out into the channel beside the break.
+  // The rider keeps their place in the world. The set peels on down the line
+  // without them and the break rests for a few seconds before it re-forms.
+  const wb = waveBody(b);
+  const pp = facePoint(ride.xb, ride.d, ride.p);
   activeSpot = null;
-  const back = { x: ride.xb + 13, z: b.z + 16 };
-  const col = collideWorld(back.x, back.z);
-  explore.x = col.x;
-  explore.z = col.z;
+  explore.x = pp[0];
+  explore.z = b.z + Math.max(pp[2], wb.zFront - b.z + 0.3);
   explore.heading = 0;
-  explore.speed = 9;
+  explore.speed = clean ? clamp(ride.vx * 0.8, 8, 20) : 5;
   explore.steer = 0;
   explore.boost = Math.max(explore.boost, 0.7);
   explore.boostTime = 0;
@@ -501,24 +513,20 @@ function endSpotWave(clean: boolean): void {
   explore.y = swellAt(explore.x, explore.z, clock).y;
   explore.pitch = 0;
   explore.roll = 0;
+  fx.rebaseZ(b.z); // particles back to world space
+  fx.emitWake(explore.x, explore.y, explore.z, 1, 0, 12, 0.06, 0);
+  ghost = { breakId: b.id, waveStartX: ride.waveStartX, time: ride.time };
+  waveYaw = 0;
   rt.armed = false;
   rt.restUntil = clock + 7;
-  fx.clear();
-  fx.resetRng();
-  fx.zOffset = 0;
   state = 'explore';
   pausedFrom = 'explore';
   app.dataset.state = 'explore';
-  app.dataset.mode = 'explore';
-  waveBannerUntil = 0;
   input.enabled = true;
-  input.clearJump();
   if (audio) {
     audio.setScene('playing');
     audio.setMuted(muted);
   }
-  showTransientHint('Sail back to the coral buoy for the next set', '', 4.4, 1);
-  updateModeUI();
   updateHud();
 }
 
@@ -543,7 +551,49 @@ function stepTitle(dt: number, t: number): void {
 }
 
 function stepExplore(dt: number, inp: RideInput): void {
+  const prevX = explore.x;
+  const prevZ = explore.z;
   explore.update(dt, inp, clock);
+
+  // Breaking waves are part of the world: their bodies are walls the board
+  // bumps into, and the front of the rideable face is the open door. Crossing
+  // it catches the wave right where the board already is.
+  for (const rt of spots) {
+    if (!rt.armed) continue;
+    const hit = collideSurf(rt.def, explore.x, explore.z, prevX, prevZ);
+    if (hit.catch) {
+      const fxD = Math.cos(explore.heading);
+      const fzD = Math.sin(explore.heading);
+      fx.emitWake(explore.x, explore.y, explore.z, fxD, fzD, Math.abs(explore.speed), dt, explore.boostK);
+      fx.update(dt);
+      catchWave(rt, hit.x);
+      return;
+    }
+    if (hit.hit) {
+      explore.x = hit.x;
+      explore.z = hit.z;
+      explore.speed *= 0.55;
+      explore.boostTime = 0;
+      explore.y = swellAt(explore.x, explore.z, clock).y;
+    }
+  }
+
+  // The set that was just ridden is still peeling down the line: its body is
+  // still a wall until it ends, so the rider can bump along it, not pass through.
+  if (ghost) {
+    const gb = breakById(ghost.breakId);
+    if (gb) {
+      const hit = collideSurf({ x: ghostX(ghost), z: gb.z, section: 0 }, explore.x, explore.z, prevX, prevZ, false);
+      if (hit.hit) {
+        explore.x = hit.x;
+        explore.z = hit.z;
+        explore.speed *= 0.55;
+        explore.boostTime = 0;
+        explore.y = swellAt(explore.x, explore.z, clock).y;
+      }
+    }
+  }
+
   const fxD = Math.cos(explore.heading);
   const fzD = Math.sin(explore.heading);
   fx.emitWake(explore.x, explore.y, explore.z, fxD, fzD, Math.abs(explore.speed), dt, explore.boostK);
@@ -554,21 +604,20 @@ function stepExplore(dt: number, inp: RideInput): void {
     const dPeak = Math.hypot(explore.x - b.x, explore.z - b.z);
     if (!found.has(b.id) && dPeak < b.zoneR + 75) discoverSpot(rt);
     if (!rt.armed && clock >= rt.restUntil) {
+      const wb = waveBody(b);
       const dzx = explore.x - b.zoneX;
       const dzz = explore.z - b.zoneZ;
-      if (Math.hypot(dzx, dzz) > b.zoneR + 24) rt.armed = true;
+      const inBody =
+        explore.x > wb.x0 - 4 && explore.x < wb.x1 + 4 && explore.z > wb.zBack - 4 && explore.z < wb.zFront + 3.4;
+      if (!inBody && Math.hypot(dzx, dzz) > b.zoneR + 24) rt.armed = true;
     }
   }
-  for (const rt of spots) {
-    if (!rt.armed) continue;
-    const b = rt.def;
-    const dx = explore.x - b.zoneX;
-    const dz = explore.z - b.zoneZ;
-    if (dx * dx + dz * dz < b.zoneR * b.zoneR) {
-      startSpotWave(rt);
-      break;
-    }
-  }
+}
+
+function stepGhost(dt: number): void {
+  if (!ghost) return;
+  ghost.time += dt;
+  if (ghostX(ghost) - 30 > explore.x + 150 || nearestBreak(explore.x, explore.z).id !== ghost.breakId) ghost = null;
 }
 
 function applyRideEvent(ev: RideEvent): void {
@@ -605,8 +654,6 @@ function applyRideEvent(ev: RideEvent): void {
         state = 'wiping';
         pausedFrom = 'wiping';
         app.dataset.state = 'wiping';
-        input.enabled = false;
-        input.clear();
         clearHint();
         if (audio) audio.setScene('wiping');
       }
@@ -637,7 +684,8 @@ function stepRide(dt: number, inp: RideInput): void {
 
 // ---------------------------------------------------------------- HUD
 function updateCompass(): void {
-  const hDeg = (explore.heading * 180) / Math.PI;
+  const at = riderWorld();
+  const hDeg = (at.heading * 180) / Math.PI;
   const placePip = (el: HTMLElement, rel: number): void => {
     el.style.left = `${(50 + (rel / 78) * 50).toFixed(1)}%`;
     el.style.opacity = Math.abs(rel) > 82 ? '0' : '1';
@@ -654,8 +702,8 @@ function updateCompass(): void {
   let nearestD = Infinity;
   for (const rt of spots) {
     const b = rt.def;
-    const dx = b.zoneX - explore.x;
-    const dz = b.zoneZ - explore.z;
+    const dx = b.zoneX - at.x;
+    const dz = b.zoneZ - at.z;
     const d = Math.hypot(dx, dz);
     if (d < nearestD) {
       nearestD = d;
@@ -669,7 +717,7 @@ function updateCompass(): void {
   }
 
   const nb = nearest.def;
-  const distPeak = Math.hypot(nb.x - explore.x, nb.z - explore.z);
+  const distPeak = Math.hypot(nb.x - at.x, nb.z - at.z);
   const distTxt = distPeak >= 1000 ? `${(distPeak / 1000).toFixed(1)} km` : `${Math.max(0, Math.round(distPeak / 10) * 10)} m`;
   const st = nearest.armed ? (nearestD < nb.zoneR + 30 ? 'Drop in' : 'Ready') : clock < nearest.restUntil ? 'Reforming' : 'Resting';
   setText('cmpName', ui.compassName, nb.name);
@@ -680,26 +728,17 @@ function updateCompass(): void {
 
 function updateHud(): void {
   if (state === 'title' || state === 'boot') return;
-  const mode = app.dataset.mode;
-  const riding = mode === 'ride' && !!activeSpot;
+  const riding = !!activeSpot;
 
-  setText('label', ui.scoreLabel, riding ? 'Wave score' : 'Session');
-  setText('score', ui.hudScore, (riding ? Math.round(ride.score) : session.total).toLocaleString('en-US'));
-  setText('combo', ui.hudCombo, riding ? `×${ride.combo.toFixed(1)}` : '');
-  setText(
-    'sub',
-    ui.hudSub,
-    riding
-      ? activeSpot!.def.kind
-      : session.bestWave > 0
-        ? `Best wave ${session.bestWave.toLocaleString('en-US')}`
-        : 'No waves ridden yet',
-  );
-  setText('place', ui.hudPlace, riding ? activeSpot!.def.name : 'Blackreach Archipelago');
+  // One HUD for the whole game: the session total ticks up while a wave pays.
+  setText('label', ui.scoreLabel, 'Session');
+  setText('score', ui.hudScore, (session.total + (riding ? Math.round(ride.score) : 0)).toLocaleString('en-US'));
+  setText('sub', ui.hudSub, session.bestWave > 0 ? `Best wave ${session.bestWave.toLocaleString('en-US')}` : 'No waves ridden yet');
+  setText('place', ui.hudPlace, 'Blackreach Archipelago');
 
   const kmh = riding ? Math.round(ride.vx * 3.6) : Math.round(Math.abs(explore.speed) * 3.6);
   setText('speed', ui.speedVal, String(kmh));
-  const speedFrac = riding ? clamp(ride.vx / 28.5, 0, 1) : clamp(Math.abs(explore.speed) / 42, 0, 1);
+  const speedFrac = clamp((riding ? ride.vx : Math.abs(explore.speed)) / 42, 0, 1);
   setStyle('speedFill', ui.speedFill, 'width', `${(speedFrac * 100).toFixed(1)}%`);
   if (!riding) {
     setStyle('boostFill', ui.boostFill, 'width', `${Math.round(clamp(explore.boost, 0, 1) * 100)}%`);
@@ -716,24 +755,18 @@ function updateHud(): void {
   setStyle('lensBarrel', app, '--barrel', (barrelOn ? clamp(0.55 + ride.barrel * 0.45, 0, 1) : 0).toFixed(2));
   setStyle('lensDanger', app, '--danger', (riding ? clamp((7.4 - ride.d) / 4.4, 0, 1) : 0).toFixed(2));
 
-  const bannerOn = riding && clock < waveBannerUntil;
-  if (hudCache.get('bannerOn') !== String(bannerOn)) {
-    hudCache.set('bannerOn', String(bannerOn));
-    ui.waveBanner.classList.toggle('is-visible', bannerOn);
-    app.classList.toggle('is-banner', bannerOn);
-  }
-
   if (toastVisible && clock >= toastUntil) {
     toastVisible = false;
     ui.runToast.classList.remove('is-visible');
   }
 
-  if (mode === 'explore') updateCompass();
+  updateCompass();
 
-  // Hint priority: danger > racing ahead > form notice > timed messages.
+  // Contextual hints only: danger in the foam, racing too far ahead, or a
+  // short timed message. Layout, labels and controls never change.
   let text = '';
   let kind = '';
-  if (state === 'explore' && mode === 'explore') {
+  if (state === 'explore') {
     let nearRest = false;
     for (const rt of spots) {
       const d = Math.hypot(explore.x - rt.def.zoneX, explore.z - rt.def.zoneZ);
@@ -747,7 +780,11 @@ function updateHud(): void {
       kind = '';
     }
   } else if (riding && state === 'riding') {
-    if (ride.d < 6.9) {
+    if (ride.kickout > 0) {
+      // Bonus run to the channel: input is over, so no coaching hint here.
+    } else if (ride.takeoff > 0 && ride.d >= 6.9) {
+      // Still lifting off from open water: the board is not on a line yet.
+    } else if (ride.d < 6.9) {
       text = isCoarse ? 'Foam behind you — push up now!' : 'Foam behind you — push with W';
       kind = ride.d < 4.4 ? 'danger' : 'warn';
     } else if (ride.d > 36) {
@@ -789,7 +826,17 @@ function renderWorld(flashAmt: number): void {
   const nb = nearestBreak(explore.x, explore.z);
   applyWaveShape(nb);
   const camDist = Math.hypot(camera.pos[0] - nb.x, camera.pos[2] - nb.z);
-  const ambient = camDist < 1500 ? { xb: nb.x + 8, time: clock, z: nb.z, crestH: nb.height } : null;
+  // A set that was just ridden keeps peeling down the line without the rider,
+  // so it rolls on instead of vanishing under the board. A resting break has
+  // no wave until it re-forms.
+  let ambient: { xb: number; time: number; z: number; crestH: number } | null = null;
+  if (ghost && ghost.breakId === nb.id && camDist < 1500) {
+    ambient = { xb: ghostX(ghost), time: ghost.time, z: nb.z, crestH: nb.height };
+  }
+  if (!ambient && !ghost && camDist < 1500) {
+    const rt = spots.find((s) => s.def.id === nb.id);
+    if (rt && rt.armed) ambient = { xb: nb.x, time: clock, z: nb.z, crestH: nb.height };
+  }
   renderer.render(ride, camera, fx, clock, {
     flash: flashAmt,
     exposure: 0.98,
@@ -860,7 +907,6 @@ function setupShot(cfg: ShotConfig): void {
   if (cfg.name === 'title' || cfg.name === 'hero') {
     state = 'title';
     app.dataset.state = 'title';
-    app.dataset.mode = 'explore';
     explore.reset(false);
     explore.x = 165;
     explore.z = 182;
@@ -876,7 +922,6 @@ function setupShot(cfg: ShotConfig): void {
     curLook = regionLook(explore.x, explore.z);
     for (let i = 0; i < 120; i++) camera.update(1 / 60, ride, 'title', clock - 2 + i / 60, aspect, false, false, 0, camFree());
     camera.update(1 / 60, ride, 'title', clock, aspect, false, true, 0, camFree());
-    updateModeUI();
     renderWorld(0);
     return;
   }
@@ -885,7 +930,6 @@ function setupShot(cfg: ShotConfig): void {
     state = 'explore';
     pausedFrom = 'explore';
     app.dataset.state = 'explore';
-    app.dataset.mode = 'explore';
     explore.reset();
     if (cfg.name === 'spot') {
       explore.x = b.x - 82;
@@ -910,7 +954,6 @@ function setupShot(cfg: ShotConfig): void {
     camera.update(1 / 60, ride, 'explore', clock, aspect, false, false, 0, camFree());
     for (let i = 0; i < 100; i++) camera.update(1 / 60, ride, 'explore', clock + i / 60, aspect, false, false, 0, camFree());
     camera.update(1 / 60, ride, 'explore', clock + 2, aspect, false, true, 0, camFree());
-    updateModeUI();
     updateHud();
     renderWorld(0);
     return;
@@ -920,10 +963,10 @@ function setupShot(cfg: ShotConfig): void {
   state = 'riding';
   pausedFrom = 'riding';
   app.dataset.state = 'riding';
-  app.dataset.mode = 'ride';
   activeSpot = spots.find((s) => s.def.id === b.id) ?? spots[0];
   applyWaveShape(b);
   ride.startWave(b.x, b.section);
+  waveYaw = 0;
   ride.d = cfg.targetD;
   ride.p = cfg.targetP;
   ride.vx = peelSpeed(0) + 1.0;
@@ -945,12 +988,13 @@ function setupShot(cfg: ShotConfig): void {
     fx.update(1 / 120);
     if (!cfg.wipe && (ride.mode === 'wipe' || ride.finished)) break;
   }
-  curLook = LOOKS[b.lookName];
-  waveBannerUntil = 0;
-  updateModeUI();
+  const shotFree = waveFree();
+  curLook = regionLook(shotFree.x, shotFree.z);
   updateHud();
-  for (let i = 0; i < 90; i++) camera.update(1 / 60, ride, 'chase', clock - (90 - i) / 60, aspect, false, false, b.z);
-  camera.update(1 / 60, ride, 'chase', clock, aspect, false, true, b.z);
+  for (let i = 0; i < 90; i++) {
+    camera.update(1 / 60, ride, 'explore', clock - (90 - i) / 60, aspect, false, false, b.z, shotFree);
+  }
+  camera.update(1 / 60, ride, 'explore', clock, aspect, false, true, b.z, shotFree);
   renderWorld(0);
 }
 
@@ -990,7 +1034,11 @@ function maybeResize(): void {
 }
 
 function tickRideFrame(dt: number, inp: RideInput): void {
-  camera.update(dt, ride, 'chase', clock, aspect, reducedMotion, false, activeSpot ? activeSpot.def.z : 0);
+  const pp = facePoint(ride.xb, ride.d, ride.p);
+  const wz = activeSpot ? activeSpot.def.z : 0;
+  // The look keeps blending from the open-sea palette to the break's light.
+  curLook = lerpLook(curLook, regionLook(pp[0], wz + pp[2]), 1 - Math.exp(-0.8 * dt));
+  camera.update(dt, ride, 'explore', clock, aspect, reducedMotion, false, wz, waveFree());
   if (audio) audio.update(dt, ride, state === 'riding' ? inp.carve : 0);
   updateHud();
   renderWorld(0);
@@ -1071,6 +1119,7 @@ function frame(now: number): void {
       if (state !== 'explore') break;
     }
     if (accumulator > STEP * 8) accumulator = 0;
+    stepGhost(dt);
     curLook = lerpLook(curLook, regionLook(explore.x, explore.z), 1 - Math.exp(-0.8 * dt));
     if (state === 'explore') {
       camera.update(dt, ride, 'explore', clock, aspect, reducedMotion, false, 0, camFree());
@@ -1261,11 +1310,14 @@ async function init(): Promise<void> {
     goTitle,
     pauseGame,
     resumeGame,
-    startSpotWave: (id: string) => {
+    catchWave: (id: string, atX?: number) => {
       const rt = spots.find((s) => s.def.id === id);
-      if (rt) startSpotWave(rt);
+      if (rt) catchWave(rt, atX ?? rt.def.x + 24);
     },
     endSpotWave,
+    get ghost() {
+      return ghost;
+    },
     boost: () => explore.triggerBoost(),
     setMuted: (m: boolean) => {
       muted = m;
@@ -1298,6 +1350,8 @@ async function init(): Promise<void> {
   if (cfg) {
     maybeResize();
     setupShot(cfg);
+    const nb0 = nearestBreak(explore.x, explore.z);
+    const st0 = spots.find((sp) => sp.def.id === nb0.id);
     renderer.render(ride, camera, fx, clock, {
       flash: 0,
       exposure: 0.98,
@@ -1305,7 +1359,7 @@ async function init(): Promise<void> {
       look: curLook,
       rideWave: state === 'riding',
       waveZ: activeSpot ? activeSpot.def.z : 0,
-      ambient: state === 'riding' ? null : { xb: nearestBreak(explore.x, explore.z).x + 8, time: clock, z: nearestBreak(explore.x, explore.z).z, crestH: nearestBreak(explore.x, explore.z).height },
+      ambient: state === 'riding' || !st0 || !st0.armed ? null : { xb: nb0.x, time: clock, z: nb0.z, crestH: nb0.height },
       free: state === 'riding' ? null : drawFree(),
     });
     requestAnimationFrame(() => {

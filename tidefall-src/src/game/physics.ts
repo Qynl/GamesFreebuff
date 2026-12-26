@@ -31,6 +31,16 @@ export interface RideResult {
 /** How long the wipeout tumble lasts (seconds of simulation time). */
 export const WIPE_TIME = 1.35;
 
+/** Takeoff lift when a set catches the board from open water. */
+const TAKEOFF_TIME = 0.9;
+const TAKEOFF_P = 0.03;
+const TAKEOFF_END_P = 0.52;
+
+/** Kick-out: after the channel the rider glides down the face onto the flats. */
+const KICKOUT_TIME = 1.1;
+/** How low on the face the kick-out (or a wipeout wash) has to reach. */
+const FLAT_P = 0.045;
+
 /** Downhill pull on the high face (p per second) when no carve is held. */
 export function trimDrift(p: number): number {
   return -0.105 * smoothstep(0.55, 0.72, p);
@@ -71,6 +81,11 @@ export class Ride {
   wipeSpin = 0;
   finished = false;
   cleanExit = false;
+  /** Seconds left on the takeoff lift after catching a set from open water. */
+  takeoff = 0;
+  private takeoffFrom = 0;
+  /** Seconds left on the kick-out glide after the channel. */
+  kickout = 0;
 
   score = 0;
   combo = 1;
@@ -127,6 +142,9 @@ export class Ride {
     this.distance = 0;
     this.events.length = 0;
     this.startX = this.xb + this.d;
+    this.takeoff = 0;
+    this.takeoffFrom = 0;
+    this.kickout = 0;
   }
 
   /** Places the rider on the next wave of a session. */
@@ -136,6 +154,25 @@ export class Ride {
     this.section = section;
     this.xb = startX;
     this.startX = startX + this.d;
+  }
+
+  /**
+   * Catches a breaking wave from open water. The board keeps its place on the
+   * wave: entryD is how far down the line it touched the face, and entryVx the
+   * speed it carried in. The set lifts it from the waterline onto the face.
+   */
+  catchWave(startX: number, section: number, entryD: number, entryVx: number): void {
+    this.reset(false);
+    this.waveStartX = startX;
+    this.section = section;
+    this.xb = startX;
+    this.d = entryD;
+    this.p = TAKEOFF_P;
+    this.vx = clamp(entryVx, peelSpeed(0) * 0.85, 28.5);
+    this.vp = 0;
+    this.startX = startX + entryD;
+    this.takeoff = TAKEOFF_TIME;
+    this.takeoffFrom = TAKEOFF_P;
   }
 
   /** Metres travelled down the line on this wave. */
@@ -196,6 +233,8 @@ export class Ride {
       this.time += dt * 0.45;
       this.syncBreak();
       this.d = Math.max(0.8, this.d - dt * 2.2);
+      // The whitewater washes the rider down the face to the flats in front.
+      this.p = damp(this.p, FLAT_P * 0.6, 2.6, dt);
       this.spin += this.wipeSpin * dt;
       this.vx = damp(this.vx, 4, 1.6, dt);
       if (this.wipeTimer <= 0 && !this.finished) {
@@ -209,8 +248,8 @@ export class Ride {
     const peel = peelSpeed(this.time);
     this.syncBreak();
 
-    const carve = clamp(input.carve, -1, 1);
-    const pace = clamp(input.pace, -1, 1);
+    let carve = clamp(input.carve, -1, 1);
+    let pace = clamp(input.pace, -1, 1);
 
     if (this.mode === 'air') {
       // ------------------------------------------------------------- airborne
@@ -264,14 +303,17 @@ export class Ride {
         this.startWipe('foam');
         return;
       }
-      if (this.progress >= this.section) {
-        this.finishClean();
-      }
       return;
     }
 
     // ------------------------------------------------------------- on the face
-    if (input.jump && this.d > WAVE.D_WIPE + 1.4) {
+    if (this.kickout > 0) {
+      // Kick-out: the section is done, so the rider drops down the face and
+      // eases off to glide onto the flats. Player input is set aside.
+      carve = -1;
+      pace = -0.55;
+    }
+    if (input.jump && this.kickout <= 0 && this.d > WAVE.D_WIPE + 1.4) {
       this.mode = 'air';
       this.vy = 8.9 + Math.max(0, this.vx - 14) * 0.05;
       this.airY = 0.02;
@@ -295,9 +337,20 @@ export class Ride {
     this.vx += (drag + pump + slope) * dt;
     this.vx = clamp(this.vx, 7.2, 28.5);
 
+    // Takeoff lift: when a set catches the board in open water it carries it
+    // up off the waterline and onto the face. Normal riding takes over as the
+    // lift fades out.
+    let lift = 0;
+    if (this.takeoff > 0) {
+      this.takeoff = Math.max(0, this.takeoff - dt);
+      const k = 1 - this.takeoff / TAKEOFF_TIME;
+      lift = ((TAKEOFF_END_P - this.takeoffFrom) * 2 * (1 - k)) / TAKEOFF_TIME;
+    }
+
     // Position across the face: gravity slides the board toward the trough on
     // the high face, so the barrel needs A taps to hold the line.
-    this.vp = damp(this.vp, carve * 0.42 + trimDrift(this.p), 9.5, dt);
+    const drop = this.kickout > 0 ? -0.55 : 0;
+    this.vp = damp(this.vp, carve * 0.42 + trimDrift(this.p) + lift + drop, 9.5, dt);
     this.p += this.vp * dt;
     if (this.p < 0.03) {
       this.p = 0.03;
@@ -319,13 +372,20 @@ export class Ride {
     this.distance = Math.max(this.distance, this.progress);
     this.topSpeed = Math.max(this.topSpeed, this.vx * 3.6);
 
-    if (this.d < WAVE.D_WIPE) {
+    if (this.d < WAVE.D_WIPE && this.kickout <= 0) {
       this.startWipe('foam');
       return;
     }
-    if (this.progress >= this.section) {
-      this.finishClean();
-      return;
+    // Across the channel the wave lets the rider off: glide down the face
+    // onto the flats while the set peels on.
+    if (this.kickout > 0) {
+      this.kickout = Math.max(0, this.kickout - dt);
+      if (this.p <= FLAT_P || this.kickout <= 0) {
+        this.finishClean();
+        return;
+      }
+    } else if (this.progress >= this.section) {
+      this.kickout = KICKOUT_TIME;
     }
 
     // Barrel state.

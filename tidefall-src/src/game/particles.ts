@@ -121,6 +121,11 @@ export class ParticlePool {
     p.fadePow = o.fadePow ?? 1.0;
   }
 
+  /** Shifts every live particle along z (used when the z reference changes). */
+  rebaseZ(dz: number): void {
+    for (let i = 0; i < this.items.length; i++) this.items[i].z += dz;
+  }
+
   update(dt: number): void {
     let n = 0;
     for (let i = 0; i < this.items.length; i++) {
@@ -220,6 +225,12 @@ export class SprayFX {
   fill(): void {
     this.mist.fill(this.zOffset);
     this.glint.fill(this.zOffset);
+  }
+
+  /** Keeps live particles where they are in the world when zOffset changes. */
+  rebaseZ(dz: number): void {
+    this.mist.rebaseZ(dz);
+    this.glint.rebaseZ(dz);
   }
 
   private rand(): number {

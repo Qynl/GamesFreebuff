@@ -487,24 +487,71 @@ export function collideWorld(x: number, z: number): { x: number; z: number; hit:
   return { x, z, hit };
 }
 
+export interface SurfHit {
+  x: number;
+  z: number;
+  /** True when the rider ran into the wave wall. */
+  hit: boolean;
+  /** True when the rider crossed the open front of the rideable face. */
+  catch: boolean;
+}
+
 /**
- * Keeps the board out of the visible body of each breaking wave.
- * The wave wall runs along x from the break point and curls toward -z; the
- * seaward edge (zFront) is where the open-water zone ring sits, so riders
- * sail into the zone from the front. prevZ resolves which side to push to.
+ * A breaking wave is part of the world. Its body is a wall the board bumps
+ * into, with one open door: the seaward front of the rideable face. Crossing
+ * that front along the face catches the wave where the board already is.
+ * prevX/prevZ tell which side of the wall the board came from.
  */
-export function collideSurf(x: number, z: number, prevZ: number): { x: number; z: number; hit: boolean } {
-  let hit = false;
-  for (const b of BREAKS) {
-    if (x < b.x - 4 || x > b.x + 205) continue;
-    const zFront = b.z + 2.5;
-    const zBack = b.z - 24;
-    if (z < zFront && z > zBack) {
-      hit = true;
-      z = prevZ >= zFront ? zFront : prevZ <= zBack ? zBack : zFront;
-    }
+export interface WaveBody {
+  x0: number;
+  x1: number;
+  zFront: number;
+  zBack: number;
+  /** The open door along the seaward front (the rideable stretch). */
+  doorFrom: number;
+  doorTo: number;
+}
+
+/** One source of truth for where a break's body sits in the world. */
+export function waveBody(b: { x: number; z: number; section: number }): WaveBody {
+  return {
+    x0: b.x - 26,
+    x1: b.x + 216,
+    zFront: b.z + 0.6,
+    zBack: b.z - 24,
+    doorFrom: b.x + 8,
+    doorTo: b.x + b.section - 30,
+  };
+}
+
+export function collideSurf(
+  b: { x: number; z: number; section: number },
+  x: number,
+  z: number,
+  prevX: number,
+  prevZ: number,
+  door = true,
+): SurfHit {
+  const { x0, x1, zFront: zF, zBack: zB, doorFrom: eMin, doorTo: eMax } = waveBody(b);
+  if (x <= x0 || x >= x1 || z >= zF || z <= zB) return { x, z, hit: false, catch: false };
+  if (prevZ >= zF) {
+    if (door && x >= eMin && x <= eMax) return { x, z, hit: false, catch: true };
+    return { x, z: zF, hit: true, catch: false };
   }
-  return { x, z, hit };
+  if (prevZ <= zB) return { x, z: zB, hit: true, catch: false };
+  if (prevX <= x0) return { x: x0, z, hit: true, catch: false };
+  if (prevX >= x1) return { x: x1, z, hit: true, catch: false };
+  // Wave re-formed around the board (should not happen): ease out the nearest side.
+  const dl = x - x0;
+  const dr = x1 - x;
+  const df = zF - z;
+  const db = z - zB;
+  const m = Math.min(dl, dr, df, db);
+  if (m === df) z = zF;
+  else if (m === db) z = zB;
+  else if (m === dl) x = x0;
+  else x = x1;
+  return { x, z, hit: true, catch: false };
 }
 
 // ------------------------------------------------------------------ boats
