@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no" />
   <meta name="theme-color" content="#f4d6aa" />
   <title>AI MODEL RUMBLE — 3D platform fighter above the clouds</title>
-  <meta name="description" content="AI MODEL RUMBLE is a sunlit 3D platform fighter. Choose MiniMax, GPT, Claude or Gemini, build damage, smash rivals past the blast zones and fight for three stocks — or watch four AI bots brawl." />
+  <meta name="description" content="AI MODEL RUMBLE is a sunlit 3D platform fighter. Choose one of seven AI models — MiniMax, GPT, Claude, Gemini, DeepSeek, Mistral or Grok — build damage, smash rivals past the blast zones and fight for three stocks, or watch seven AI bots brawl." />
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='15' fill='%232c1e16'/%3E%3Ccircle cx='32' cy='33' r='17' fill='%23f3c15b'/%3E%3Cpath d='M32 17l4.8 10.2L47 32l-10.2 4.8L32 47l-4.8-10.2L17 32l10.2-4.8z' fill='%23fff8eb'/%3E%3C/svg%3E" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -108,7 +108,7 @@ button:focus-visible, a:focus-visible { outline: 3px solid var(--royal); outline
 }
 .menu-overlay.open { opacity: 1; visibility: visible; pointer-events: auto; }
 .menu-panel {
-  position: relative; pointer-events: auto; width: min(600px, 44vw); max-height: 100%; overflow-y: auto; overflow-x: hidden;
+  position: relative; pointer-events: auto; width: min(660px, 46vw); max-height: 100%; overflow-y: auto; overflow-x: hidden;
   padding: clamp(18px, 2vw, 28px); border-radius: 26px;
   background: linear-gradient(158deg, rgba(255, 251, 243, 0.95) 0%, rgba(251, 240, 222, 0.93) 58%, rgba(248, 231, 207, 0.92) 100%);
   border: 1px solid rgba(255, 255, 255, 0.9);
@@ -144,6 +144,7 @@ button:focus-visible, a:focus-visible { outline: 3px solid var(--royal); outline
 
 /* Fighter cards */
 .fighter-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.fighter-grid .fighter-card:nth-child(7):last-child { grid-column: 1 / -1; }
 .fighter-card {
   --fc: #e95647; --fc-soft: #fff0eb; --fc-ink: #9e2f24;
   position: relative; display: flex; align-items: center; gap: 10px; text-align: left; min-width: 0;
@@ -472,12 +473,15 @@ body.touch-mode #touch.show { display: flex; }
   .seg button { padding: 8px 4px; font-size: 11px; }
   .cta { padding: 11px 12px 11px 15px; }
   .cta-arrow { width: 34px; height: 34px; flex-basis: 34px; }
-  .results-panel { max-height: 64dvh; }
+  .results-panel { max-height: 68dvh; }
   .res-champion-row { gap: 10px; }
   .res-emblem { width: 58px; height: 58px; flex-basis: 58px; border-radius: 17px; }
   .res-emblem svg { width: 36px; height: 36px; }
-  .res-stats { margin-top: 10px; }
-  .res-actions { grid-template-columns: 1fr; }
+  .res-stats { margin-top: 9px; }
+  .res-standings { margin-top: 9px; gap: 3px; }
+  .res-row { padding: 4px 8px; }
+  .res-extras { margin-top: 7px; }
+  .res-actions { grid-template-columns: 1fr; margin-top: 10px; gap: 7px; }
   .touch-pad { grid-template-columns: repeat(3, 48px); grid-template-rows: repeat(2, 48px); gap: 4px; }
   .touch-actions { grid-template-columns: 54px 64px; gap: 5px; }
   .tbtn.attack { height: 52px; }
@@ -490,22 +494,23 @@ body.touch-mode #touch.show { display: flex; }
 }
 @media (min-width: 1061px) and (max-height: 790px) {
   .menu-overlay { padding-top: 58px; padding-bottom: 10px; }
-  .menu-panel { padding: 18px 24px 16px; }
-  .menu-head { margin-bottom: 9px; }
-  .logo { margin-top: 5px; }
-  .logo-small { font-size: 26px; }
-  .logo-big { font-size: 58px; margin-top: 2px; }
-  .tagline { margin-top: 6px; font-size: 11.5px; }
-  .section-head { margin-bottom: 6px; }
-  .fighter-card { padding: 7px 9px; }
-  .fc-emblem { width: 36px; height: 36px; flex-basis: 36px; border-radius: 11px; }
-  .fc-emblem svg { width: 23px; height: 23px; }
-  .fc-name { font-size: 15px; }
-  .move-strip { margin-top: 7px; padding: 7px 10px; }
-  .setup-grid { margin-top: 8px; gap: 6px 10px; }
-  .cpu-row { padding: 6px 10px; }
-  .cta { margin-top: 8px; padding: 9px 14px 9px 16px; }
-  .key-hints { margin-top: 7px; gap: 4px 10px; }
+  .menu-panel { padding: 15px 24px 13px; }
+  .menu-head { margin-bottom: 7px; }
+  .logo { margin-top: 4px; }
+  .logo-small { font-size: 24px; }
+  .logo-big { font-size: 52px; margin-top: 1px; }
+  .tagline { margin-top: 5px; font-size: 11.5px; }
+  .section-head { margin-bottom: 5px; }
+  .fighter-grid { gap: 5px; }
+  .fighter-grid .fighter-card { padding: 6px 8px; }
+  .fc-emblem { width: 34px; height: 34px; flex-basis: 34px; border-radius: 11px; }
+  .fc-emblem svg { width: 22px; height: 22px; }
+  .fc-name { font-size: 14.5px; }
+  .move-strip { margin-top: 6px; padding: 6px 10px; }
+  .setup-grid { margin-top: 7px; gap: 6px 10px; }
+  .cpu-row { padding: 5px 10px; }
+  .cta { margin-top: 6px; padding: 8px 14px 8px 16px; }
+  .key-hints { margin-top: 5px; gap: 4px 10px; }
   .results-panel { padding: 20px 24px; }
   .res-quote { display: none; }
 }
@@ -536,6 +541,34 @@ body.touch-mode #touch.show { display: flex; }
   .hud-name { font-size: 9.5px; }
   body.touch-mode #hud { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
+/* Seven-fighter roster: compact 3-column cards on wide screens, compact 7-card HUD */
+@media (min-width: 821px) {
+  .fighter-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 7px; }
+  .fighter-grid .fighter-card { padding: 8px 8px; gap: 7px; border-radius: 13px; }
+  .fighter-grid .fc-emblem { width: 34px; height: 34px; flex-basis: 34px; border-radius: 10px; }
+  .fighter-grid .fc-emblem svg { width: 22px; height: 22px; }
+  .fighter-grid .fc-name { font-size: 14.5px; gap: 4px; padding-right: 8px; }
+  .fighter-grid .fc-role { font-size: 9px; }
+  .fighter-grid .fc-colors { display: none; }
+  .fighter-grid .fc-check { width: 14px; height: 14px; top: 4px; right: 4px; font-size: 8px; }
+}
+#hud.hud-many { grid-template-columns: repeat(auto-fit, minmax(128px, 1fr)); gap: 6px; }
+#hud.hud-many .hud-card { padding: 5px 7px 5px 11px; gap: 5px; border-radius: 13px; }
+#hud.hud-many .hud-badge { display: none; }
+#hud.hud-many .hud-name { font-size: 11px; letter-spacing: 0.1px; }
+#hud.hud-many .hud-tag { display: none; }
+#hud.hud-many .hud-stocks { gap: 1px; }
+#hud.hud-many .stock { width: 8px; height: 8px; }
+#hud.hud-many .pct-box { min-width: 54px; padding: 3px 6px 4px; border-radius: 9px; }
+#hud.hud-many .hud-pct { font-size: 20px; letter-spacing: -0.6px; }
+#hud.hud-many .hud-sign { font-size: 10px; }
+body.touch-mode #hud.hud-many { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; top: calc(50px + env(safe-area-inset-top)); width: calc(100% - 12px); }
+body.touch-mode #hud.hud-many .hud-card { padding: 3px 4px 3px 6px; gap: 3px; border-radius: 10px; }
+body.touch-mode #hud.hud-many .hud-name { font-size: 9.5px; }
+body.touch-mode #hud.hud-many .hud-stocks { display: none; }
+body.touch-mode #hud.hud-many .pct-box { min-width: 36px; padding: 2px 4px 3px; border-radius: 7px; }
+body.touch-mode #hud.hud-many .hud-pct { font-size: 15px; letter-spacing: -0.4px; }
+body.touch-mode #hud.hud-many .hud-sign { font-size: 8px; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; scroll-behavior: auto !important; }
 }
@@ -581,7 +614,7 @@ body.touch-mode #touch.show { display: flex; }
       <div class="menu-head">
         <span class="eyebrow"><i></i>QYNL GAMES PRESENTS · THE SOLSTICE COURT</span>
         <h1 class="logo" id="game-title"><span class="logo-small">AI MODEL</span><span class="logo-big">RUMBLE</span></h1>
-        <p class="tagline">Four AI models. One floating marble court. Three stocks each. <b>Who rules the sky?</b></p>
+        <p class="tagline">Seven AI models. One floating marble court. Three stocks each. <b>Who rules the sky?</b></p>
       </div>
 
       <div class="section-head">
@@ -611,7 +644,7 @@ body.touch-mode #touch.show { display: flex; }
         <button type="button" class="cpu-row" id="opt-cpu" aria-pressed="false">
           <span class="cpu-copy">
             <b>CPU BATTLE</b>
-            <small>Spectate all four bots fight each other.</small>
+            <small>Spectate all seven bots fight each other.</small>
           </span>
           <span class="switch" aria-hidden="true"><i></i></span>
         </button>
@@ -743,24 +776,27 @@ const EMBLEMS = {
   gpt: '<svg viewBox="0 0 40 40" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round"><circle cx="15.5" cy="17.5" r="8.4"/><circle cx="24.5" cy="17.5" r="8.4"/><circle cx="20" cy="24" r="8.4"/></svg>',
   claude: '<svg viewBox="0 0 40 40" aria-hidden="true" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M11 34 27 8" stroke-width="3.2"/><path d="M20 5.5l3.4 5.4 6 2.1-6 2.1L20 20.5l-3.4-5.4-6-2.1 6-2.1z" fill="currentColor" stroke="none"/><path d="M6.5 30.5 10 34" stroke-width="3.2"/></svg>',
   gemini: '<svg viewBox="0 0 40 40" aria-hidden="true" fill="currentColor"><path d="M14.5 5.5l3 6.8 7 2-7 2-3 6.8-3-6.8-7-2 7-2z"/><path d="M27 18.5l2.4 5.4 5.6 1.6-5.6 1.6L27 32.5l-2.4-5.4-5.6-1.6 5.6-1.6z"/></svg>',
+  deepseek: '<svg viewBox="0 0 40 40" aria-hidden="true"><path d="M5 22c3.6-6.4 10-10 17-8.7 4.6.8 7.6 3.3 9.6 6.2l4.4-2.8-1.4 4 1.6 3.4-4.6.9c-2.6 4.4-8.2 7.2-14.8 6.3C10.6 30.4 6.8 26.8 5 22z" fill="currentColor"/><circle cx="24.6" cy="18.6" r="1.7" fill="#fff8ea"/><path d="M7 11.5a15.5 15.5 0 0 1 8.2-6M10.6 14.8a10 10 0 0 1 5-3.6" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round"/></svg>',
+  mistral: '<svg viewBox="0 0 40 40" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 13h16.5a4.4 4.4 0 1 0-4.2-5.7"/><path d="M5 20.5h25a4.8 4.8 0 1 1-4.4 6.2"/><path d="M5 28h11a3.8 3.8 0 1 1-3.6 4.8"/></svg>',
+  grok: '<svg viewBox="0 0 40 40" aria-hidden="true"><path d="M24 4 9.5 22.5h8.2L15.8 36 30.5 16.8h-8.6z" fill="currentColor"/><path d="M5 7.5 8.5 4M31.5 36l3.5-3.5" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"/></svg>',
 };
 
 const ROSTER = [
   {
     id: 'minimax', name: 'MiniMax', emblem: 'minimax', role: 'Coral speedster', colorsLabel: 'Coral Red & White',
     css: '#e95647', cssInk: '#9e2f24', cssSoft: '#fff0ea', color: 0xeb594a, inkColor: 0xa23026, cream: 0xfff5e4, accent: 0xf2bc55,
-    weight: 0.87, runSpeed: 8.8, airSpeed: 6.35, airAccel: 36, gravity: 36, maxFall: 15.6, jumpV: 14.7, doubleV: 14.2, boost: 6.4,
-    preference: 1.7, lightReach: 2.1, smashReach: 2.6, projectile: 'neutral',
-    trait: 'Overclock', traitDesc: 'Each combo hit adds +6% damage (max +30%).', chainBonus: 0.06,
+    weight: 0.92, runSpeed: 8.8, airSpeed: 6.35, airAccel: 36, gravity: 36, maxFall: 15.6, jumpV: 14.7, doubleV: 14.2, boost: 6.8,
+    preference: 1.7, lightReach: 2.1, smashReach: 2.6, projectile: 'neutral', meteorMin: 3.6,
+    trait: 'Overclock', traitDesc: 'Each combo hit adds +7% damage (max +35%).', chainBonus: 0.07,
     quote: 'Fastest mind on the court. Blink and the combo is already over.',
     loadout: '<b>J</b> Dash Jab · <b>↓J</b> Low Blink <em>(sneak)</em> · <b>K</b> Sonic Wave / Turbo Cross / Rising Frequency / Bass Drop<br><b>Air J</b> Ring Spin · <b>←→J</b> Snap Kick · <b>↑J</b> Rising Beat · <b>↓J</b> Bass Stomp <em>(spike)</em> · <b>↓K</b> Drop the Bass',
   },
   {
     id: 'gpt', name: 'GPT', emblem: 'gpt', role: 'Balanced all-rounder', colorsLabel: 'Emerald Green & Cream',
     css: '#178766', cssInk: '#0d5a43', cssSoft: '#e9f7ef', color: 0x1a946f, inkColor: 0x0e5b45, cream: 0xfff2cf, accent: 0xf2bd55,
-    weight: 1.04, runSpeed: 7.5, airSpeed: 5.6, airAccel: 30, gravity: 36, maxFall: 15.2, jumpV: 14.6, doubleV: 14.0, boost: 5.0,
-    preference: 1.8, lightReach: 2.0, smashReach: 2.7, projectile: 'neutral',
-    trait: 'Context Window', traitDesc: 'Shield recharges 40% faster. Parry timing is more forgiving.', shieldRegen: 1.4, parryWindow: 0.2,
+    weight: 1.04, runSpeed: 7.7, airSpeed: 5.8, airAccel: 30, gravity: 36, maxFall: 15.2, jumpV: 14.6, doubleV: 14.0, boost: 6.3,
+    preference: 1.8, lightReach: 2.0, smashReach: 2.7, projectile: 'neutral', meteorMin: 4.2,
+    trait: 'Context Window', traitDesc: 'A block or parry banks context: your next hit deals +30% damage. Shields recharge 40% faster and parry timing is forgiving.', shieldRegen: 1.4, parryWindow: 0.2, guardBonus: 0.3,
     quote: 'Calm under pressure. The knot tightens right before the slam lands.',
     loadout: '<b>J</b> Prompt Jabs · <b>↓J</b> Quiet Query <em>(sneak)</em> · <b>K</b> Prompt Orb / Overhead Slam / Knot Upper / Token Sweep<br><b>Air J</b> Orb Sweep · <b>←→J</b> Prompt Punt · <b>↑J</b> Knot Toss · <b>↓J</b> Token Drop <em>(spike)</em> · <b>↓K</b> System Slam',
   },
@@ -768,7 +804,7 @@ const ROSTER = [
     id: 'claude', name: 'Claude', emblem: 'claude', role: 'Tactical mid-range', colorsLabel: 'Terracotta Orange & Warm Gold',
     css: '#d16639', cssInk: '#93401f', cssSoft: '#fdf0e7', color: 0xd76b3d, inkColor: 0x93401f, cream: 0xf7e2bd, accent: 0xf0b345,
     weight: 0.99, runSpeed: 7.1, airSpeed: 5.4, airAccel: 29, gravity: 36, maxFall: 15.0, jumpV: 14.4, doubleV: 13.9, boost: 7.8,
-    preference: 2.5, lightReach: 2.9, smashReach: 3.4, projectile: null,
+    preference: 2.5, lightReach: 2.9, smashReach: 3.4, projectile: null, meteorMin: 4.85,
     trait: 'Heavy Verses', traitDesc: 'Staff attacks deal 30% more damage to shields.', shieldDamage: 1.3,
     quote: 'Never rushes. Lets the staff do the thinking, and the sky do the rest.',
     loadout: '<b>J</b> Staff Sweep · <b>↓J</b> Undercurrent <em>(sneak)</em> · <b>K</b> Long Staff Sweep / Upward Slash / Codicil Circle<br><b>Air J</b> Cloak Twirl · <b>←→J</b> Staff Lash · <b>↑J</b> Staff Spire · <b>↓J</b> Falling Verse <em>(spike)</em> · <b>↓K</b> Seal Breaker',
@@ -776,11 +812,38 @@ const ROSTER = [
   {
     id: 'gemini', name: 'Gemini', emblem: 'gemini', role: 'Floaty aerial ace', colorsLabel: 'Royal Blue & Gold',
     css: '#3157c2', cssInk: '#223b8d', cssSoft: '#edf1ff', color: 0x355bc9, inkColor: 0x243d8f, cream: 0xfff0c7, accent: 0xf5c34f,
-    weight: 0.91, runSpeed: 7.7, airSpeed: 6.0, airAccel: 33, gravity: 29, maxFall: 12.0, jumpV: 13.3, doubleV: 16.7, boost: 6.8,
-    preference: 1.9, lightReach: 2.2, smashReach: 2.7, projectile: null,
-    trait: 'Zero-G Ace', traitDesc: 'All aerial attacks deal +10% damage.', airDamage: 1.1,
+    weight: 0.88, runSpeed: 7.7, airSpeed: 5.95, airAccel: 32, gravity: 29, maxFall: 12.0, jumpV: 13.3, doubleV: 15.2, boost: 6.3,
+    preference: 1.9, lightReach: 2.2, smashReach: 2.7, projectile: null, meteorMin: 3.6,
+    trait: 'Zero-G Ace', traitDesc: 'All aerial attacks deal +5% damage.', airDamage: 1.05,
     quote: 'Gravity is a suggestion. The twin stars orbit, and the court tilts.',
     loadout: '<b>J</b> Star Tap · <b>↓J</b> Star Slip <em>(sneak)</em> · <b>K</b> Star Dash Smash / Twin Nova / Eclipse Sweep<br><b>Air J</b> Star Spin · <b>←→J</b> Comet Kick · <b>↑J</b> Twin Spark · <b>↓J</b> Eclipse Dive <em>(spike)</em> · <b>↓K</b> Blackout Nova',
+  },
+  {
+    id: 'deepseek', name: 'DeepSeek', emblem: 'deepseek', role: 'Abyssal hunter', colorsLabel: 'Deep Teal & Pearl',
+    css: '#0f7f8c', cssInk: '#08505b', cssSoft: '#e6f7f6', color: 0x1096a3, inkColor: 0x0a5663, cream: 0xf3fbf7, accent: 0xffd166,
+    weight: 1.0, runSpeed: 7.3, airSpeed: 5.7, airAccel: 31, gravity: 35, maxFall: 14.8, jumpV: 14.2, doubleV: 14.3, boost: 6.3,
+    preference: 2.1, lightReach: 2.6, smashReach: 3.1, projectile: 'neutral', meteorMin: 4.5,
+    trait: 'Deep Pressure', traitDesc: 'Hits brand rivals with Pressure (max 3 stacks, 4s). Each stack makes them take +8% more damage from DeepSeek.', pressureMark: 0.08, pressureMax: 3,
+    quote: 'Sinks to the bottom of the bracket. Every hit tightens the water.',
+    loadout: '<b>J</b> Sonar Jab · <b>↓J</b> Undertow <em>(sneak)</em> · <b>K</b> Piercing Sonar Pulse / Tidal Lunge / Riptide / Whirlpool<br><b>Air J</b> Bubble Burst · <b>←→J</b> Harpoon Drive · <b>↑J</b> Sonar Spire · <b>↓J</b> Anchor Drop <em>(spike)</em> · <b>↓K</b> Trench Breaker',
+  },
+  {
+    id: 'mistral', name: 'Mistral', emblem: 'mistral', role: 'Gale trickster', colorsLabel: 'Violet & Amber',
+    css: '#6f4bd8', cssInk: '#4b2b9e', cssSoft: '#f1ecff', color: 0x7752e0, inkColor: 0x4b2b9e, cream: 0xfff3dc, accent: 0xf7b940,
+    weight: 0.9, runSpeed: 8.0, airSpeed: 6.2, airAccel: 34, gravity: 31, maxFall: 13.2, jumpV: 13.8, doubleV: 15.4, boost: 6.5,
+    preference: 2.0, lightReach: 2.2, smashReach: 2.8, projectile: 'neutral', meteorMin: 3.8,
+    trait: 'Updraft', traitDesc: 'Once per airtime, landing an aerial hit restores the double jump and lifts Mistral upward.', updraft: 3.2,
+    quote: 'Never where you swung. The wind carries her back for one more pass.',
+    loadout: '<b>J</b> Cyclone Slap · <b>↓J</b> Draft Cutter <em>(sneak)</em> · <b>K</b> Slipstream Boomerang / Razor Cyclone / Upburst / Wind Sweep<br><b>Air J</b> Feather Flurry · <b>←→J</b> Gale Kick · <b>↑J</b> Vacuum Rise · <b>↓J</b> Downdraft <em>(spike)</em> · <b>↓K</b> Tempest Drop',
+  },
+  {
+    id: 'grok', name: 'Grok', emblem: 'grok', role: 'Live-wire brawler', colorsLabel: 'Graphite & Volt Lime',
+    css: '#3c424c', cssInk: '#181b20', cssSoft: '#eef1ea', color: 0x454c58, inkColor: 0x1c1f25, cream: 0xf4f5ea, accent: 0xc6f24a,
+    weight: 1.07, runSpeed: 7.9, airSpeed: 5.5, airAccel: 30, gravity: 37, maxFall: 15.8, jumpV: 14.3, doubleV: 13.6, boost: 6.0,
+    preference: 1.6, lightReach: 1.95, smashReach: 2.55, projectile: null, meteorMin: 4.95,
+    trait: 'Static Charge', traitDesc: 'Every third hit discharges a live arc: +3% damage and a lightning jump to rivals within reach.', zapEvery: 3, zapBonus: 3.0, zapRange: 3.6,
+    quote: 'No plan, all voltage. The third hit is the one that bites.',
+    loadout: '<b>J</b> Glitch Jab · <b>↓J</b> Short Fuse <em>(sneak)</em> · <b>K</b> Live Wire Rush / Surge Uppercut / Circuit Breaker<br><b>Air J</b> Static Spin · <b>←→J</b> Volt Tackle · <b>↑J</b> Arc Rise · <b>↓J</b> Ground Fault <em>(spike)</em> · <b>↓K</b> Blackout',
   },
 ];
 ROSTER.forEach((r, i) => { r.index = i; r.badgeColor = '#' + r.color.toString(16).padStart(6, '0'); });
@@ -815,24 +878,24 @@ const MOVES = {
     airUp: makeMove({ name: 'Rising Beat', pose: 'airUp', sfx: 'swingLight', windup: 0.08, recovery: 0.15, total: 0.4, airOnly: true, hits: [
       hit(0.1, 0.15, 1.85, 1.9, 2.0, 7.0, 5.2, 6.8, 87, { hitstop: 0.06, trauma: 0.22, dir: 'away' }),
     ] }),
-    airDown: makeMove({ name: 'Bass Stomp', pose: 'airDown', sfx: 'swing', windup: 0.13, recovery: 0.2, total: 0.48, airOnly: true, hits: [
-      hit(0.15, 0.25, 0.75, 1.8, 1.9, 8.6, 3.4, 4.4, 276, { hitstop: 0.08, trauma: 0.3, dir: 'away', spike: true, heavy: true }),
-      hit(0.25, 0.2, 0.95, 1.7, 1.8, 4.2, 2.2, 2.6, 272, { hitstop: 0.04, trauma: 0.14, dir: 'away' }),
+    airDown: makeMove({ name: 'Bass Stomp', pose: 'airDown', sfx: 'swing', windup: 0.13, recovery: 0.23, total: 0.51, airOnly: true, hits: [
+      hit(0.15, 0.25, 0.75, 1.8, 1.9, 7.4, 3.4, 4.2, 276, { hitstop: 0.08, trauma: 0.3, dir: 'away', spike: true, heavy: true }),
+      hit(0.25, 0.2, 0.95, 1.7, 1.8, 3.8, 2.2, 2.6, 272, { hitstop: 0.04, trauma: 0.14, dir: 'away' }),
     ] }),
     airDownHeavy: makeMove({ name: 'Drop the Bass', pose: 'airDownHeavy', sfx: 'smash', windup: 0.22, recovery: 0.3, total: 0.72, airOnly: true, heavy: true, hits: [
-      hit(0.25, -1.0, 0.55, 2.0, 1.3, 11.5, 5.4, 8.2, 278, { hitstop: 0.1, trauma: 0.4, dir: 'away', spike: true, heavy: true, fx: 'slam' }),
-      hit(0.25, 1.0, 0.55, 2.0, 1.3, 11.5, 5.4, 8.2, 278, { hitstop: 0.1, trauma: 0.4, dir: 'away', spike: true, heavy: true, fx: 'slam' }),
+      hit(0.25, -1.0, 0.55, 2.0, 1.3, 11.5, 5.4, 7.6, 278, { hitstop: 0.1, trauma: 0.4, dir: 'away', spike: true, heavy: true, fx: 'slam' }),
+      hit(0.25, 1.0, 0.55, 2.0, 1.3, 11.5, 5.4, 7.6, 278, { hitstop: 0.1, trauma: 0.4, dir: 'away', spike: true, heavy: true, fx: 'slam' }),
       hit(0.34, -1.05, 0.55, 2.1, 1.35, 4.5, 2.4, 3.0, 272, { hitstop: 0.045, trauma: 0.2, dir: 'away' }),
       hit(0.34, 1.05, 0.55, 2.1, 1.35, 4.5, 2.4, 3.0, 272, { hitstop: 0.045, trauma: 0.2, dir: 'away' }),
     ] }),
-    sneak: makeMove({ name: 'Low Blink', pose: 'sneak', sfx: 'sneak', windup: 0.07, lunge: 3.0, recovery: 0.16, total: 0.42, hits: [
-      hit(0.08, 1.05, 0.55, 1.7, 0.95, 5.6, 4.0, 5.2, 22, { hitstop: 0.045, trauma: 0.14, sneak: true }),
-      hit(0.17, 1.15, 0.55, 1.85, 1.0, 4.4, 5.4, 5.8, 30, { hitstop: 0.05, trauma: 0.18, sneak: true }),
+    sneak: makeMove({ name: 'Low Blink', pose: 'sneak', sfx: 'sneak', windup: 0.07, lunge: 3.0, recovery: 0.17, total: 0.43, hits: [
+      hit(0.08, 1.05, 0.55, 1.7, 0.95, 5.4, 4.0, 5.0, 22, { hitstop: 0.045, trauma: 0.14, sneak: true }),
+      hit(0.17, 1.15, 0.55, 1.85, 1.0, 4.2, 5.4, 5.6, 30, { hitstop: 0.05, trauma: 0.18, sneak: true }),
     ] }),
     neutral: makeMove({ name: 'Sonic Wave', pose: 'cast', sfx: 'cast', windup: 0.16, recovery: 0.2, total: 0.47, projectile: { at: 0.16, speed: 23, dmg: 6.0, base: 4.8, growth: 4.8, angle: 20, radius: 0.56, life: 1.05, kind: 'wave', hitstop: 0.04, trauma: 0.18 } }),
     side: makeMove({ name: 'Turbo Cross', pose: 'side', sfx: 'swing', windup: 0.2, lunge: 8.6, recovery: 0.27, total: 0.66, heavy: true, hits: [
-      hit(0.22, 1.3, 1.15, 1.95, 1.15, 8.8, 5.8, 8.2, 38, { hitstop: 0.07, trauma: 0.3, heavy: true }),
-      hit(0.31, 1.45, 1.15, 2.15, 1.2, 6.4, 7.0, 9.0, 42, { hitstop: 0.07, trauma: 0.34, heavy: true }),
+      hit(0.22, 1.3, 1.15, 1.95, 1.15, 8.8, 5.8, 7.6, 38, { hitstop: 0.07, trauma: 0.3, heavy: true }),
+      hit(0.31, 1.45, 1.15, 2.15, 1.2, 7.0, 7.2, 9.2, 42, { hitstop: 0.07, trauma: 0.34, heavy: true }),
     ] }),
     up: makeMove({ name: 'Rising Frequency', pose: 'up', sfx: 'smash', windup: 0.14, boost: 6.6, recovery: 0.24, total: 0.63, heavy: true, hits: [
       hit(0.16, 0.25, 1.85, 1.85, 2.05, 12.5, 7.2, 11.8, 86, { hitstop: 0.08, trauma: 0.36, heavy: true, dir: 'away' }),
@@ -846,9 +909,10 @@ const MOVES = {
     ] }),
   },
   gpt: {
-    light: makeMove({ name: 'Prompt Jab', pose: 'light', sfx: 'swingLight', windup: 0.07, lunge: 3.2, recovery: 0.15, total: 0.45, hits: [
-      hit(0.07, 1.05, 1.18, 1.4, 1.0, 3.4, 3.3, 2.9, 14, { hitstop: 0.03, trauma: 0.1, dur: 0.07 }),
-      hit(0.17, 1.15, 1.12, 1.55, 1.05, 4.6, 4.8, 5.6, 30, { hitstop: 0.06, trauma: 0.2, heavy: true }),
+    light: makeMove({ name: 'Prompt Jabs', pose: 'light', sfx: 'swingLight', windup: 0.07, lunge: 3.2, recovery: 0.18, total: 0.55, hits: [
+      hit(0.07, 1.05, 1.18, 1.4, 1.0, 3.2, 3.2, 2.8, 14, { hitstop: 0.028, trauma: 0.09, dur: 0.06 }),
+      hit(0.15, 1.12, 1.14, 1.5, 1.02, 2.8, 3.3, 3.0, 16, { hitstop: 0.028, trauma: 0.09, dur: 0.06 }),
+      hit(0.26, 1.25, 1.12, 1.65, 1.08, 4.6, 5.4, 7.0, 38, { hitstop: 0.07, trauma: 0.24, heavy: true }),
     ] }),
     airLight: makeMove({ name: 'Orb Sweep', pose: 'airLight', sfx: 'swingLight', windup: 0.08, lunge: 2.0, recovery: 0.16, total: 0.4, hits: [
       hit(0.09, 0.65, 1.02, 2.2, 1.85, 7.2, 4.4, 4.8, 45, { hitstop: 0.055, trauma: 0.18, dir: 'away', dur: 0.1 }),
@@ -859,27 +923,27 @@ const MOVES = {
     airUp: makeMove({ name: 'Knot Toss', pose: 'airUp', sfx: 'swingLight', windup: 0.1, recovery: 0.18, total: 0.45, airOnly: true, hits: [
       hit(0.12, 0.15, 1.9, 2.0, 2.15, 8.0, 5.4, 7.2, 88, { hitstop: 0.07, trauma: 0.26, dir: 'away' }),
     ] }),
-    airDown: makeMove({ name: 'Token Drop', pose: 'airDown', sfx: 'swing', windup: 0.14, recovery: 0.22, total: 0.52, airOnly: true, hits: [
-      hit(0.16, 0.2, 0.8, 1.9, 2.0, 9.4, 3.6, 4.6, 275, { hitstop: 0.09, trauma: 0.32, dir: 'away', spike: true, heavy: true }),
-      hit(0.27, 0.2, 0.95, 1.8, 1.85, 5.0, 2.4, 2.8, 272, { hitstop: 0.045, trauma: 0.15, dir: 'away' }),
+    airDown: makeMove({ name: 'Token Drop', pose: 'airDown', sfx: 'swing', windup: 0.14, recovery: 0.25, total: 0.55, airOnly: true, hits: [
+      hit(0.16, 0.2, 0.8, 1.9, 2.0, 8.0, 3.6, 4.4, 275, { hitstop: 0.09, trauma: 0.32, dir: 'away', spike: true, heavy: true }),
+      hit(0.27, 0.2, 0.95, 1.8, 1.85, 4.4, 2.4, 2.8, 272, { hitstop: 0.045, trauma: 0.15, dir: 'away' }),
     ] }),
     airDownHeavy: makeMove({ name: 'System Slam', pose: 'airDownHeavy', sfx: 'smash', windup: 0.26, recovery: 0.33, total: 0.8, airOnly: true, heavy: true, hits: [
-      hit(0.3, -1.05, 0.55, 2.1, 1.3, 14.0, 6.0, 9.2, 280, { hitstop: 0.13, trauma: 0.52, dir: 'away', spike: true, heavy: true, fx: 'slam' }),
-      hit(0.3, 1.05, 0.55, 2.1, 1.3, 14.0, 6.0, 9.2, 280, { hitstop: 0.13, trauma: 0.52, dir: 'away', spike: true, heavy: true, fx: 'slam' }),
+      hit(0.3, -1.05, 0.55, 2.1, 1.3, 14.0, 6.0, 8.6, 280, { hitstop: 0.13, trauma: 0.52, dir: 'away', spike: true, heavy: true, fx: 'slam' }),
+      hit(0.3, 1.05, 0.55, 2.1, 1.3, 14.0, 6.0, 8.6, 280, { hitstop: 0.13, trauma: 0.52, dir: 'away', spike: true, heavy: true, fx: 'slam' }),
       hit(0.4, -1.05, 0.55, 2.1, 1.35, 5.0, 2.6, 3.2, 272, { hitstop: 0.05, trauma: 0.2, dir: 'away' }),
       hit(0.4, 1.05, 0.55, 2.1, 1.35, 5.0, 2.6, 3.2, 272, { hitstop: 0.05, trauma: 0.2, dir: 'away' }),
     ] }),
-    sneak: makeMove({ name: 'Quiet Query', pose: 'sneak', sfx: 'sneak', windup: 0.08, lunge: 2.2, recovery: 0.18, total: 0.45, hits: [
-      hit(0.09, 1.1, 0.55, 1.85, 1.0, 6.4, 4.2, 5.6, 24, { hitstop: 0.05, trauma: 0.16, sneak: true }),
-      hit(0.19, 1.2, 0.55, 1.95, 1.0, 5.2, 5.6, 6.0, 32, { hitstop: 0.055, trauma: 0.2, sneak: true }),
+    sneak: makeMove({ name: 'Quiet Query', pose: 'sneak', sfx: 'sneak', windup: 0.08, lunge: 2.2, recovery: 0.19, total: 0.46, hits: [
+      hit(0.09, 1.1, 0.55, 1.85, 1.0, 6.0, 4.2, 5.4, 24, { hitstop: 0.05, trauma: 0.16, sneak: true }),
+      hit(0.19, 1.2, 0.55, 1.95, 1.0, 4.8, 5.6, 5.8, 32, { hitstop: 0.055, trauma: 0.2, sneak: true }),
     ] }),
-    neutral: makeMove({ name: 'Prompt Orb', pose: 'cast', sfx: 'cast', windup: 0.26, recovery: 0.24, total: 0.6, projectile: { at: 0.26, speed: 15.5, dmg: 7.5, base: 5.0, growth: 5.2, angle: 28, radius: 0.44, life: 1.55, kind: 'orb', hitstop: 0.05, trauma: 0.2 } }),
-    side: makeMove({ name: 'Overhead Slam', pose: 'overhead', sfx: 'smash', windup: 0.34, lunge: 4.0, recovery: 0.34, total: 0.9, heavy: true, hits: [
-      hit(0.36, 1.4, 0.95, 2.35, 2.3, 18.0, 8.4, 14.6, 34, { hitstop: 0.13, trauma: 0.56, heavy: true, fx: 'slam' }),
-      hit(0.43, 1.2, 0.24, 2.9, 0.7, 4.0, 5.0, 7.0, 72, { hitstop: 0.04, trauma: 0.2, dir: 'away' }),
+    neutral: makeMove({ name: 'Prompt Orb', pose: 'cast', sfx: 'cast', windup: 0.26, recovery: 0.24, total: 0.6, projectile: { at: 0.26, speed: 16.5, dmg: 8.0, base: 5.2, growth: 5.2, angle: 28, radius: 0.46, life: 1.55, kind: 'orb', hitstop: 0.05, trauma: 0.2 } }),
+    side: makeMove({ name: 'Overhead Slam', pose: 'overhead', sfx: 'smash', windup: 0.3, lunge: 4.0, recovery: 0.32, total: 0.84, heavy: true, hits: [
+      hit(0.32, 1.4, 0.95, 2.35, 2.3, 17.5, 8.2, 13.2, 34, { hitstop: 0.13, trauma: 0.56, heavy: true, fx: 'slam' }),
+      hit(0.39, 1.2, 0.24, 2.9, 0.7, 4.0, 5.0, 7.0, 72, { hitstop: 0.04, trauma: 0.2, dir: 'away' }),
     ] }),
     up: makeMove({ name: 'Knot Upper', pose: 'up', sfx: 'smash', windup: 0.14, boost: 4.9, recovery: 0.25, total: 0.65, heavy: true, hits: [
-      hit(0.16, 0.2, 1.95, 1.85, 2.15, 12.0, 7.2, 11.4, 86, { hitstop: 0.09, trauma: 0.37, heavy: true, dir: 'away' }),
+      hit(0.16, 0.2, 1.95, 1.85, 2.15, 12.6, 7.4, 11.8, 86, { hitstop: 0.09, trauma: 0.37, heavy: true, dir: 'away' }),
       hit(0.25, 0.15, 2.3, 1.55, 1.9, 5.2, 6.0, 8.8, 88, { hitstop: 0.05, trauma: 0.2, dir: 'away' }),
     ] }),
     down: makeMove({ name: 'Token Sweep', pose: 'down', sfx: 'smash', windup: 0.15, recovery: 0.25, total: 0.63, heavy: true, hits: [
@@ -903,22 +967,22 @@ const MOVES = {
     airUp: makeMove({ name: 'Staff Spire', pose: 'airUp', sfx: 'swing', windup: 0.12, recovery: 0.2, total: 0.5, airOnly: true, hits: [
       hit(0.14, 0.45, 2.1, 2.1, 2.7, 9.4, 5.8, 7.8, 87, { hitstop: 0.08, trauma: 0.3, dir: 'away' }),
     ] }),
-    airDown: makeMove({ name: 'Falling Verse', pose: 'airDown', sfx: 'swing', windup: 0.16, recovery: 0.24, total: 0.56, airOnly: true, hits: [
-      hit(0.18, 0.55, 0.75, 2.5, 2.1, 10.2, 3.8, 4.8, 274, { hitstop: 0.09, trauma: 0.34, dir: 'away', spike: true, heavy: true }),
-      hit(0.3, 0.5, 0.9, 2.3, 1.9, 5.2, 2.6, 3.0, 272, { hitstop: 0.045, trauma: 0.15, dir: 'away' }),
+    airDown: makeMove({ name: 'Falling Verse', pose: 'airDown', sfx: 'swing', windup: 0.16, recovery: 0.27, total: 0.59, airOnly: true, hits: [
+      hit(0.18, 0.55, 0.75, 2.5, 2.1, 8.6, 3.8, 4.6, 274, { hitstop: 0.09, trauma: 0.34, dir: 'away', spike: true, heavy: true }),
+      hit(0.3, 0.5, 0.9, 2.3, 1.9, 4.6, 2.6, 3.0, 272, { hitstop: 0.045, trauma: 0.15, dir: 'away' }),
     ] }),
     airDownHeavy: makeMove({ name: 'Seal Breaker', pose: 'airDownHeavy', sfx: 'smash', windup: 0.28, recovery: 0.36, total: 0.88, airOnly: true, heavy: true, hits: [
-      hit(0.32, -1.3, 0.55, 2.7, 1.25, 15.0, 6.4, 9.6, 278, { hitstop: 0.13, trauma: 0.54, dir: 'away', spike: true, heavy: true, fx: 'slam' }),
-      hit(0.32, 1.3, 0.55, 2.7, 1.25, 15.0, 6.4, 9.6, 278, { hitstop: 0.13, trauma: 0.54, dir: 'away', spike: true, heavy: true, fx: 'slam' }),
+      hit(0.32, -1.3, 0.55, 2.7, 1.25, 15.0, 6.4, 8.8, 278, { hitstop: 0.13, trauma: 0.54, dir: 'away', spike: true, heavy: true, fx: 'slam' }),
+      hit(0.32, 1.3, 0.55, 2.7, 1.25, 15.0, 6.4, 8.8, 278, { hitstop: 0.13, trauma: 0.54, dir: 'away', spike: true, heavy: true, fx: 'slam' }),
       hit(0.43, -1.2, 0.55, 2.6, 1.3, 5.4, 2.8, 3.3, 272, { hitstop: 0.05, trauma: 0.2, dir: 'away' }),
       hit(0.43, 1.2, 0.55, 2.6, 1.3, 5.4, 2.8, 3.3, 272, { hitstop: 0.05, trauma: 0.2, dir: 'away' }),
     ] }),
-    sneak: makeMove({ name: 'Undercurrent', pose: 'sneak', sfx: 'sneak', windup: 0.1, lunge: 2.0, recovery: 0.2, total: 0.5, hits: [
-      hit(0.11, 1.45, 0.55, 2.6, 1.0, 6.8, 4.4, 5.8, 22, { hitstop: 0.05, trauma: 0.16, sneak: true }),
-      hit(0.22, 1.5, 0.55, 2.7, 1.05, 5.8, 5.8, 6.4, 32, { hitstop: 0.055, trauma: 0.2, sneak: true }),
+    sneak: makeMove({ name: 'Undercurrent', pose: 'sneak', sfx: 'sneak', windup: 0.1, lunge: 2.0, recovery: 0.21, total: 0.51, hits: [
+      hit(0.11, 1.45, 0.55, 2.6, 1.0, 6.4, 4.4, 5.6, 22, { hitstop: 0.05, trauma: 0.16, sneak: true }),
+      hit(0.22, 1.5, 0.55, 2.7, 1.05, 5.4, 5.8, 6.2, 32, { hitstop: 0.055, trauma: 0.2, sneak: true }),
     ] }),
     side: makeMove({ name: 'Long Staff Sweep', pose: 'sweep', sfx: 'smash', windup: 0.22, lunge: 4.2, recovery: 0.28, total: 0.74, heavy: true, hits: [
-      hit(0.24, 1.7, 1.1, 3.3, 1.15, 15.0, 8.0, 13.4, 36, { hitstop: 0.12, trauma: 0.48, heavy: true }),
+      hit(0.24, 1.7, 1.1, 3.3, 1.15, 14.5, 7.8, 12.2, 36, { hitstop: 0.12, trauma: 0.48, heavy: true }),
     ] }),
     up: makeMove({ name: 'Upward Slash', pose: 'upSlash', sfx: 'smash', windup: 0.18, lunge: 1.5, boost: 7.8, recovery: 0.29, total: 0.78, heavy: true, hits: [
       hit(0.2, 0.7, 2.0, 2.0, 2.6, 16.0, 8.4, 14.0, 86, { hitstop: 0.13, trauma: 0.5, heavy: true, dir: 'away' }),
@@ -947,23 +1011,23 @@ const MOVES = {
       hit(0.12, 0.3, 1.9, 2.15, 2.2, 4.2, 4.4, 5.2, 88, { hitstop: 0.04, trauma: 0.15, dir: 'away' }),
       hit(0.21, 0.3, 2.05, 2.2, 2.25, 5.0, 5.8, 7.0, 88, { hitstop: 0.07, trauma: 0.26, heavy: true, dir: 'away' }),
     ] }),
-    airDown: makeMove({ name: 'Eclipse Dive', pose: 'airDown', sfx: 'swing', windup: 0.14, recovery: 0.23, total: 0.54, airOnly: true, hits: [
-      hit(0.16, 0.2, 0.8, 1.95, 2.05, 9.6, 3.6, 4.6, 275, { hitstop: 0.09, trauma: 0.32, dir: 'away', spike: true, heavy: true }),
-      hit(0.27, 0.2, 0.95, 1.85, 1.9, 4.8, 2.2, 2.6, 272, { hitstop: 0.045, trauma: 0.15, dir: 'away' }),
+    airDown: makeMove({ name: 'Eclipse Dive', pose: 'airDown', sfx: 'swing', windup: 0.14, recovery: 0.26, total: 0.57, airOnly: true, hits: [
+      hit(0.16, 0.2, 0.8, 1.95, 2.05, 8.0, 3.6, 4.4, 275, { hitstop: 0.09, trauma: 0.32, dir: 'away', spike: true, heavy: true }),
+      hit(0.27, 0.2, 0.95, 1.85, 1.9, 4.2, 2.2, 2.6, 272, { hitstop: 0.045, trauma: 0.15, dir: 'away' }),
     ] }),
     airDownHeavy: makeMove({ name: 'Blackout Nova', pose: 'airDownHeavy', sfx: 'smash', windup: 0.25, recovery: 0.34, total: 0.82, airOnly: true, heavy: true, hits: [
-      hit(0.29, -1.15, 0.55, 2.3, 1.25, 12.5, 5.8, 9.0, 279, { hitstop: 0.12, trauma: 0.5, dir: 'away', spike: true, heavy: true, fx: 'slam' }),
-      hit(0.29, 1.15, 0.55, 2.3, 1.25, 12.5, 5.8, 9.0, 279, { hitstop: 0.12, trauma: 0.5, dir: 'away', spike: true, heavy: true, fx: 'slam' }),
+      hit(0.29, -1.15, 0.55, 2.3, 1.25, 12.2, 5.6, 8.0, 279, { hitstop: 0.12, trauma: 0.5, dir: 'away', spike: true, heavy: true, fx: 'slam' }),
+      hit(0.29, 1.15, 0.55, 2.3, 1.25, 12.2, 5.6, 8.0, 279, { hitstop: 0.12, trauma: 0.5, dir: 'away', spike: true, heavy: true, fx: 'slam' }),
       hit(0.39, -1.15, 0.55, 2.3, 1.3, 5.2, 2.4, 3.0, 272, { hitstop: 0.05, trauma: 0.2, dir: 'away' }),
       hit(0.39, 1.15, 0.55, 2.3, 1.3, 5.2, 2.4, 3.0, 272, { hitstop: 0.05, trauma: 0.2, dir: 'away' }),
     ] }),
-    sneak: makeMove({ name: 'Star Slip', pose: 'sneak', sfx: 'sneak', windup: 0.08, lunge: 3.0, recovery: 0.17, total: 0.44, hits: [
-      hit(0.09, 1.1, 0.55, 1.9, 0.95, 5.8, 4.2, 5.4, 22, { hitstop: 0.045, trauma: 0.15, sneak: true }),
-      hit(0.18, 1.2, 0.55, 2.0, 1.0, 4.8, 5.4, 5.9, 30, { hitstop: 0.05, trauma: 0.19, sneak: true }),
+    sneak: makeMove({ name: 'Star Slip', pose: 'sneak', sfx: 'sneak', windup: 0.08, lunge: 3.0, recovery: 0.18, total: 0.45, hits: [
+      hit(0.09, 1.1, 0.55, 1.9, 0.95, 5.4, 4.2, 5.2, 22, { hitstop: 0.045, trauma: 0.15, sneak: true }),
+      hit(0.18, 1.2, 0.55, 2.0, 1.0, 4.4, 5.4, 5.7, 30, { hitstop: 0.05, trauma: 0.19, sneak: true }),
     ] }),
-    side: makeMove({ name: 'Star Dash Smash', pose: 'dashSmash', sfx: 'dash', windup: 0.26, lunge: 11.5, recovery: 0.28, total: 0.8, heavy: true, hits: [
-      hit(0.28, 1.15, 1.15, 2.6, 1.5, 6.5, 5.0, 6.4, 50, { hitstop: 0.045, trauma: 0.2 }),
-      hit(0.4, 1.25, 1.15, 2.8, 1.6, 12.0, 7.8, 13.4, 38, { hitstop: 0.12, trauma: 0.5, heavy: true }),
+    side: makeMove({ name: 'Star Dash Smash', pose: 'dashSmash', sfx: 'dash', windup: 0.26, lunge: 10.2, recovery: 0.28, total: 0.8, heavy: true, hits: [
+      hit(0.28, 1.15, 1.15, 2.6, 1.5, 5.8, 4.8, 6.0, 50, { hitstop: 0.045, trauma: 0.2 }),
+      hit(0.4, 1.25, 1.15, 2.8, 1.6, 11.0, 7.2, 11.8, 38, { hitstop: 0.12, trauma: 0.5, heavy: true }),
     ] }),
     up: makeMove({ name: 'Twin Nova', pose: 'up', sfx: 'smash', windup: 0.16, boost: 6.8, recovery: 0.26, total: 0.7, heavy: true, hits: [
       hit(0.18, 0.3, 1.95, 2.1, 2.2, 7.2, 5.2, 7.2, 86, { hitstop: 0.05, trauma: 0.22, dir: 'away' }),
@@ -976,7 +1040,153 @@ const MOVES = {
       hit(0.28, 1.3, 0.5, 2.2, 1.1, 4.5, 5.4, 7.4, 60, { hitstop: 0.045, trauma: 0.2, dir: 'away' }),
     ] }),
   },
+  deepseek: {
+    light: makeMove({ name: 'Sonar Jab', pose: 'thrust', sfx: 'swingLight', windup: 0.06, lunge: 4.0, recovery: 0.17, total: 0.5, hits: [
+      hit(0.07, 1.2, 1.15, 1.75, 0.95, 2.4, 3.0, 2.4, 14, { hitstop: 0.022, trauma: 0.07, dur: 0.06 }),
+      hit(0.15, 1.3, 1.15, 1.9, 1.0, 2.6, 3.2, 2.8, 18, { hitstop: 0.022, trauma: 0.08, dur: 0.06 }),
+      hit(0.26, 1.45, 1.18, 2.1, 1.05, 4.2, 5.2, 6.2, 34, { hitstop: 0.065, trauma: 0.23, heavy: true }),
+    ] }),
+    airLight: makeMove({ name: 'Bubble Burst', pose: 'airLight', sfx: 'swingLight', windup: 0.07, recovery: 0.17, total: 0.42, hits: [
+      hit(0.08, 0.25, 1.0, 2.4, 2.0, 3.6, 3.0, 3.2, 46, { hitstop: 0.03, trauma: 0.1, dir: 'away', dur: 0.07 }),
+      hit(0.17, 0.25, 1.05, 2.55, 2.1, 4.6, 4.6, 5.2, 44, { hitstop: 0.06, trauma: 0.2, dir: 'away', heavy: true }),
+    ] }),
+    airSide: makeMove({ name: 'Harpoon Drive', pose: 'thrust', sfx: 'swing', windup: 0.12, lunge: 4.6, recovery: 0.22, total: 0.52, airOnly: true, heavy: true, hits: [
+      hit(0.14, 1.55, 1.05, 3.2, 1.35, 9.0, 5.0, 7.6, 36, { hitstop: 0.08, trauma: 0.3, heavy: true }),
+    ] }),
+    airUp: makeMove({ name: 'Sonar Spire', pose: 'airUp', sfx: 'swing', windup: 0.1, recovery: 0.2, total: 0.48, airOnly: true, hits: [
+      hit(0.12, 0.2, 2.0, 1.9, 2.4, 8.2, 5.6, 7.2, 88, { hitstop: 0.07, trauma: 0.26, dir: 'away' }),
+    ] }),
+    airDown: makeMove({ name: 'Anchor Drop', pose: 'airDown', sfx: 'swing', windup: 0.15, recovery: 0.22, total: 0.52, airOnly: true, hits: [
+      hit(0.17, 0.2, 0.7, 1.7, 1.7, 7.8, 3.4, 4.2, 276, { hitstop: 0.085, trauma: 0.3, dir: 'away', spike: true, heavy: true }),
+      hit(0.27, 0.2, 0.9, 1.6, 1.7, 3.6, 2.2, 2.4, 272, { hitstop: 0.04, trauma: 0.14, dir: 'away' }),
+    ] }),
+    airDownHeavy: makeMove({ name: 'Trench Breaker', pose: 'airDownHeavy', sfx: 'smash', windup: 0.27, recovery: 0.35, total: 0.86, airOnly: true, heavy: true, hits: [
+      hit(0.31, -1.25, 0.55, 2.5, 1.25, 13.2, 5.8, 8.4, 279, { hitstop: 0.125, trauma: 0.5, dir: 'away', spike: true, heavy: true, fx: 'slam' }),
+      hit(0.31, 1.25, 0.55, 2.5, 1.25, 13.2, 5.8, 8.4, 279, { hitstop: 0.125, trauma: 0.5, dir: 'away', spike: true, heavy: true, fx: 'slam' }),
+      hit(0.42, -1.25, 0.55, 2.45, 1.3, 4.8, 2.6, 3.0, 272, { hitstop: 0.05, trauma: 0.2, dir: 'away' }),
+      hit(0.42, 1.25, 0.55, 2.45, 1.3, 4.8, 2.6, 3.0, 272, { hitstop: 0.05, trauma: 0.2, dir: 'away' }),
+    ] }),
+    sneak: makeMove({ name: 'Undertow', pose: 'sneak', sfx: 'sneak', windup: 0.09, lunge: 2.4, recovery: 0.2, total: 0.5, hits: [
+      hit(0.12, 1.35, 0.5, 2.3, 0.85, 8.8, 5.2, 5.6, 24, { hitstop: 0.06, trauma: 0.2, sneak: true }),
+    ] }),
+    neutral: makeMove({ name: 'Sonar Pulse', pose: 'cast', sfx: 'cast', windup: 0.3, recovery: 0.26, total: 0.68, projectile: { at: 0.3, speed: 12.5, dmg: 7.6, base: 4.6, growth: 4.2, angle: 26, radius: 0.62, life: 1.8, kind: 'pulse', pierce: true, hitstop: 0.05, trauma: 0.2 } }),
+    side: makeMove({ name: 'Tidal Lunge', pose: 'thrust', sfx: 'dash', windup: 0.22, lunge: 9.5, recovery: 0.3, total: 0.76, heavy: true, hits: [
+      hit(0.24, 1.5, 1.05, 2.6, 1.2, 9.0, 5.6, 7.4, 32, { hitstop: 0.07, trauma: 0.3, heavy: true }),
+      hit(0.33, 1.7, 1.05, 2.9, 1.25, 8.0, 7.0, 8.6, 38, { hitstop: 0.08, trauma: 0.36, heavy: true }),
+    ] }),
+    up: makeMove({ name: 'Riptide', pose: 'up', sfx: 'smash', windup: 0.16, boost: 6.0, recovery: 0.26, total: 0.66, heavy: true, hits: [
+      hit(0.18, 0.25, 1.85, 1.95, 2.2, 11.0, 6.6, 10.2, 88, { hitstop: 0.085, trauma: 0.35, heavy: true, dir: 'away' }),
+      hit(0.27, 0.2, 2.3, 1.8, 2.0, 4.4, 5.6, 8.0, 90, { hitstop: 0.05, trauma: 0.2, dir: 'away' }),
+    ] }),
+    down: makeMove({ name: 'Whirlpool', pose: 'spin', sfx: 'smash', windup: 0.18, recovery: 0.26, total: 0.7, heavy: true, hits: [
+      hit(0.2, -1.35, 0.5, 2.2, 1.0, 8.0, 5.0, 6.4, 30, { hitstop: 0.07, trauma: 0.26, dir: 'away', heavy: true }),
+      hit(0.2, 1.35, 0.5, 2.2, 1.0, 8.0, 5.0, 6.4, 30, { hitstop: 0.07, trauma: 0.26, dir: 'away', heavy: true }),
+      hit(0.3, -1.4, 0.5, 2.3, 1.0, 6.4, 6.8, 8.4, 55, { hitstop: 0.075, trauma: 0.32, dir: 'away', heavy: true }),
+      hit(0.3, 1.4, 0.5, 2.3, 1.0, 6.4, 6.8, 8.4, 55, { hitstop: 0.075, trauma: 0.32, dir: 'away', heavy: true }),
+    ] }),
+  },
+  mistral: {
+    light: makeMove({ name: 'Cyclone Slap', pose: 'light', sfx: 'swingLight', windup: 0.06, lunge: 4.4, recovery: 0.15, total: 0.43, hits: [
+      hit(0.06, 1.05, 1.15, 1.45, 1.0, 2.8, 3.2, 2.8, 16, { hitstop: 0.024, trauma: 0.08, dur: 0.06 }),
+      hit(0.15, 1.2, 1.15, 1.65, 1.05, 4.4, 4.6, 5.4, 32, { hitstop: 0.06, trauma: 0.21, heavy: true }),
+    ] }),
+    airLight: makeMove({ name: 'Feather Flurry', pose: 'airLight', sfx: 'swingLight', windup: 0.07, recovery: 0.16, total: 0.44, hits: [
+      hit(0.07, 0.2, 1.0, 2.4, 2.0, 2.6, 2.6, 2.4, 44, { hitstop: 0.022, trauma: 0.08, dir: 'away', dur: 0.06 }),
+      hit(0.14, 0.2, 1.02, 2.45, 2.0, 2.6, 2.8, 2.6, 44, { hitstop: 0.022, trauma: 0.08, dir: 'away', dur: 0.06 }),
+      hit(0.23, 0.25, 1.05, 2.5, 2.05, 3.4, 4.6, 5.0, 46, { hitstop: 0.06, trauma: 0.2, dir: 'away', heavy: true }),
+    ] }),
+    airSide: makeMove({ name: 'Gale Kick', pose: 'airSide', sfx: 'swing', windup: 0.09, lunge: 4.8, recovery: 0.17, total: 0.44, airOnly: true, hits: [
+      hit(0.1, 1.1, 1.05, 2.2, 1.6, 4.4, 3.6, 4.0, 42, { hitstop: 0.035, trauma: 0.12 }),
+      hit(0.19, 1.25, 1.05, 2.45, 1.7, 5.2, 5.0, 6.6, 36, { hitstop: 0.075, trauma: 0.28, heavy: true }),
+    ] }),
+    airUp: makeMove({ name: 'Vacuum Rise', pose: 'airUp', sfx: 'swingLight', windup: 0.1, recovery: 0.19, total: 0.47, airOnly: true, hits: [
+      hit(0.12, 0.15, 1.9, 2.0, 2.0, 3.8, 3.6, 3.6, 90, { hitstop: 0.03, trauma: 0.1, dir: 'away' }),
+      hit(0.2, 0.15, 2.05, 2.1, 2.15, 5.4, 6.0, 7.4, 88, { hitstop: 0.075, trauma: 0.28, dir: 'away', heavy: true }),
+    ] }),
+    airDown: makeMove({ name: 'Downdraft', pose: 'airDown', sfx: 'swing', windup: 0.17, recovery: 0.22, total: 0.55, airOnly: true, hits: [
+      hit(0.19, 0.25, 0.8, 2.2, 1.85, 8.0, 3.6, 4.2, 274, { hitstop: 0.085, trauma: 0.32, dir: 'away', spike: true, heavy: true }),
+      hit(0.29, 0.25, 0.95, 2.1, 1.8, 3.8, 2.2, 2.6, 272, { hitstop: 0.04, trauma: 0.14, dir: 'away' }),
+    ] }),
+    airDownHeavy: makeMove({ name: 'Tempest Drop', pose: 'airDownHeavy', sfx: 'smash', windup: 0.25, recovery: 0.33, total: 0.82, airOnly: true, heavy: true, hits: [
+      hit(0.29, -1.1, 0.55, 2.2, 1.25, 12.0, 5.6, 8.0, 278, { hitstop: 0.115, trauma: 0.48, dir: 'away', spike: true, heavy: true, fx: 'slam' }),
+      hit(0.29, 1.1, 0.55, 2.2, 1.25, 12.0, 5.6, 8.0, 278, { hitstop: 0.115, trauma: 0.48, dir: 'away', spike: true, heavy: true, fx: 'slam' }),
+      hit(0.39, -1.1, 0.55, 2.2, 1.3, 4.4, 2.4, 2.8, 272, { hitstop: 0.05, trauma: 0.2, dir: 'away' }),
+      hit(0.39, 1.1, 0.55, 2.2, 1.3, 4.4, 2.4, 2.8, 272, { hitstop: 0.05, trauma: 0.2, dir: 'away' }),
+    ] }),
+    sneak: makeMove({ name: 'Draft Cutter', pose: 'sneak', sfx: 'sneak', windup: 0.09, lunge: 3.6, recovery: 0.2, total: 0.5, hits: [
+      hit(0.1, 1.05, 0.5, 1.9, 0.9, 4.6, 3.8, 4.6, 20, { hitstop: 0.045, trauma: 0.14, sneak: true }),
+      hit(0.19, 1.25, 0.55, 2.2, 0.95, 5.0, 5.6, 6.0, 30, { hitstop: 0.055, trauma: 0.2, sneak: true }),
+    ] }),
+    neutral: makeMove({ name: 'Slipstream', pose: 'cast', sfx: 'cast', windup: 0.2, recovery: 0.24, total: 0.56, projectile: { at: 0.2, speed: 17, dmg: 5.6, base: 4.2, growth: 4.0, angle: 22, radius: 0.42, life: 0.6, kind: 'boomerang', boomerang: true, turnAt: 0.52, hitstop: 0.04, trauma: 0.16 } }),
+    side: makeMove({ name: 'Razor Cyclone', pose: 'spin', sfx: 'swing', windup: 0.2, lunge: 5.2, recovery: 0.28, total: 0.72, heavy: true, hits: [
+      hit(0.22, 1.3, 1.08, 2.5, 1.5, 5.0, 4.4, 5.0, 35, { hitstop: 0.045, trauma: 0.16 }),
+      hit(0.31, 1.35, 1.08, 2.6, 1.55, 4.6, 4.6, 5.4, 38, { hitstop: 0.045, trauma: 0.16 }),
+      hit(0.41, 1.45, 1.1, 2.7, 1.6, 5.4, 7.2, 9.4, 42, { hitstop: 0.09, trauma: 0.34, heavy: true }),
+    ] }),
+    up: makeMove({ name: 'Upburst', pose: 'up', sfx: 'smash', windup: 0.13, boost: 5.9, recovery: 0.24, total: 0.64, heavy: true, hits: [
+      hit(0.15, 0.25, 1.9, 2.0, 2.2, 5.2, 4.0, 4.2, 88, { hitstop: 0.04, trauma: 0.14, dir: 'away' }),
+      hit(0.24, 0.2, 2.2, 2.0, 2.2, 7.6, 6.6, 10.2, 88, { hitstop: 0.09, trauma: 0.38, heavy: true, dir: 'away' }),
+    ] }),
+    down: makeMove({ name: 'Wind Sweep', pose: 'down', sfx: 'smash', windup: 0.16, recovery: 0.25, total: 0.64, heavy: true, hits: [
+      hit(0.18, -1.25, 0.5, 2.1, 1.05, 9.6, 6.8, 8.6, 24, { hitstop: 0.08, trauma: 0.33, dir: 'away', heavy: true }),
+      hit(0.18, 1.25, 0.5, 2.1, 1.05, 9.6, 6.8, 8.6, 24, { hitstop: 0.08, trauma: 0.33, dir: 'away', heavy: true }),
+      hit(0.27, -1.35, 0.5, 2.2, 1.05, 4.6, 6.0, 7.0, 52, { hitstop: 0.045, trauma: 0.2, dir: 'away' }),
+      hit(0.27, 1.35, 0.5, 2.2, 1.05, 4.6, 6.0, 7.0, 52, { hitstop: 0.045, trauma: 0.2, dir: 'away' }),
+    ] }),
+  },
+  grok: {
+    light: makeMove({ name: 'Glitch Jab', pose: 'flurry', sfx: 'swingLight', windup: 0.06, lunge: 4.0, recovery: 0.17, total: 0.5, hits: [
+      hit(0.07, 1.05, 1.16, 1.6, 1.0, 2.6, 3.2, 2.6, 15, { hitstop: 0.022, trauma: 0.08, dur: 0.06 }),
+      hit(0.15, 1.12, 1.16, 1.65, 1.0, 2.8, 3.4, 2.8, 16, { hitstop: 0.022, trauma: 0.08, dur: 0.06 }),
+      hit(0.25, 1.22, 1.18, 1.85, 1.05, 4.6, 5.6, 7.4, 52, { hitstop: 0.075, trauma: 0.27, heavy: true }),
+    ] }),
+    airLight: makeMove({ name: 'Static Spin', pose: 'airLight', sfx: 'swingLight', windup: 0.08, recovery: 0.17, total: 0.43, hits: [
+      hit(0.09, 0.2, 1.02, 2.5, 2.0, 3.8, 3.0, 3.2, 40, { hitstop: 0.03, trauma: 0.1, dir: 'away', dur: 0.08 }),
+      hit(0.18, 0.2, 1.05, 2.55, 2.05, 4.8, 4.8, 5.4, 42, { hitstop: 0.06, trauma: 0.2, dir: 'away', heavy: true }),
+    ] }),
+    airSide: makeMove({ name: 'Volt Tackle', pose: 'airSide', sfx: 'swing', windup: 0.11, lunge: 5.4, recovery: 0.21, total: 0.5, airOnly: true, heavy: true, hits: [
+      hit(0.13, 1.15, 1.05, 2.2, 1.65, 4.6, 4.0, 4.4, 30, { hitstop: 0.035, trauma: 0.12 }),
+      hit(0.22, 1.3, 1.05, 2.4, 1.7, 6.4, 5.4, 7.8, 36, { hitstop: 0.08, trauma: 0.32, heavy: true }),
+    ] }),
+    airUp: makeMove({ name: 'Arc Rise', pose: 'airUp', sfx: 'swingLight', windup: 0.1, recovery: 0.19, total: 0.47, airOnly: true, hits: [
+      hit(0.12, 0.2, 1.9, 2.0, 2.1, 4.0, 3.8, 3.8, 90, { hitstop: 0.03, trauma: 0.1, dir: 'away' }),
+      hit(0.22, 0.2, 2.1, 2.1, 2.2, 6.2, 6.2, 8.2, 88, { hitstop: 0.08, trauma: 0.3, dir: 'away', heavy: true }),
+    ] }),
+    airDown: makeMove({ name: 'Ground Fault', pose: 'airDown', sfx: 'swing', windup: 0.15, recovery: 0.23, total: 0.53, airOnly: true, hits: [
+      hit(0.17, 0.2, 0.75, 1.85, 1.85, 8.0, 3.3, 4.0, 275, { hitstop: 0.085, trauma: 0.3, dir: 'away', spike: true, heavy: true }),
+      hit(0.27, 0.2, 0.95, 1.75, 1.8, 3.8, 2.2, 2.4, 272, { hitstop: 0.04, trauma: 0.14, dir: 'away' }),
+    ] }),
+    airDownHeavy: makeMove({ name: 'Blackout', pose: 'airDownHeavy', sfx: 'smash', windup: 0.28, recovery: 0.36, total: 0.88, airOnly: true, heavy: true, hits: [
+      hit(0.32, -1.15, 0.55, 2.3, 1.25, 13.8, 6.0, 8.2, 279, { hitstop: 0.125, trauma: 0.5, dir: 'away', spike: true, heavy: true, fx: 'slam' }),
+      hit(0.32, 1.15, 0.55, 2.3, 1.25, 13.8, 6.0, 8.2, 279, { hitstop: 0.125, trauma: 0.5, dir: 'away', spike: true, heavy: true, fx: 'slam' }),
+      hit(0.42, -1.15, 0.55, 2.3, 1.3, 4.8, 2.6, 3.0, 272, { hitstop: 0.05, trauma: 0.2, dir: 'away' }),
+      hit(0.42, 1.15, 0.55, 2.3, 1.3, 4.8, 2.6, 3.0, 272, { hitstop: 0.05, trauma: 0.2, dir: 'away' }),
+    ] }),
+    sneak: makeMove({ name: 'Short Fuse', pose: 'sneak', sfx: 'sneak', windup: 0.09, lunge: 2.4, recovery: 0.2, total: 0.5, hits: [
+      hit(0.1, 1.1, 0.5, 1.8, 0.95, 5.2, 4.0, 4.8, 22, { hitstop: 0.05, trauma: 0.16, sneak: true }),
+      hit(0.19, 1.2, 0.55, 1.95, 1.0, 4.8, 5.8, 6.2, 30, { hitstop: 0.05, trauma: 0.19, sneak: true }),
+    ] }),
+    side: makeMove({ name: 'Live Wire Rush', pose: 'flurry', sfx: 'dash', windup: 0.22, lunge: 7.6, recovery: 0.3, total: 0.86, heavy: true, hits: [
+      hit(0.24, 1.15, 1.12, 2.0, 1.25, 3.0, 3.6, 3.2, 28, { hitstop: 0.035, trauma: 0.12 }),
+      hit(0.34, 1.25, 1.12, 2.1, 1.25, 3.2, 3.8, 3.4, 28, { hitstop: 0.035, trauma: 0.12 }),
+      hit(0.46, 1.4, 1.15, 2.3, 1.35, 6.8, 6.2, 8.8, 38, { hitstop: 0.1, trauma: 0.4, heavy: true }),
+    ] }),
+    up: makeMove({ name: 'Surge Uppercut', pose: 'up', sfx: 'smash', windup: 0.15, boost: 5.8, recovery: 0.25, total: 0.66, heavy: true, hits: [
+      hit(0.17, 0.25, 1.9, 1.95, 2.15, 10.6, 7.0, 10.6, 86, { hitstop: 0.085, trauma: 0.36, heavy: true, dir: 'away' }),
+      hit(0.26, 0.2, 2.15, 1.8, 2.0, 4.8, 6.2, 8.6, 88, { hitstop: 0.05, trauma: 0.2, dir: 'away' }),
+    ] }),
+    down: makeMove({ name: 'Circuit Breaker', pose: 'down', sfx: 'smash', windup: 0.16, recovery: 0.25, total: 0.64, heavy: true, hits: [
+      hit(0.18, -1.2, 0.5, 2.05, 1.0, 10.4, 6.4, 8.8, 36, { hitstop: 0.085, trauma: 0.34, dir: 'away', heavy: true }),
+      hit(0.18, 1.2, 0.5, 2.05, 1.0, 10.4, 6.4, 8.8, 36, { hitstop: 0.085, trauma: 0.34, dir: 'away', heavy: true }),
+      hit(0.27, -1.3, 0.5, 2.15, 1.0, 4.2, 5.6, 7.0, 58, { hitstop: 0.045, trauma: 0.2, dir: 'away' }),
+      hit(0.27, 1.3, 0.5, 2.15, 1.0, 4.2, 5.6, 7.0, 58, { hitstop: 0.045, trauma: 0.2, dir: 'away' }),
+    ] }),
+  },
 };
+// Tag every hit that comes from an aerial move so traits (Updraft) can spot them.
+for (const kit of Object.values(MOVES)) for (const [key, mv] of Object.entries(kit)) {
+  if (key === 'airLight' || key === 'airSide' || key === 'airUp' || key === 'airDown' || key === 'airDownHeavy') for (const h of mv.hits) h.air = true;
+}
 
 const DIFFS = {
   casual: { label: 'Casual', react: 0.4, think: 0.21, shield: 0.28, dodge: 0.12, kill: 0.55, aggro: 0.6, proj: 0.38, jump: 0.26, smash: 0.36, move: 0.86, recover: 0.72 },
@@ -1502,9 +1712,12 @@ buildMotes();
 /* ---------- Victory podium + confetti ---------- */
 const PODIUM_SLOTS = [
   { x: 0, y: 1.32, w: 2.35, d: 2.2, label: '1' },
-  { x: -2.3, y: 0.88, w: 2.05, d: 2.0, label: '2' },
-  { x: 2.25, y: 0.58, w: 2.05, d: 2.0, label: '3' },
-  { x: -4.4, y: 0.2, w: 1.7, d: 1.8, label: '4', fourth: true },
+  { x: -2.15, y: 0.88, w: 1.95, d: 2.0, label: '2' },
+  { x: 2.1, y: 0.58, w: 1.95, d: 2.0, label: '3' },
+  { x: -4.05, y: 0.2, w: 1.6, d: 1.8, label: '4', fourth: true },
+  { x: 4.0, y: 0.2, w: 1.6, d: 1.8, label: '5', fourth: true },
+  { x: -5.55, y: 0.2, w: 1.25, d: 1.6, label: '6', fourth: true },
+  { x: 5.5, y: 0.2, w: 1.25, d: 1.6, label: '7', fourth: true },
 ];
 let podium, podiumFourth;
 function buildPodium() {
@@ -1538,7 +1751,7 @@ function buildConfetti() {
   const mesh = new THREE.InstancedMesh(geo, mat, count);
   mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
   mesh.frustumCulled = false; mesh.visible = false; scene.add(mesh);
-  const palette = ['#f6c65f', '#f1b249', '#e95647', '#178766', '#3157c2', '#d16639', '#fff4de'];
+  const palette = ['#f6c65f', '#f1b249', '#e95647', '#178766', '#3157c2', '#d16639', '#1096a3', '#7752e0', '#c6f24a', '#fff4de'];
   const arr = [];
   for (let i = 0; i < count; i++) {
     arr.push({ x: rand(-8, 5.2), y: rand(2, 18), z: rand(-1.6, 3.4), vy: rand(1.25, 2.7), phase: rand(0, TAU), spin: rand(1.2, 4.4), sway: rand(0.3, 0.9), home: rand(-8, 5.2) });
@@ -1712,7 +1925,7 @@ const STAR_GEO = makeStarGeometry();
 function makeBrain() {
   return {
     targetId: -1, thinkT: rand(0.02, 0.18), shieldT: 0, shieldCd: 0, dodgeCd: 0, projCd: rand(0.4, 1.3),
-    atkCd: 0, jumpDelay: rand(0.04, 0.18), boostCd: 0, hopCd: rand(0.6, 1.6), smashCd: 0,
+    atkCd: 0, jumpDelay: rand(0.04, 0.18), boostCd: 0, hopCd: rand(0.6, 1.6), smashCd: 0, sneakCd: rand(0.6, 1.6), meteorCd: rand(0.5, 1.2),
     threatWait: 0, threatArmed: false, shieldRoll: 0, strafeDir: Math.random() < 0.5 ? -1 : 1, recDir: 0,
   };
 }
@@ -1945,6 +2158,184 @@ function buildGemini(def, b) {
   parts.starA.userData.baseScale = 1.1; parts.starB.userData.baseScale = 0.86;
 }
 
+function buildDeepSeek(def, b) {
+  const { fm, mk, gBox, gCyl, gBall, gSph, parts, torso, head, armL, armR, legL, legR, orbit } = b;
+  const teal = fm(def.color, { roughness: 0.4, metalness: 0.12 });
+  const tealDark = fm(def.inkColor, { roughness: 0.5 });
+  const tealLight = fm(0x2fb6c2, { roughness: 0.38, emissive: 0x0a3a40, emissiveIntensity: 0.25 });
+  const pearl = fm(def.cream, { roughness: 0.36, metalness: 0.1 });
+  const gold = fm(def.accent, { roughness: 0.32, metalness: 0.3, emissive: 0x3b2608, emissiveIntensity: 0.24 });
+  const glow = fm(0x9af0f2, { roughness: 0.25, emissive: 0x2b8e96, emissiveIntensity: 0.6 });
+  // sleek diving cuirass
+  mk(gCyl(0.25, 0.33, 0.6, 8), teal, torso, 0, 0.02, 0);
+  mk(gBox(0.36, 0.3, 0.1), pearl, torso, 0, 0.1, 0.24, { rx: -0.08 });
+  mk(new THREE.OctahedronGeometry(0.1, 0), glow, torso, 0, 0.11, 0.31, { sz: 0.6, cast: false });
+  mk(new THREE.TorusGeometry(0.3, 0.048, 7, 22), gold, torso, 0, 0.31, 0, { rx: Math.PI / 2 });
+  mk(new THREE.TorusGeometry(0.27, 0.042, 7, 22), tealDark, torso, 0, -0.27, 0, { rx: Math.PI / 2 });
+  mk(gBox(0.32, 0.14, 0.26), tealDark, torso, 0, -0.37, 0);
+  for (const s of [-1, 1]) {
+    mk(new THREE.ConeGeometry(0.13, 0.42, 4), tealLight, torso, s * 0.3, 0.33, -0.06, { rz: -s * 0.95, rx: -0.25 });
+    mk(gSph(0.14, 10, 8), tealLight, torso, 0, 0.3, s * 0.33);
+  }
+  // legs with fin boots
+  for (const leg of [legL, legR]) {
+    mk(gCyl(0.08, 0.1, 0.34, 7), teal, leg, 0, -0.19, 0);
+    mk(gCyl(0.095, 0.085, 0.24, 8), tealDark, leg, 0, -0.44, 0);
+    mk(gBox(0.3, 0.15, 0.27), pearl, leg, 0.05, -0.61, 0);
+    mk(new THREE.ConeGeometry(0.11, 0.36, 4), tealLight, leg, -0.2, -0.6, 0, { rz: Math.PI / 2 + 0.15, rx: 0.1, cast: false });
+    mk(gBox(0.2, 0.06, 0.28), gold, leg, 0.08, -0.69, 0, { cast: false });
+  }
+  // arms + pearl gauntlets
+  for (const arm of [armL, armR]) {
+    mk(gSph(0.13, 10, 8), tealLight, arm, 0, 0, 0);
+    mk(gCyl(0.07, 0.085, 0.32, 7), teal, arm, 0, -0.2, 0);
+    mk(gCyl(0.085, 0.105, 0.26, 8), pearl, arm, 0, -0.47, 0);
+    mk(gCyl(0.11, 0.11, 0.05, 9), gold, arm, 0, -0.6, 0, { cast: false });
+    mk(gSph(0.12, 10, 8), tealDark, arm, 0, -0.71, 0);
+  }
+  // pearl diver helm with a wide visor and crest
+  mk(gSph(0.28, 13, 10), pearl, head, 0, 0.01, 0.03, { sx: 1.04, sy: 1, sz: 0.96 });
+  mk(new THREE.SphereGeometry(0.32, 14, 8, 0, TAU, 0, Math.PI * 0.55), teal, head, 0, 0.05, -0.02, { sx: 1.05, sy: 1.05, sz: 0.98 });
+  mk(gBox(0.46, 0.17, 0.12), tealDark, head, 0, 0.0, 0.24, { rx: 0.04 });
+  mk(gSph(0.045, 8, 6), glow, head, -0.1, 0.005, 0.3, { sx: 1.25, sy: 0.85, sz: 0.55, cast: false });
+  mk(gSph(0.045, 8, 6), glow, head, 0.1, 0.005, 0.3, { sx: 1.25, sy: 0.85, sz: 0.55, cast: false });
+  mk(new THREE.TorusGeometry(0.265, 0.036, 7, 24), gold, head, 0, 0.13, 0.02, { rx: 1.12 });
+  mk(new THREE.ConeGeometry(0.09, 0.4, 4), tealLight, head, -0.02, 0.44, -0.06, { rz: -0.35, rx: -0.3 });
+  for (const s of [-1, 1]) mk(gCyl(0.09, 0.09, 0.07, 10), gold, head, s * 0.32, 0.02, 0.02, { rz: Math.PI / 2 });
+  // floating sonar halo
+  const halo = new THREE.Group(); halo.position.set(0, 1.32, 0); orbit.add(halo); parts.sonar = halo;
+  mk(new THREE.TorusGeometry(0.66, 0.03, 6, 30), glow, halo, 0, 0.42, 0, { rx: 1.25, cast: false });
+  mk(new THREE.TorusGeometry(0.5, 0.026, 6, 26), gold, halo, 0, 0.42, 0, { rx: 0.75, ry: 0.6, cast: false });
+  mk(new THREE.OctahedronGeometry(0.07, 0), glow, halo, 0.66, 0.42, 0, { cast: false });
+  // floating sonar harpoon
+  const harpoon = new THREE.Group(); harpoon.position.set(0.6, 1.06, 0.38); b.rig.add(harpoon); parts.harpoon = harpoon;
+  const shaft = fm(0xd8b25a, { roughness: 0.34, metalness: 0.35, emissive: 0x3a2508, emissiveIntensity: 0.2 });
+  mk(gCyl(0.036, 0.042, 2.05, 8), shaft, harpoon, 0, 1.0, 0);
+  mk(gCyl(0.055, 0.06, 0.12, 8), gold, harpoon, 0, 2.05, 0);
+  mk(gCyl(0.05, 0.05, 0.09, 8), gold, harpoon, 0, -0.06, 0);
+  mk(new THREE.ConeGeometry(0.1, 0.42, 4), glow, harpoon, 0, 2.32, 0);
+  for (const s of [-1, 1]) mk(new THREE.ConeGeometry(0.06, 0.3, 4), tealLight, harpoon, s * 0.15, 2.18, 0, { rz: -s * 0.32 });
+  mk(new THREE.TorusGeometry(0.16, 0.034, 7, 22), glow, harpoon, 0, 1.72, 0, { rx: Math.PI / 2, cast: false });
+}
+
+function buildMistral(def, b) {
+  const { fm, mk, gBox, gCyl, gBall, gSph, parts, torso, head, armL, armR, legL, legR, orbit } = b;
+  const violet = fm(def.color, { roughness: 0.44 });
+  const violetDark = fm(def.inkColor, { roughness: 0.52 });
+  const violetLight = fm(0x9a7cf0, { roughness: 0.42, flatShading: true });
+  const cream = fm(def.cream, { roughness: 0.42, metalness: 0.08 });
+  const amber = fm(def.accent, { roughness: 0.32, metalness: 0.3, emissive: 0x3b2608, emissiveIntensity: 0.26 });
+  // dancer torso with amber sash
+  mk(gCyl(0.2, 0.31, 0.58, 8), violet, torso, 0, 0.02, 0);
+  mk(gBox(0.3, 0.16, 0.08), cream, torso, 0, 0.15, 0.225, { rx: -0.1 });
+  mk(new THREE.OctahedronGeometry(0.08, 0), amber, torso, 0, 0.13, 0.31, { sz: 0.6, cast: false });
+  mk(new THREE.TorusGeometry(0.27, 0.05, 7, 22), amber, torso, 0, -0.25, 0, { rx: Math.PI / 2, rz: 0.16 });
+  mk(gBox(0.12, 0.42, 0.09), amber, torso, 0.12, -0.32, 0.2, { rz: -0.45 });
+  mk(gCyl(0.27, 0.28, 0.1, 7), violetLight, torso, 0, 0.32, 0, {});
+  for (const s of [-1, 1]) mk(gSph(0.115, 10, 8), amber, torso, 0, 0.31, s * 0.3);
+  // slim legs with pointed amber boots
+  for (const leg of [legL, legR]) {
+    mk(gCyl(0.065, 0.085, 0.34, 7), violet, leg, 0, -0.19, 0);
+    mk(gCyl(0.075, 0.085, 0.25, 7), violetDark, leg, 0, -0.44, 0);
+    mk(gBox(0.3, 0.13, 0.23), amber, leg, 0.07, -0.6, 0);
+    mk(new THREE.ConeGeometry(0.09, 0.26, 4), amber, leg, 0.24, -0.58, 0, { rz: -Math.PI / 2, cast: false });
+    mk(gCyl(0.095, 0.095, 0.045, 9), cream, leg, 0, -0.33, 0, { cast: false });
+  }
+  // arms with flared cuffs
+  for (const arm of [armL, armR]) {
+    mk(gSph(0.115, 10, 8), violetLight, arm, 0, 0, 0);
+    mk(gCyl(0.06, 0.075, 0.32, 7), violet, arm, 0, -0.2, 0);
+    mk(gCyl(0.1, 0.07, 0.24, 7), violetDark, arm, 0, -0.46, 0);
+    mk(gCyl(0.115, 0.115, 0.045, 9), amber, arm, 0, -0.35, 0, { cast: false });
+    mk(gSph(0.105, 9, 7), cream, arm, 0, -0.65, 0);
+  }
+  // head with wind-swept hair and amber circlet
+  mk(gSph(0.27, 13, 10), cream, head, 0, 0.0, 0.05, { sx: 1.02, sy: 1, sz: 0.95 });
+  mk(new THREE.SphereGeometry(0.305, 13, 8, 0, TAU, 0, Math.PI * 0.56), violet, head, 0, 0.06, -0.03, { sx: 1.03, sy: 1.05, sz: 1 });
+  mk(gSph(0.04, 8, 6), violetDark, head, -0.095, 0.01, 0.3, { sx: 1.1, sy: 1.2, sz: 0.55, cast: false });
+  mk(gSph(0.04, 8, 6), violetDark, head, 0.095, 0.01, 0.3, { sx: 1.1, sy: 1.2, sz: 0.55, cast: false });
+  mk(new THREE.TorusGeometry(0.285, 0.035, 7, 24), amber, head, 0, 0.14, 0.02, { rx: 1.1 });
+  mk(new THREE.OctahedronGeometry(0.065, 0), amber, head, 0, 0.22, 0.265, { cast: false });
+  for (const [i, s] of [[0, -1], [1, 1], [2, 0]]) mk(new THREE.ConeGeometry(0.12, 0.52, 4), violetLight, head, s * 0.17, 0.3 + (i === 2 ? 0.08 : 0), -0.22 - i * 0.05, { rx: -1.05 + i * 0.18, rz: -s * 0.45 });
+  // twin wind blades
+  const bladeA = new THREE.Group(), bladeB = new THREE.Group(); orbit.add(bladeA, bladeB); parts.bladeA = bladeA; parts.bladeB = bladeB;
+  const bladeCream = fm(0xfff3dc, { roughness: 0.3, emissive: 0x4b3a1e, emissiveIntensity: 0.2 });
+  bladeCream.side = THREE.DoubleSide;
+  mk(new THREE.TorusGeometry(0.4, 0.05, 6, 26, Math.PI * 1.15), amber, bladeA, 0, 0, 0, { cast: true });
+  mk(new THREE.TorusGeometry(0.27, 0.035, 6, 22, Math.PI * 1.15), bladeCream, bladeA, 0, 0, 0.02, { rz: Math.PI * 0.5 });
+  mk(new THREE.TorusGeometry(0.4, 0.05, 6, 26, Math.PI * 1.15), violetLight, bladeB, 0, 0, 0, { cast: true });
+  mk(new THREE.TorusGeometry(0.27, 0.035, 6, 22, Math.PI * 1.15), bladeCream, bladeB, 0, 0, 0.02, { rz: Math.PI * 0.5 });
+  // flowing sash ribbons
+  parts.ribbons = [];
+  for (const [s, len, mat] of [[-1, 0.95, amber], [1, 0.8, violetLight]]) {
+    const rib = new THREE.Group(); rib.position.set(-0.14, 1.38, s * 0.17); b.rig.add(rib);
+    mk(gBox(len, 0.13, 0.045), mat, rib, -len / 2, 0, 0, { cast: false });
+    mk(gBox(len * 0.7, 0.09, 0.04), cream, rib, -len * 0.82, -0.02, 0.02, { cast: false });
+    parts.ribbons.push({ rib, s, phase: s * 0.8 });
+  }
+}
+
+function buildGrok(def, b) {
+  const { fm, mk, gBox, gCyl, gBall, gSph, parts, torso, head, armL, armR, legL, legR, orbit } = b;
+  const graphite = fm(def.color, { roughness: 0.52, metalness: 0.25 });
+  const graphiteDark = fm(def.inkColor, { roughness: 0.58, metalness: 0.2 });
+  const graphiteLight = fm(0x626b7a, { roughness: 0.46, metalness: 0.28 });
+  const cream = fm(def.cream, { roughness: 0.5 });
+  const lime = fm(def.accent, { roughness: 0.3, metalness: 0.15, emissive: 0x4a6b0a, emissiveIntensity: 0.55 });
+  // bulky armored torso with volt chevrons
+  mk(gCyl(0.3, 0.36, 0.6, 6), graphite, torso, 0, 0.02, 0, { ry: Math.PI / 6 });
+  mk(gBox(0.42, 0.2, 0.1), graphiteLight, torso, 0, 0.14, 0.25, { rx: -0.08 });
+  mk(gBox(0.3, 0.07, 0.05), lime, torso, 0, 0.16, 0.31, { rz: 0.28, cast: false });
+  mk(gBox(0.3, 0.07, 0.05), lime, torso, 0, 0.04, 0.31, { rz: -0.28, cast: false });
+  mk(new THREE.OctahedronGeometry(0.09, 0), lime, torso, 0, 0.1, 0.35, { sz: 0.6, cast: false });
+  mk(new THREE.TorusGeometry(0.33, 0.055, 7, 20), graphiteDark, torso, 0, 0.32, 0, { rx: Math.PI / 2 });
+  mk(gBox(0.4, 0.15, 0.3), graphiteDark, torso, 0, -0.37, 0);
+  mk(gBox(0.44, 0.055, 0.33), lime, torso, 0, -0.3, 0, { cast: false });
+  // heavy shoulder pads with volt spikes
+  for (const [s, r] of [[-1, 0.25], [1, 0.21]]) {
+    mk(gSph(r, 11, 8), graphiteLight, torso, 0, 0.36, s * 0.38, { sy: 0.82 });
+    mk(new THREE.ConeGeometry(0.09, 0.3, 4), lime, torso, 0, 0.56, s * 0.4, { rz: s * 0.25 });
+    mk(new THREE.ConeGeometry(0.07, 0.24, 4), graphiteDark, torso, 0, 0.46, s * 0.6, { rz: s * 0.95 });
+  }
+  // stomping legs + knee guards
+  for (const leg of [legL, legR]) {
+    mk(gCyl(0.1, 0.12, 0.34, 7), graphite, leg, 0, -0.19, 0);
+    mk(gCyl(0.12, 0.11, 0.25, 8), graphiteLight, leg, 0, -0.44, 0);
+    mk(gBox(0.2, 0.16, 0.22), lime, leg, 0.1, -0.36, 0, { cast: false });
+    mk(gBox(0.33, 0.18, 0.3), graphiteDark, leg, 0.05, -0.6, 0);
+    mk(gBox(0.35, 0.06, 0.32), lime, leg, 0.06, -0.69, 0, { cast: false });
+  }
+  // massive coil fists
+  parts.coils = [];
+  for (const [arm, s] of [[armL, 1], [armR, -1]]) {
+    mk(gSph(0.15, 10, 8), graphiteLight, arm, 0, 0, 0);
+    mk(gCyl(0.085, 0.1, 0.3, 7), graphite, arm, 0, -0.19, 0);
+    mk(gCyl(0.1, 0.125, 0.26, 8), graphiteDark, arm, 0, -0.45, 0);
+    mk(gBox(0.11, 0.09, 0.26), lime, arm, 0, -0.34, 0, { cast: false });
+    mk(gSph(0.21, 12, 9), graphiteLight, arm, 0.02, -0.7, 0, { sx: 1.05, sy: 0.95 });
+    mk(gBox(0.2, 0.07, 0.34), lime, arm, 0.02, -0.6, 0, { cast: false });
+    for (const k of [-1, 0, 1]) mk(new THREE.ConeGeometry(0.055, 0.2, 4), lime, arm, 0.18, -0.74, k * 0.12, { rz: -Math.PI / 2, cast: false });
+    const coil = new THREE.Group(); coil.position.set(0.02, -0.7, 0); arm.add(coil);
+    mk(new THREE.TorusGeometry(0.24, 0.032, 6, 22), lime, coil, 0, 0, 0, { rx: 0.5, cast: false });
+    mk(new THREE.TorusGeometry(0.3, 0.026, 6, 22, Math.PI * 1.3), lime, coil, 0, 0, 0, { ry: 0.7, rz: 0.5, cast: false });
+    parts.coils.push(coil);
+  }
+  // graphite helm with cream face plate and volt mohawk
+  mk(gSph(0.29, 13, 10), graphite, head, 0, 0.01, 0.0, { sx: 1.04, sy: 0.98, sz: 0.96 });
+  mk(gBox(0.36, 0.22, 0.1), cream, head, 0, -0.01, 0.23, { rx: 0.02 });
+  mk(gBox(0.22, 0.09, 0.06), graphiteDark, head, 0, 0.06, 0.28, { cast: false });
+  mk(gSph(0.045, 8, 6), lime, head, -0.09, 0.06, 0.315, { sx: 1.2, sy: 0.8, sz: 0.5, cast: false });
+  mk(gSph(0.045, 8, 6), lime, head, 0.09, 0.06, 0.315, { sx: 1.2, sy: 0.8, sz: 0.5, cast: false });
+  mk(gBox(0.13, 0.05, 0.06), graphiteDark, head, 0, -0.1, 0.275, { cast: false });
+  for (const [x, h, tilt] of [[-0.2, 0.34, 0.35], [-0.07, 0.46, 0.15], [0.07, 0.44, -0.1], [0.2, 0.32, -0.3]]) {
+    mk(new THREE.ConeGeometry(0.085, h, 4), lime, head, x, 0.34 + h * 0.32, -0.04, { rz: tilt, rx: -0.18 });
+  }
+  mk(gBox(0.5, 0.045, 0.05), graphiteDark, head, 0, 0.2, 0.27, { rx: -0.2 });
+  // back coil pack
+  mk(gCyl(0.12, 0.12, 0.5, 8), graphiteDark, torso, 0, 0.06, -0.3, { rz: Math.PI / 2 });
+  for (const s of [-1, 1]) mk(gCyl(0.135, 0.135, 0.06, 9), lime, torso, s * 0.16, 0.06, -0.3, { rz: Math.PI / 2, cast: false });
+}
+
 function dressFighter(root, b, def, index) {
   const parts = b.parts;
   // shield bubble
@@ -1986,12 +2377,16 @@ function createFighter(def, index) {
   const root = new THREE.Group();
   const yaw = new THREE.Group(); root.add(yaw);
   const b = buildRig(def); yaw.add(b.rig);
+  const span0 = Math.min(3.3, 16.9 / Math.max(1, ROSTER.length - 1));
   if (def.id === 'minimax') buildMiniMax(def, b);
   else if (def.id === 'gpt') buildGPT(def, b);
   else if (def.id === 'claude') buildClaude(def, b);
-  else buildGemini(def, b);
+  else if (def.id === 'gemini') buildGemini(def, b);
+  else if (def.id === 'deepseek') buildDeepSeek(def, b);
+  else if (def.id === 'mistral') buildMistral(def, b);
+  else buildGrok(def, b);
   const dressed = dressFighter(root, b, def, index);
-  root.position.set(-4.9 + index * 3.27, 0, 0);
+  root.position.set(-span0 * (ROSTER.length - 1) / 2 + index * span0, 0, 0);
   scene.add(root);
   const f = {
     index, def, root, yaw, rig: b.rig, parts: b.parts, materials: dressed.mats,
@@ -2002,6 +2397,7 @@ function createFighter(def, index) {
     action: null, shielding: false, shieldHealth: 100, shieldFlash: 0, shieldHold: 0, dropCd: 0,
     hitFlash: 0, trailT: 0, trailColor: def.badgeColor, spinT: 0, spinDur: 0.36, landT: 0,
     shieldStart: -99, combo: 0, comboDamage: 0, comboShowT: 0, bestCombo: 0, sneaks: 0, spikes: 0, parries: 0, spikeT: 0, spikeBounces: 0,
+    pressure: 0, pressureBy: -1, pressureT: 0, zapCount: 0, updraftUsed: false, moveUses: {}, moveHits: {}, moveDmg: {}, lastHitKey: '', koBy: {}, guardT: 0, traitProcs: {},
     lastHitBy: -1, lastHitTime: -99, eliminated: false, active: false, isBot: true, celebrate: false,
     animT: rand(0, TAU), dodgeFxT: 0, hoverOff: 0,
     inp: { left: false, right: false, up: false, down: false, shield: false, jumpBuf: 0, lightBuf: 0, heavyBuf: 0, dodgeBuf: 0 },
@@ -2178,6 +2574,32 @@ function applyAttackPose(f, p, move, t) {
     aL += -0.7 * aw + 1.45 * as; aR += 0.8 * aw + 1.25 * as;
     p.legL.rotation.z += 0.25 * as; p.legR.rotation.z += 0.2 * as;
     boost = 1 + 0.6 * aw + 2.1 * Math.max(aw * 0.5, as);
+  } else if (pose === 'thrust') {
+    rig.rotation.z += 0.14 * aw - 0.3 * as; rig.position.x += -0.12 * aw + 0.34 * as; rig.position.y += -0.06 * aw + 0.04 * as;
+    rig.scale.x += -0.04 * aw + 0.08 * as; rig.scale.y += 0.03 * aw - 0.05 * as;
+    aL += 0.35 * aw + 1.3 * as; aR += 0.5 * aw + 0.95 * as;
+    p.legL.rotation.z += 0.3 * aw - 0.15 * as; p.legR.rotation.z += -0.4 * aw - 0.5 * as;
+    p.head.rotation.z += -0.06 * aw + 0.1 * as;
+    boost = 1 + 0.4 * aw + 1.6 * as;
+    if (p.harpoon) { p.harpoon.position.x += -0.05 * aw + 0.42 * as; p.harpoon.position.y += 0.06 * aw - 0.1 * as; p.harpoon.rotation.z += 0.22 * aw - 1.18 * as; }
+  } else if (pose === 'spin') {
+    const sp = easeInOut(clamp((t - move.windup * 0.35) / Math.max(0.16, move.activeEnd - move.windup * 0.35 + 0.04), 0, 1));
+    rig.rotation.y = sp * TAU;
+    rig.position.y += 0.08 * Math.sin(Math.PI * sp);
+    rig.rotation.z += 0.1 * aw - 0.06 * as;
+    aL += 1.15 * as + 0.25 * aw; aR += 1.15 * as + 0.25 * aw;
+    p.legL.rotation.z += 0.3 * as + 0.1 * aw; p.legR.rotation.z += -0.3 * as - 0.1 * aw;
+    p.head.rotation.z += 0.08 * Math.sin(sp * TAU * 2);
+    boost = 1 + 0.45 * aw + 1.9 * Math.max(aw * 0.45, as);
+    if (p.harpoon) { p.harpoon.rotation.z += 0.3 * aw - 0.95 * as; p.harpoon.position.x += 0.28 * as; }
+  } else if (pose === 'flurry') {
+    const strike = Math.sin(clamp((t - move.windup) / Math.max(0.08, move.activeEnd - move.windup), 0, 1) * Math.PI * 2.5);
+    rig.rotation.z += 0.16 * aw - 0.3 * as; rig.position.x += -0.1 * aw + 0.28 * as; rig.position.y += -0.05 * aw + 0.03 * as;
+    rig.scale.x += -0.03 * aw + 0.07 * as; rig.scale.y += 0.02 * aw - 0.04 * as;
+    aL += 0.45 * aw + 1.5 * as + strike * 0.35 * as; aR += 0.45 * aw + 1.5 * as - strike * 0.35 * as;
+    p.head.rotation.z += -0.05 * aw + 0.1 * as;
+    p.legL.rotation.z += 0.22 * aw - 0.24 * as; p.legR.rotation.z += -0.24 * aw + 0.3 * as;
+    boost = 1 + 0.4 * aw + 1.55 * as;
   }
   if (!gpt) { p.armL.rotation.z = aL; p.armR.rotation.z = aR; }
   return boost;
@@ -2205,9 +2627,10 @@ function animateFighter(f, dt, time) {
   p.legL.position.set(0, 0.73, 0.2); p.legR.position.set(0, 0.73, -0.2); p.legL.rotation.set(0, 0, 0); p.legR.rotation.set(0, 0, 0);
   if (p.staff) { p.staff.position.set(0.58, 1.08, 0.43); p.staff.rotation.set(0, 0, 0.08); }
   if (p.cloak) { p.cloak.rotation.set(0, 0, 0); p.cloak.scale.set(1.04, 1, 0.64); }
+  if (p.harpoon) { p.harpoon.position.set(0.6, 1.06, 0.38); p.harpoon.rotation.set(0, 0, 0.1); }
 
-  const hov = def.id === 'gemini' ? 0.13 : 0.02;
-  const bobAmp = def.id === 'gemini' ? 0.11 : 0.045;
+  const hov = def.id === 'gemini' ? 0.13 : def.id === 'mistral' ? 0.07 : 0.02;
+  const bobAmp = def.id === 'gemini' || def.id === 'mistral' ? 0.1 : 0.045;
   const state = f.state;
   const attacking = state === 'attack' && f.action;
   const localVx = f.vx * f.facing;
@@ -2358,6 +2781,29 @@ function animateFighter(f, dt, time) {
   } else if (def.id === 'claude') {
     if (!attacking) p.staff.position.y += Math.sin(time * 2.6 + f.animT) * 0.055;
     p.cloak.rotation.x = Math.sin(time * 2 + f.animT) * 0.035 + (f.grounded ? 0 : 0.1);
+  } else if (def.id === 'deepseek') {
+    const pulse = 1 + (boost - 1) * 0.12;
+    p.sonar.rotation.y = time * 1.5 * boost; p.sonar.scale.setScalar(pulse);
+    p.sonar.children[0].rotation.z = time * 0.9; p.sonar.children[1].rotation.z = -time * 1.3;
+    if (!attacking) p.harpoon.position.y += Math.sin(time * 2.4 + f.animT) * 0.05;
+    p.harpoon.rotation.y = Math.sin(time * 1.2 + f.animT) * 0.16;
+  } else if (def.id === 'mistral') {
+    const a = time * 2.6 * boost + f.animT, r = 0.86 + (boost - 1) * 0.16;
+    p.bladeA.position.set(Math.cos(a) * r, 1.25 + Math.sin(a * 1.3) * 0.2, 0.3 + Math.sin(a) * 0.2);
+    p.bladeB.position.set(-Math.cos(a) * r * 0.94, 1.2 - Math.sin(a * 1.3) * 0.2, -0.3 - Math.sin(a) * 0.2);
+    p.bladeA.rotation.set(time * 1.6 + a, time * 2.1, a * 0.7);
+    p.bladeB.rotation.set(-time * 1.8, -a, -time * 1.4);
+    const lift = f.grounded ? 0.06 : 0.28;
+    for (const rb of p.ribbons) {
+      rb.rib.rotation.z = -0.25 + Math.sin(time * 4.2 + f.animT + rb.phase) * 0.22 - clamp(-localVx * 0.035, -0.25, 0.45) + (attacking ? 0.25 : 0);
+      rb.rib.rotation.y = rb.s * (0.35 + Math.sin(time * 3.1 + rb.phase) * 0.2);
+      rb.rib.rotation.x = -lift + Math.sin(time * 3.6 + f.animT + rb.phase) * 0.12;
+    }
+  } else if (def.id === 'grok') {
+    const spin = time * (4.2 + (boost - 1) * 3.5) * (attacking ? 2.2 : 1);
+    p.coils[0].rotation.set(spin, spin * 0.7, 0); p.coils[1].rotation.set(-spin * 0.8, spin, 0);
+    const fl = 0.9 + 0.25 * Math.sin(time * 9 + f.animT) + (boost - 1) * 0.35;
+    p.coils[0].scale.setScalar(fl); p.coils[1].scale.setScalar(fl);
   }
 
   // shield, invulnerability ring, respawn halo
@@ -2544,6 +2990,11 @@ class SoundEngine {
     this.tone({ type: 'sine', f: 140, f2: 58, dur: 0.22, vol: 0.3 });
     this.noise({ type: 'lowpass', f: 800, f2: 160, dur: 0.18, vol: 0.22 });
   }
+  zap() {
+    this.tone({ type: 'sawtooth', f: 1900, f2: 260, dur: 0.16, vol: 0.11, filter: 'highpass', fc: 900 });
+    this.noise({ type: 'highpass', f: 2600, f2: 900, dur: 0.14, vol: 0.14 });
+    this.tone({ type: 'square', f: 120, f2: 70, dur: 0.12, vol: 0.07 });
+  }
   combo(n) { const f = 520 + Math.min(n, 6) * 90; this.tone({ type: 'triangle', f, f2: f * 1.5, dur: 0.09, vol: 0.06 }); }
   gate() { this.tone({ type: 'triangle', f: 880, f2: 1320, dur: 0.09, vol: 0.05 }); }
 }
@@ -2623,7 +3074,7 @@ function renderMoveStrip() {
   const strip = $('#move-strip');
   if (setup.cpu) {
     strip.style.setProperty('--ms-color', '#e4a437'); strip.style.setProperty('--ms-ink', '#7a531c');
-    strip.innerHTML = '<div class="ms-head"><i></i>CPU BATTLE · ALL FOUR MODELS</div><div class="ms-line">Sit back and watch <b>MiniMax</b>, <b>GPT</b>, <b>Claude</b> and <b>Gemini</b> fight for the crown. Bots use directional aerials, meteor spikes, sneak hits, shields and parries, then hunt smash finishers once rivals pass <b>80%</b>.</div>';
+    strip.innerHTML = '<div class="ms-head"><i></i>CPU BATTLE · ALL SEVEN MODELS</div><div class="ms-line">Sit back and watch <b>MiniMax</b>, <b>GPT</b>, <b>Claude</b>, <b>Gemini</b>, <b>DeepSeek</b>, <b>Mistral</b> and <b>Grok</b> fight for the crown. Bots mix lights, directional aerials, sneaks, smashes and projectiles, then hunt finishers once rivals pass <b>80%</b>.</div>';
     return;
   }
   const def = ROSTER[setup.char];
@@ -2640,7 +3091,7 @@ function syncSetupUI() {
     btn.tabIndex = setup.cpu ? -1 : 0;
   });
   $('#fighter-cards').classList.toggle('cpu-locked', setup.cpu);
-  $('#roster-hint').textContent = setup.cpu ? 'Spectating: all four bots fight.' : 'Pick the model you control.';
+  $('#roster-hint').textContent = setup.cpu ? 'Spectating: all seven bots fight.' : 'Pick the model you control.';
   renderMoveStrip();
   $$('#opt-bots button').forEach((b) => { b.setAttribute('aria-pressed', String(Number(b.dataset.val) === setup.bots)); b.disabled = setup.cpu; });
   $('#opt-bots').classList.toggle('disabled', setup.cpu);
@@ -2648,7 +3099,7 @@ function syncSetupUI() {
   $('#opt-cpu').setAttribute('aria-pressed', String(setup.cpu));
   $('#start-btn-label').textContent = setup.cpu ? 'WATCH CPU BATTLE' : 'START BATTLE';
   $('#start-btn-sub').textContent = setup.cpu
-    ? `4 bots · ${DIFFS[setup.diff].label} difficulty · you spectate`
+    ? `7 bots · ${DIFFS[setup.diff].label} difficulty · you spectate`
     : `${setup.bots + 1} fighters · ${DIFFS[setup.diff].label} bots · last model standing wins`;
 }
 
@@ -2775,12 +3226,14 @@ refreshTouchMode();
 let hudCards = [];
 let bannerTimer = 0;
 let countPhase = 3;
+let simQuiet = false;
 const popups = [];
 
 function clearProjectiles() { for (const p of projectiles) scene.remove(p.mesh); projectiles.length = 0; }
 function clearPopups() { $('#popups').innerHTML = ''; popups.length = 0; }
 function hideBanner() { clearTimeout(bannerTimer); $('#banner').classList.remove('show'); }
 function showBanner(main, sub = '', tone = '', duration = 1.2) {
+  if (simQuiet) return;
   const b = $('#banner'), m = $('#banner-main');
   m.textContent = main; $('#banner-sub').textContent = sub;
   b.className = 'show' + (tone ? ' tone-' + tone : '');
@@ -2788,9 +3241,10 @@ function showBanner(main, sub = '', tone = '', duration = 1.2) {
   clearTimeout(bannerTimer);
   if (duration > 0) bannerTimer = setTimeout(() => { b.classList.remove('show'); }, duration * 1000);
 }
-function flashScreen() { const f = $('#flash'); f.classList.remove('go'); void f.offsetWidth; f.classList.add('go'); }
+function flashScreen() { if (simQuiet) return; const f = $('#flash'); f.classList.remove('go'); void f.offsetWidth; f.classList.add('go'); }
 
 function spawnPopup(x, y, text, cls = '') {
+  if (simQuiet) return;
   const el = document.createElement('div'); el.className = 'dmg-pop ' + cls; el.textContent = text;
   $('#popups').appendChild(el);
   _v3.set(x, y, 0.3).project(camera);
@@ -2801,6 +3255,7 @@ function spawnPopup(x, y, text, cls = '') {
 
 function buildHUD() {
   const hud = $('#hud'); hud.innerHTML = ''; hudCards = [];
+  hud.classList.toggle('hud-many', activeFighters.length >= 5);
   const edgeWrap = $('#edge-tags'); edgeWrap.innerHTML = '';
   const stockSvg = '<svg class="stock" viewBox="0 0 20 20" aria-hidden="true"><path d="M10 1.5l2.55 5.16 5.7.83-4.13 4.02.98 5.68L10 14.5l-5.1 2.69.98-5.68L1.75 7.5l5.7-.83z" fill="currentColor"/></svg>';
   activeFighters.forEach((f, i) => {
@@ -2906,6 +3361,7 @@ function resetFighterForMatch(f, x, facing, isBot, slot) {
   f.hitFlash = 0; f.trailT = 0; f.spinT = 0; f.landT = 0; f.lastHitBy = -1; f.lastHitTime = -99; f.hudIndex = slot;
   f.dropTimer = 0; f.shieldRegenDelay = 0; f.inAirDodge = false; f.dashDustT = 0; f.respawnHomeX = 0; f.trailFxT = 0;
   f.shieldStart = -99; f.combo = 0; f.comboDamage = 0; f.comboShowT = 0; f.bestCombo = 0; f.sneaks = 0; f.spikes = 0; f.parries = 0; f.spikeT = 0; f.spikeBounces = 0; f.attackKey = '';
+  f.pressure = 0; f.pressureBy = -1; f.pressureT = 0; f.zapCount = 0; f.updraftUsed = false; f.moveUses = {}; f.moveHits = {}; f.moveDmg = {}; f.lastHitKey = ''; f.koBy = {}; f.guardT = 0; f.traitProcs = {};
   const inp = f.inp; inp.left = inp.right = inp.up = inp.down = inp.shield = false;
   inp.jumpBuf = inp.lightBuf = inp.heavyBuf = inp.dodgeBuf = 0;
   f.brain = makeBrain();
@@ -2919,10 +3375,11 @@ function setupMenuFighters() {
   clearProjectiles(); fx.reset(); clearPopups(); hideBanner();
   podium.visible = false; podiumFourth && (podiumFourth.visible = true); confetti.mesh.visible = false;
   menuRing.visible = false; menuMarker.visible = false;
+  const lineupN = fighters.length, lineupSpan = Math.min(3.3, 16.9 / Math.max(1, lineupN - 1));
   fighters.forEach((f, i) => {
     f.active = true; f.isBot = true; f.eliminated = false; f.stocks = STOCKS; f.damage = 0; f.placement = 0; f.kos = 0; f.dealt = 0;
     f.state = 'menu'; f.grounded = MAIN;
-    f.x = -4.95 + i * 3.3; f.y = 0; f.vx = 0; f.vy = 0; f.facing = 1;
+    f.x = -lineupSpan * (lineupN - 1) / 2 + i * lineupSpan; f.y = 0; f.vx = 0; f.vy = 0; f.facing = 1;
     f.hitstun = 0; f.invuln = 0; f.action = null; f.shielding = false; f.hitFlash = 0; f.spinT = 0; f.celebrate = false;
     f.root.scale.setScalar(1); f.root.visible = true;
     f.parts.shield.visible = false; f.parts.invuln.visible = false; f.parts.halo.visible = false;
@@ -2943,13 +3400,13 @@ function startMatch() {
   resultsT = 0; winnerFighter = null; hitstop = 0; matchTime = 0;
   const diff = DIFFS[setup.diff];
   let order;
-  if (setup.cpu) { order = [0, 1, 2, 3]; playerFighter = null; }
+  if (setup.cpu) { order = ROSTER.map((_, i) => i); playerFighter = null; }
   else {
-    const others = []; for (let k = 1; k <= 3; k++) others.push((setup.char + k) % 4);
+    const others = []; for (let k = 1; k < ROSTER.length; k++) others.push((setup.char + k) % ROSTER.length);
     order = [setup.char, ...others.slice(0, setup.bots)];
   }
   const n = order.length;
-  const xs = n === 2 ? [-4.2, 4.2] : n === 3 ? [-5.2, 0, 5.2] : [-5.4, -1.8, 1.8, 5.4];
+  const xs = n === 2 ? [-4.2, 4.2] : n === 3 ? [-5.2, 0, 5.2] : n === 4 ? [-5.4, -1.8, 1.8, 5.4] : order.map((_, i) => -6.9 + (13.8 * i) / Math.max(1, n - 1));
   activeFighters = order.map((idx, slot) => {
     const f = fighters[idx]; const isBot = setup.cpu ? true : slot > 0;
     const x = xs[slot];
@@ -2996,6 +3453,12 @@ const P_MAT = {
   orbCore: std(0xfff1cf, { roughness: 0.32, emissive: 0x6a5324, emissiveIntensity: 0.4 }),
   orbGreen: std(0x1b9a73, { roughness: 0.34, emissive: 0x0a3d2c, emissiveIntensity: 0.35 }),
   orbGold: std(0xf0b84a, { roughness: 0.32, emissive: 0x5a3a08, emissiveIntensity: 0.35 }),
+  pulseA: std(0x7fe9ee, { roughness: 0.3, emissive: 0x1c7a82, emissiveIntensity: 0.6 }),
+  pulseB: std(0xfff3d8, { roughness: 0.35, emissive: 0x5a4a2a, emissiveIntensity: 0.3 }),
+  pulseC: std(0xffd166, { roughness: 0.3, emissive: 0x5a3a08, emissiveIntensity: 0.4 }),
+  galeA: std(0xf7b940, { roughness: 0.3, emissive: 0x5a3a08, emissiveIntensity: 0.4 }),
+  galeB: std(0x9a7cf0, { roughness: 0.32, emissive: 0x2c1b66, emissiveIntensity: 0.4 }),
+  galeC: std(0xfff3dc, { roughness: 0.3, emissive: 0x5a4a2a, emissiveIntensity: 0.3 }),
 };
 
 function nearestOpponent(f, maxDist = 999) {
@@ -3042,8 +3505,9 @@ function startAttack(f, key) {
     const inp = f.inp, axis = (inp.right ? 1 : 0) - (inp.left ? 1 : 0);
     if (axis === 0) { const t = nearestOpponent(f, 8); if (t) f.facing = t.x >= f.x ? 1 : -1; }
   }
-  f.action = { key: realKey, move, t: 0, hitSet: new Set(), projFired: false };
+  f.action = { key: realKey, move, t: 0, hitSet: new Set(), projFired: false, sneakDone: false };
   f.attackKey = realKey;
+  f.moveUses = f.moveUses || {}; f.moveUses[realKey] = (f.moveUses[realKey] || 0) + 1;
   f.state = 'attack'; f.shielding = false; f.fastFall = false; f.spinT = 0; f.dashDustT = 0;
   if (f.grounded) {
     f.vx = f.facing * (move.lunge || 0);
@@ -3122,12 +3586,12 @@ function doDodge(f) {
 function dropThrough(f) {
   if (!f.grounded || !f.grounded.drop) return;
   const p = f.grounded;
-  f.grounded = null; f.y = p.y - 0.14; f.vy = -3.0; f.vx *= 0.35; f.dropTimer = 0.3; f.state = 'air'; f.fastFall = false; f.jumpsLeft = Math.max(f.jumpsLeft, 1); f.spinT = 0;
+  f.grounded = null; f.y = p.y - 0.14; f.vy = -3.0; f.vx *= 0.35; f.dropTimer = 0.3; f.state = 'air'; f.fastFall = false; f.jumpsLeft = Math.max(f.jumpsLeft, 1); f.spinT = 0; f.updraftUsed = false;
   fx.spawnDust(f.x, p.y + 0.03, 3, { dir: Math.PI / 2, power: 0.55, size: 0.65, alpha: 0.45 });
 }
 
 function onLand(f, p, hard) {
-  f.grounded = p; f.y = p.y; f.vy = 0; f.jumpsLeft = 1; f.airDodgeUsed = false; f.fastFall = false; f.spinT = 0; f.dropTimer = 0; f.inAirDodge = false; f.dropCd = 0.2;
+  f.grounded = p; f.y = p.y; f.vy = 0; f.jumpsLeft = 1; f.airDodgeUsed = false; f.fastFall = false; f.spinT = 0; f.dropTimer = 0; f.inAirDodge = false; f.dropCd = 0.2; f.updraftUsed = false;
   fx.spawnDust(f.x, f.y + 0.04, hard ? 6 : 3, { dir: Math.PI / 2, power: hard ? 1.3 : 0.75, size: hard ? 1.1 : 0.75, alpha: 0.62 });
   if (hard) { sfx.land(); camState.trauma = Math.min(1, camState.trauma + 0.07); }
 }
@@ -3187,6 +3651,20 @@ function spawnProjectile(owner, cfg) {
     const m3 = new THREE.Mesh(PROJ_GEO.ring, P_MAT.gold); m3.scale.setScalar(1.22); m3.position.x = -0.4; m3.rotation.z = -Math.PI * 0.625; g.add(m3);
     const core = new THREE.Mesh(PROJ_GEO.core, P_MAT.coral); core.scale.setScalar(0.6); core.position.x = 0.02; g.add(core);
     g.scale.setScalar(1.05);
+  } else if (cfg.kind === 'pulse') {
+    // DeepSeek sonar rings that pierce through rivals
+    const ringGeo = new THREE.TorusGeometry(0.46, 0.055, 6, 28);
+    const mA = new THREE.Mesh(ringGeo, P_MAT.pulseA);
+    const mB = new THREE.Mesh(ringGeo, P_MAT.pulseB); mB.scale.setScalar(0.74); mB.position.x = 0.14;
+    const mC = new THREE.Mesh(ringGeo, P_MAT.pulseC); mC.scale.setScalar(0.48); mC.position.x = 0.26;
+    const core = new THREE.Mesh(PROJ_GEO.core, P_MAT.pulseC); core.scale.setScalar(1.05);
+    g.add(mA, mB, mC, core);
+  } else if (cfg.kind === 'boomerang') {
+    // Mistral twin crescent wind blades
+    const arc = new THREE.TorusGeometry(0.48, 0.07, 6, 22, Math.PI * 1.1);
+    const b1 = new THREE.Mesh(arc, P_MAT.galeA); b1.rotation.z = 0.4; g.add(b1);
+    const b2 = new THREE.Mesh(arc, P_MAT.galeB); b2.rotation.z = Math.PI + 0.4; b2.scale.setScalar(0.82); g.add(b2);
+    const core = new THREE.Mesh(PROJ_GEO.core, P_MAT.galeC); core.scale.setScalar(0.72); g.add(core);
   } else {
     const core = new THREE.Mesh(PROJ_GEO.core, P_MAT.orbCore); core.scale.setScalar(1.25); g.add(core);
     const s1 = new THREE.Mesh(PROJ_GEO.torus, P_MAT.orbGreen); s1.rotation.x = 1.1; s1.scale.setScalar(1.12); g.add(s1);
@@ -3196,7 +3674,7 @@ function spawnProjectile(owner, cfg) {
   g.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = false; } });
   const dir = owner.facing;
   const hitDef = { at: 0, dur: 0, dmg: cfg.dmg, base: cfg.base, growth: cfg.growth, angle: cfg.angle, dir: 'proj', face: dir, hitstop: cfg.hitstop, heavy: !!cfg.heavy, trauma: cfg.trauma || 0.2, fx: 'hit', x: 0, y: 0, w: 0, h: 0 };
-  const p = { mesh: g, x: owner.x + dir * 1.05, y: owner.y + 1.22, vx: dir * cfg.speed, vy: 0, life: cfg.life, r: cfg.radius, owner, color: owner.def.badgeColor, kind: cfg.kind, face: dir, spin: 0, trailT: 0, hit: hitDef };
+  const p = { mesh: g, x: owner.x + dir * 1.05, y: owner.y + 1.22, vx: dir * cfg.speed, vy: 0, life: cfg.life, r: cfg.radius, owner, color: owner.def.badgeColor, kind: cfg.kind, face: dir, spin: 0, trailT: 0, hit: hitDef, statKey: owner.attackKey || 'neutral', pierce: !!cfg.pierce, boomerang: !!cfg.boomerang, turnAt: cfg.turnAt || 0.5, returning: false, visited: new Set() };
   g.position.set(p.x, p.y, 0.12); g.rotation.y = dir === 1 ? 0 : Math.PI;
   scene.add(g); projectiles.push(p);
   sfx.cast();
@@ -3222,24 +3700,26 @@ function resolveHitboxes(f, act) {
       if (act.hitSet.has(key)) continue;
       if (Math.abs(cx - v.x) > h.w / 2 + HALF_W) continue;
       if (Math.abs(cy - (v.y + BODY_H / 2)) > h.h / 2 + BODY_H / 2) continue;
-      if (applyHit(f, v, h, f.x)) act.hitSet.add(key);
+      if (applyHit(f, v, h, f.x, null, act.key)) act.hitSet.add(key);
     }
   }
 }
 
-function applyHit(attacker, victim, h, srcX, hitPos) {
+function applyHit(attacker, victim, h, srcX, hitPos, statKey) {
   if (victim.eliminated || !victim.active || victim.state === 'dead' || victim.state === 'respawn' || victim.state === 'podium') return false;
   if (victim.invuln > 0) return false;
   const dirX = h.dir === 'away' ? (sign(victim.x - srcX) || attacker.facing) : h.dir === 'proj' ? (h.face || attacker.facing) : attacker.facing;
   const hx = hitPos ? hitPos.x : lerp(victim.x, attacker.x, 0.22);
   const hy = hitPos ? hitPos.y : victim.y + 1.04;
   const adef = attacker.def;
+  const tp = attacker.traitProcs || (attacker.traitProcs = {});
 
   if (victim.state === 'shield' && victim.shieldHealth > 0) {
     // Perfect shield: a parry inside the first few frames of raising the shield
     const parryWindow = victim.def.parryWindow ?? 0.15;
     if (matchTime - victim.shieldStart <= parryWindow) {
       victim.parries = (victim.parries || 0) + 1;
+      if (victim.def.guardBonus) victim.guardT = 2.2;
       victim.shieldFlash = 1; victim.shieldRegenDelay = 0.55; victim.shieldHold = 0.16;
       victim.shieldHealth = Math.min(100, victim.shieldHealth + 6);
       if (attacker.state === 'attack') {
@@ -3262,6 +3742,7 @@ function applyHit(attacker, victim, h, srcX, hitPos) {
     const chip = Math.max(0.1, h.dmg * 0.38);
     victim.damage = Math.min(999, victim.damage + chip);
     victim.shieldHealth -= (h.dmg * 2.15 + 8) * (adef.shieldDamage || 1);
+    if (victim.def.guardBonus) victim.guardT = 1.6;
     victim.shieldFlash = 1; victim.shieldRegenDelay = 0.85; victim.shieldHold = 0.12;
     const away = sign(victim.x - srcX) || dirX;
     victim.vx = away * Math.min(5.2, 1.2 + h.dmg * 0.16);
@@ -3282,25 +3763,33 @@ function applyHit(attacker, victim, h, srcX, hitPos) {
   const cont = victim.state === 'hitstun' && victim.lastHitBy === attacker.index && (matchTime - victim.lastHitTime) < 0.8;
   const comboCount = cont ? (attacker.combo || 0) + 1 : 1;
   let dmg = h.dmg;
-  if (adef.chainBonus) dmg *= 1 + Math.min(0.3, adef.chainBonus * (comboCount - 1));
+  if (adef.chainBonus) dmg *= 1 + Math.min(0.35, adef.chainBonus * (comboCount - 1));
   if (adef.airDamage && !attacker.grounded) dmg *= adef.airDamage;
+  let pressureHit = 0;
+  if (adef.pressureMark && !h.zap && victim.pressure > 0 && victim.pressureBy === attacker.index) {
+    pressureHit = Math.min(victim.pressure, adef.pressureMax ?? 3);
+    dmg *= 1 + adef.pressureMark * pressureHit;
+  }
+  let contextHit = false;
+  if (adef.guardBonus && attacker.guardT > 0) { dmg *= 1 + adef.guardBonus; contextHit = true; attacker.guardT = 0; tp.context = (tp.context || 0) + 1; }
   let sneakBonus = false;
-  if (h.sneak) {
+  if (h.sneak && !(attacker.action && attacker.action.sneakDone)) {
     const behind = sign(attacker.x - victim.x) === -victim.facing && Math.abs(attacker.x - victim.x) > 0.05;
     const unaware = victim.state !== 'attack' && victim.state !== 'hitstun' && victim.state !== 'dodge' && victim.state !== 'stun';
-    if (behind || unaware) { sneakBonus = true; dmg *= 1.55; }
+    // the sneak bonus pays out once per sneak move, even when both hits connect
+    if (behind || unaware) { sneakBonus = true; dmg *= 1.55; if (attacker.action) attacker.action.sneakDone = true; }
   }
   dmg = Math.round(dmg * 10) / 10;
   const wasAirborne = !victim.grounded && victim.y > 0.25;
   const spikeHit = !!h.spike;
   let kbBase = h.base, kbGrowth = h.growth;
-  if (sneakBonus) { kbBase *= 1.25; kbGrowth *= 1.2; }
+  if (sneakBonus) { kbBase *= 1.22; kbGrowth *= 1.16; }
 
   // Damage + percent-based knockback
   victim.damage = Math.min(999, victim.damage + dmg);
   attacker.dealt += dmg;
   const angle = h.angle * DEG;
-  const grow = Math.pow(victim.damage / 100, 1.12);
+  const grow = Math.pow(victim.damage / 100, 1.12) * 0.95; // global growth trim keeps stocks alive one hit longer
   const kb = (kbBase + kbGrowth * grow) / (victim.def.weight || 1);
   victim.vx = Math.cos(angle) * kb * dirX;
   victim.vy = Math.sin(angle) * kb + (h.angle >= 80 ? 0.4 : 0);
@@ -3311,9 +3800,18 @@ function applyHit(attacker, victim, h, srcX, hitPos) {
   victim.hitFlash = 1;
   if (spikeHit) { victim.spikeT = 0.95; victim.spikeBounces = 0; }
   victim.lastHitBy = attacker.index; victim.lastHitTime = matchTime;
+  if (adef.pressureMark && !h.zap) {
+    const pcap = adef.pressureMax ?? 3;
+    victim.pressure = victim.pressureBy === attacker.index ? Math.min(pcap, (victim.pressure || 0) + 1) : 1;
+    victim.pressureBy = attacker.index; victim.pressureT = 4.2;
+  }
   attacker.combo = comboCount; attacker.comboShowT = 1.0;
   attacker.comboDamage = cont ? (attacker.comboDamage || 0) + dmg : dmg;
   attacker.bestCombo = Math.max(attacker.bestCombo || 0, comboCount);
+  const sKey = statKey || attacker.attackKey || '?';
+  victim.lastHitKey = sKey;
+  attacker.moveHits = attacker.moveHits || {}; attacker.moveHits[sKey] = (attacker.moveHits[sKey] || 0) + 1;
+  attacker.moveDmg = attacker.moveDmg || {}; attacker.moveDmg[sKey] = Math.round(((attacker.moveDmg[sKey] || 0) + dmg) * 10) / 10;
   if (sneakBonus) attacker.sneaks = (attacker.sneaks || 0) + 1;
   if (spikeHit) attacker.spikes = (attacker.spikes || 0) + 1;
   victim.trailT = h.heavy ? clamp(0.2 + kb * 0.012, 0.22, 0.62) : 0;
@@ -3332,6 +3830,14 @@ function applyHit(attacker, victim, h, srcX, hitPos) {
     fx.spawnRing(victim.x, Math.max(0.15, victim.y + 0.2), 0xffe2a0, 3.3, 0.38, 0.04, 0.75);
   }
   spawnPopup(hx, hy + 0.55, '+' + Math.round(dmg) + '%', h.heavy || sneakBonus ? 'heavy' : '');
+  if (contextHit) {
+    spawnPopup(victim.x, victim.y + (sneakBonus ? 2.45 : 2.0), 'CONTEXT +' + Math.round((adef.guardBonus || 0) * 100) + '%', 'info');
+    fx.spawnRing(hx, hy, 0xffe6a8, 1.9, 0.28, 0, 0.8);
+  }
+  if (pressureHit > 0) {
+    tp.pressure = (tp.pressure || 0) + 1;
+    spawnPopup(victim.x, victim.y + (sneakBonus ? 2.9 : 2.45), 'PRESSURE ×' + pressureHit, 'info');
+  }
   if (sneakBonus) {
     spawnPopup(victim.x, victim.y + 2.0, 'SNEAK!', 'sneak');
     fx.spawnRing(hx, hy, 0xffd76a, 2.1, 0.3, 0, 0.8);
@@ -3353,6 +3859,39 @@ function applyHit(attacker, victim, h, srcX, hitPos) {
     const lift = sneakBonus ? 2.9 : spikeHit ? 3.45 : 2.25;
     spawnPopup(victim.x, victim.y + lift, 'x' + comboCount + ' COMBO', 'combo');
     sfx.combo(comboCount);
+  }
+  // Grok — Static Charge: every third hit bites for bonus damage and arcs to nearby rivals
+  if (adef.zapEvery && !h.zap) {
+    attacker.zapCount = (attacker.zapCount || 0) + 1;
+    if (attacker.zapCount >= adef.zapEvery) {
+      attacker.zapCount = 0; tp.zap = (tp.zap || 0) + 1;
+      const bonus = adef.zapBonus || 0;
+      if (bonus > 0) {
+        victim.damage = Math.min(999, victim.damage + bonus); attacker.dealt += bonus;
+        attacker.moveDmg[sKey] = Math.round(((attacker.moveDmg[sKey] || 0) + bonus) * 10) / 10;
+      }
+      spawnPopup(victim.x, victim.y + (sneakBonus ? 3.25 : 2.85), 'ZAP! +' + bonus + '%', 'info');
+      fx.spawnStreak(victim.x, victim.y + 1.0, Math.random() * Math.PI, '#c6f24a', 2.6, 0.22, 0.32);
+      fx.spawnRing(hx, hy, 0xc6f24a, 2.8, 0.32, 0, 0.88);
+      sfx.zap(); camState.trauma = Math.min(1, camState.trauma + 0.14);
+      const reach = adef.zapRange || 3.4;
+      for (const o of activeFighters) {
+        if (o === attacker || o === victim || o.eliminated || o.stocks <= 0 || !o.active || o.state === 'dead' || o.state === 'respawn' || o.state === 'podium') continue;
+        const ax = Math.abs(o.x - victim.x), ay = Math.abs(o.y - victim.y);
+        if (ax > reach || ay > reach) continue;
+        fx.spawnStreak((victim.x + o.x) / 2, (victim.y + o.y) / 2 + 1.0, Math.atan2(o.y - victim.y, o.x - victim.x), '#c6f24a', clamp(Math.hypot(ax, ay) * 0.9 + 0.9, 1.2, 4.6), 0.16, 0.3);
+        const arc = { at: 0, dur: 0, x: 0, y: 0, w: 0, h: 0, dmg: 4.0, base: 3.6, growth: 3.0, angle: 64, dir: 'away', hitstop: 0.04, heavy: false, trauma: 0.18, fx: 'hit', zap: true, sneak: false, spike: false, air: false };
+        applyHit(attacker, o, arc, victim.x, { x: (victim.x + o.x) / 2, y: (victim.y + o.y) / 2 + 1.0 });
+      }
+    }
+  }
+  // Mistral — Updraft: once per airtime an aerial hit restores the double jump and lifts her
+  if (adef.updraft && !attacker.grounded && h.air && !attacker.updraftUsed) {
+    attacker.updraftUsed = true; tp.updraft = (tp.updraft || 0) + 1; attacker.jumpsLeft = Math.max(attacker.jumpsLeft, 1); attacker.airDodgeUsed = false;
+    attacker.vy = Math.max(attacker.vy, adef.updraft); attacker.fastFall = false;
+    spawnPopup(attacker.x, attacker.y + 2.35, 'UPDRAFT!', 'info');
+    fx.spawnRing(attacker.x, attacker.y + 0.4, 0xbfe0ff, 2.0, 0.3, 0, 0.82);
+    fx.spawnStreak(attacker.x, attacker.y + 0.7, Math.PI / 2, '#d8f0ff', 1.9, 0.2, 0.26);
   }
   bumpHud(victim); updateHUD();
   return true;
@@ -3377,6 +3916,8 @@ function updateFighter(f, dt) {
   f.invuln = Math.max(0, f.invuln - dt);
   f.dropCd = Math.max(0, f.dropCd - dt);
   if (f.comboShowT > 0) f.comboShowT = Math.max(0, f.comboShowT - dt);
+  if (f.guardT > 0) f.guardT = Math.max(0, f.guardT - dt);
+  if (f.pressureT > 0) { f.pressureT = Math.max(0, f.pressureT - dt); if (f.pressureT <= 0) { f.pressure = 0; f.pressureBy = -1; } }
   if (f.dropTimer > 0) f.dropTimer = Math.max(0, f.dropTimer - dt);
   f.shieldFlash = Math.max(0, f.shieldFlash - dt * 7);
   if (f.spinT > 0) f.spinT = Math.max(0, f.spinT - dt);
@@ -3600,11 +4141,26 @@ function updateProjectiles(dt) {
   for (let i = projectiles.length - 1; i >= 0; i--) {
     const p = projectiles[i];
     p.x += p.vx * dt; p.y += p.vy * dt; p.life -= dt; p.spin += dt;
+    // Mistral boomerang: turns around at the apex and flies back to its owner
+    if (p.boomerang) {
+      if (!p.returning && p.spin >= p.turnAt) { p.returning = true; p.vx = -p.vx; p.hit.face = -p.hit.face; p.life = 1.05; p.visited.clear(); }
+      if (p.returning) {
+        const ty = p.owner.y + 1.22; p.vy = clamp((ty - p.y) * 3.2, -5.5, 5.5);
+        if (p.spin > p.turnAt + 0.08 && p.owner.active && Math.abs(p.x - p.owner.x) < 0.7) p.life = 0;
+      }
+    }
     p.mesh.position.set(p.x, p.y, 0.12);
     const ch = p.mesh.children;
     if (p.kind === 'wave') {
       for (let k = 0; k < ch.length; k++) ch[k].rotation.z += (k === 3 ? 6 : -2.5) * dt;
       p.mesh.scale.setScalar(1.05 + Math.sin(p.spin * 24) * 0.04);
+    } else if (p.kind === 'pulse') {
+      for (let k = 0; k < 3; k++) ch[k].rotation.z += (k % 2 ? -1.4 : 1.1) * dt;
+      ch[3].rotation.y += dt * 4.2;
+      p.mesh.scale.setScalar(1.0 + Math.sin(p.spin * 11) * 0.06);
+    } else if (p.kind === 'boomerang') {
+      ch[0].rotation.z += dt * 9; ch[1].rotation.z -= dt * 7; ch[2].rotation.x += dt * 8;
+      p.mesh.scale.setScalar(1 + Math.sin(p.spin * 28) * 0.05);
     } else {
       ch[0].rotation.y += dt * 3.2; ch[0].rotation.x += dt * 2.1;
       if (ch[1]) ch[1].rotation.z += dt * 5; if (ch[2]) ch[2].rotation.x += dt * 4; if (ch[3]) ch[3].rotation.y += dt * 7;
@@ -3613,14 +4169,19 @@ function updateProjectiles(dt) {
     p.trailT -= dt;
     if (p.trailT <= 0) {
       p.trailT = 0.035;
-      fx.spawnStreak(p.x - clamp(p.vx * 0.022, -0.5, 0.5), p.y, Math.atan2(p.vy, p.vx), p.owner.def.badgeColor, p.kind === 'wave' ? 1.9 : 1.3, p.kind === 'wave' ? 0.18 : 0.14, 0.2);
+      const tl = p.kind === 'pulse' ? 2.3 : p.kind === 'wave' ? 1.9 : p.kind === 'boomerang' ? 1.6 : 1.3;
+      fx.spawnStreak(p.x - clamp(p.vx * 0.022, -0.5, 0.5), p.y, Math.atan2(p.vy, p.vx), p.owner.def.badgeColor, tl, p.kind === 'wave' ? 0.18 : 0.14, 0.2);
     }
     let dead = false;
     for (const v of activeFighters) {
       if (v === p.owner || v.eliminated || !v.active || v.state === 'dead' || v.state === 'respawn') continue;
+      if (p.visited.has(v.index)) continue;
       if (v.x + HALF_W < p.x - p.r || v.x - HALF_W > p.x + p.r) continue;
       if (v.y + BODY_H < p.y - p.r || v.y > p.y + p.r) continue;
-      if (applyHit(p.owner, v, p.hit, p.x, { x: p.x, y: p.y })) { dead = true; break; }
+      if (applyHit(p.owner, v, p.hit, p.x, { x: p.x, y: p.y }, p.statKey)) {
+        if (p.pierce || p.boomerang) { p.visited.add(v.index); fx.spawnRing(p.x, p.y, p.owner.def.color, 1.4, 0.24, 0, 0.7); }
+        else { dead = true; break; }
+      }
     }
     const expired = p.life <= 0 || p.x < BLAST.left - 2 || p.x > BLAST.right + 2 || p.y < BLAST.bottom || p.y > BLAST.top;
     if (dead || expired) {
@@ -3646,9 +4207,9 @@ function koFighter(f) {
   hitstop = Math.max(hitstop, 0.07);
   spawnPopup(kx, clamp(ky + 1.2, 1.5, 15), 'K.O.!', 'ko');
   const killer = f.lastHitBy >= 0 && (matchTime - f.lastHitTime) < 9 ? activeFighters.find((v) => v.index === f.lastHitBy) : null;
-  if (killer && killer !== f && killer.stocks > 0) killer.kos += 1;
+  if (killer && killer !== f && killer.stocks > 0) { killer.kos += 1; killer.koBy = killer.koBy || {}; const kk = f.lastHitKey || '?'; killer.koBy[kk] = (killer.koBy[kk] || 0) + 1; }
   f.action = null; f.vx = 0; f.vy = 0; f.hitstun = 0; f.stunT = 0; f.shielding = false; f.trailT = 0; f.spinT = 0; f.state = 'dead';
-  f.combo = 0; f.comboShowT = 0; f.spikeT = 0; f.spikeBounces = 0; f.attackKey = '';
+  f.combo = 0; f.comboShowT = 0; f.spikeT = 0; f.spikeBounces = 0; f.attackKey = ''; f.guardT = 0; f.pressure = 0; f.pressureT = 0; f.updraftUsed = false;
   f.grounded = null; f.jumpsLeft = 1; f.airDodgeUsed = false; f.inFast = false; f.fastFall = false; f.celebrate = false;
   f.parts.halo.visible = false; f.parts.shield.visible = false; f.parts.invuln.visible = false;
   f.respawnHomeX = clamp(f.x * 0.22, -4.2, 4.2);
@@ -3664,7 +4225,7 @@ function respawnFighter(f) {
   f.eliminated = false; f.state = 'respawn'; f.respawnT = 2.5; f.x = f.respawnHomeX; f.y = 8.9; f.z = 0; f.vx = 0; f.vy = 0; f.facing = 1;
   f.damage = 0; f.invuln = 2.5; f.action = null; f.hitstun = 0; f.stunT = 0; f.shielding = false; f.shieldHealth = 100; f.shieldRegenDelay = 0;
   f.fastFall = false; f.grounded = null; f.spinT = 0; f.dropTimer = 0; f.inAirDodge = false; f.celebrate = false; f.hitFlash = 0;
-  f.spikeT = 0; f.spikeBounces = 0; f.comboShowT = 0; f.shieldStart = -99; f.attackKey = '';
+  f.spikeT = 0; f.spikeBounces = 0; f.comboShowT = 0; f.shieldStart = -99; f.attackKey = ''; f.guardT = 0; f.updraftUsed = false;
   f.jumpsLeft = 1; f.airDodgeUsed = false; f.root.visible = true;
   const inp = f.inp; inp.left = inp.right = inp.up = inp.down = inp.shield = false; inp.jumpBuf = inp.lightBuf = inp.heavyBuf = inp.dodgeBuf = 0;
   f.brain = makeBrain();
@@ -3702,6 +4263,7 @@ function updateBot(f, dt) {
   b.thinkT -= dt; b.shieldCd = Math.max(0, b.shieldCd - dt); b.dodgeCd = Math.max(0, b.dodgeCd - dt);
   b.projCd = Math.max(0, b.projCd - dt); b.atkCd = Math.max(0, b.atkCd - dt); b.smashCd = Math.max(0, b.smashCd - dt);
   b.boostCd = Math.max(0, b.boostCd - dt); b.hopCd = Math.max(0, b.hopCd - dt);
+  b.sneakCd = Math.max(0, b.sneakCd - dt); b.meteorCd = Math.max(0, b.meteorCd - dt);
   if (b.shieldT > 0) b.shieldT -= dt;
   b.jumpDelay -= dt;
   if (f.state === 'dead' || f.state === 'respawn' || f.state === 'hitstun' || f.state === 'stun' || f.state === 'dodge') return;
@@ -3773,8 +4335,10 @@ function updateBot(f, dt) {
       b.threatWait -= dt;
       if (b.threatWait <= 0) {
         b.threatArmed = false;
-        if (b.shieldRoll < diff.shield) { b.shieldT = rand(0.32, 0.52); b.shieldCd = rand(0.55, 0.95); }
-        else if (b.shieldRoll < diff.shield + diff.dodge && b.dodgeCd <= 0) {
+        // Context Window fighters prefer blocking: a block banks +30% for the punish
+        const pShield = Math.min(0.92, diff.shield * (f.def.guardBonus && f.guardT <= 0 ? 1.5 : 1));
+        if (b.shieldRoll < pShield) { b.shieldT = rand(0.32, 0.52); b.shieldCd = rand(0.5, 0.9); }
+        else if (b.shieldRoll < pShield + diff.dodge && b.dodgeCd <= 0) {
           b.dodgeCd = rand(0.7, 1.05);
           const away = -threatDir || (f.x >= 0 ? -1 : 1);
           botHold(inp, away); inp.dodgeBuf = 0.15; b.shieldCd = rand(0.45, 0.7);
@@ -3813,36 +4377,57 @@ function updateBot(f, dt) {
     }
     // neutral ground fighting
     // projectile spacing when the opponent is far enough away
-    if (def.projectile === 'neutral' && f.state === 'idle' && adx > 3.5 && adx < 13.5 && Math.abs(dy) < 1.15 && Math.abs(f.x) < 8.0 && b.projCd <= 0 && Math.abs(target.x) < 12.5) {
-      if (Math.random() < diff.proj) { inp.heavyBuf = 0.16; b.projCd = rand(0.95, 1.8); b.atkCd = Math.max(b.atkCd, 0.22); return; }
+    if (def.projectile === 'neutral' && f.state === 'idle' && adx > 3.4 && adx < 14 && Math.abs(dy) < 1.15 && Math.abs(f.x) < 8.0 && b.projCd <= 0 && Math.abs(target.x) < 12.5) {
+      if (Math.random() < diff.proj) { inp.heavyBuf = 0.16; b.projCd = rand(0.7, 1.4); b.atkCd = Math.max(b.atkCd, 0.2); return; }
       b.projCd = rand(0.22, 0.45);
     }
-    // smash finishers when the opponent is past 80% (or a mid-percent punish)
-    if (f.state === 'idle' && b.smashCd <= 0 && Math.abs(dy) < 1.7) {
+    // smashes: finishers past 80%, anti-air ups, and mid-percent mix-ups
+    if (f.state === 'idle' && b.smashCd <= 0 && Math.abs(dy) < 1.9) {
       const dashSafe = !(id === 'gemini' && Math.abs(f.x + dirT * 3.0) > 8.65);
-      if (target.damage >= 80 && b.shieldT <= 0) {
-        if (dy > 0.55 && dy < 3.0 && adx < 2.45) { if (Math.random() < diff.kill) { inp.up = true; inp.heavyBuf = 0.17; b.smashCd = rand(0.65, 1.05); return; } }
-        else if (adx < smashRange && dashSafe) { if (Math.random() < diff.kill) { botHold(inp, dirT); inp.heavyBuf = 0.17; b.smashCd = rand(0.65, 1.05); return; } }
-      } else if (target.damage >= 48 && adx < smashRange - 0.25 && dashSafe) {
-        if (Math.random() < diff.smash * 0.3) { botHold(inp, dirT); inp.heavyBuf = 0.17; b.smashCd = rand(0.8, 1.2); return; }
+      if (dy > 0.55 && dy < 3.0 && adx < 2.45) {
+        if (Math.random() < (target.damage >= 80 ? diff.kill : diff.smash * 0.5)) { inp.up = true; inp.heavyBuf = 0.17; b.smashCd = rand(0.6, 0.95); return; }
+      } else if (target.damage >= 80 && adx < smashRange && dashSafe && b.shieldT <= 0) {
+        if (Math.random() < diff.kill) {
+          const r = Math.random();
+          if (r < 0.2 && adx < 2.2) { inp.down = true; inp.heavyBuf = 0.17; }
+          else if (r < 0.42 && adx < 1.35 && dy > -0.2) { inp.up = true; inp.heavyBuf = 0.17; }
+          else { botHold(inp, dirT); inp.heavyBuf = 0.17; }
+          b.smashCd = rand(0.6, 1.0); return;
+        }
+      } else if (target.damage >= 46 && adx < smashRange - 0.25 && dashSafe) {
+        if (Math.random() < diff.smash * 0.28) {
+          const r = Math.random();
+          if (r < 0.22 && adx < 2.3) { inp.down = true; inp.heavyBuf = 0.17; }
+          else if (r < 0.4 && adx < 1.35) { inp.up = true; inp.heavyBuf = 0.17; }
+          else { botHold(inp, dirT); inp.heavyBuf = 0.17; }
+          b.smashCd = rand(0.75, 1.15); return;
+        }
       }
     }
-    // sneak poke: a low hit that pays off when the rival is unaware or facing away
-    if (f.state === 'idle' && adx < lightRange - 0.05 && Math.abs(dy) < 0.95 && b.atkCd <= 0) {
-      const behindTarget = target.facing === dirT && adx > 0.35;
-      const unaware = target.state !== 'attack' && target.state !== 'hitstun' && target.state !== 'dodge' && !target.shielding;
-      if ((behindTarget || unaware) && Math.random() < diff.aggro * (behindTarget ? 0.85 : 0.22)) {
-        inp.down = true; inp.lightBuf = 0.15; b.atkCd = rand(0.32, 0.55) / (0.55 + diff.aggro * 0.45); return;
+    // close attacks: sneak only as a read (target idle/air, or facing away), light otherwise
+    if (f.state === 'idle' && adx < lightRange && Math.abs(dy) < 1.3 && b.atkCd <= 0) {
+      const calm = target.state === 'idle' || target.state === 'air';
+      const behindTarget = calm && target.facing === dirT && adx > 0.35;
+      if (calm && !target.shielding && !target.attack && b.sneakCd <= 0 && adx < lightRange - 0.05 && Math.abs(dy) < 0.9) {
+        if (Math.random() < diff.aggro * (behindTarget ? 0.88 : 0.56)) {
+          inp.down = true; inp.lightBuf = 0.15;
+          b.sneakCd = behindTarget ? rand(1.4, 2.2) : rand(1.8, 2.8);
+          b.atkCd = rand(0.28, 0.5) / (0.55 + diff.aggro * 0.45); return;
+        }
+        b.sneakCd = rand(0.1, 0.2);
       }
-    }
-    // close light attacks
-    if (f.state === 'idle' && adx < lightRange && Math.abs(dy) < 1.35 && b.atkCd <= 0) {
-      if (Math.random() < diff.aggro) { inp.lightBuf = 0.15; b.atkCd = rand(0.18, 0.4) / (0.55 + diff.aggro * 0.45); return; }
+      if (Math.random() < diff.aggro) {
+        // shield punish: a quick smash mix-up when the rival camps in shield
+        if (target.shieldT > 0.05 && target.damage >= 30 && b.smashCd <= 0 && adx < smashRange && Math.random() < diff.smash * 0.3) {
+          botHold(inp, dirT); inp.heavyBuf = 0.17; b.smashCd = rand(0.7, 1.1); return;
+        }
+        inp.lightBuf = 0.15; b.atkCd = rand(0.18, 0.4) / (0.55 + diff.aggro * 0.45); return;
+      }
       b.atkCd = 0.12;
     }
     // short-hop approach
     if (f.state === 'idle' && adx >= 2.5 && adx < 5.6 && Math.abs(dy) < 1.2 && b.hopCd <= 0) {
-      if (Math.random() < diff.jump * 0.55) { botHold(inp, dirT); inp.jumpBuf = 0.15; b.hopCd = rand(0.9, 1.7); return; }
+      if (Math.random() < diff.jump * 0.7) { botHold(inp, dirT); inp.jumpBuf = 0.15; b.hopCd = rand(0.8, 1.5); return; }
       b.hopCd = rand(0.25, 0.5);
     }
     // approach on foot (respect the edge)
@@ -3860,28 +4445,51 @@ function updateBot(f, dt) {
   /* ---- 4. Air game above the stage ---- */
   if (Math.abs(f.x) > 7.6 && Math.abs(target.x) < 8.6) {
     botHold(inp, f.x > 0 ? -1 : 1);
-  } else if (adx > 0.85) botHold(inp, dirT);
+  } else if (adx > 0.95) botHold(inp, dirT);
+  else if (adx < 0.55 && f.vy < 0.6) botHold(inp, -dirT);
   // double-jump toward a higher target
   if (f.state === 'air' && f.jumpsLeft > 0 && dy > 0.8 && f.vy < 1.6 && adx < 4.4 && b.jumpDelay <= 0) {
     inp.jumpBuf = 0.15; b.jumpDelay = rand(0.16, 0.3); return;
   }
   // fast-fall onto a lower target
   if (dy < -2.2 && f.y > 1.6 && f.vy < 1.2 && f.state === 'air' && adx < 2.6) inp.down = true;
-  // directional aerials: up juggle, down meteor, forward kick, neutral spin
-  if (f.state === 'air' && adx < 2.45 && Math.abs((f.y + 1.0) - (target.y + 1.0)) < 1.8 && f.vy < 2.8 && b.atkCd <= 0) {
+  if (f.state === 'air' && f.vy < 2.8 && b.atkCd <= 0) {
     f.facing = dirT;
-    if (dy < -0.35 && target.damage >= 62 && Math.random() < diff.kill) {
-      inp.down = true; inp.heavyBuf = 0.17; b.atkCd = rand(0.5, 0.8); b.smashCd = rand(0.7, 1.1); return;
+    const gap = f.y - target.y; // > 0: target is below
+    const offstageTarget = !target.grounded && (Math.abs(target.x) > MAIN.halfW - 0.2 || target.y < -0.2);
+    // meteor finisher: each fighter's plunge has its own minimum gap — below it the slam touches down before the hit lands
+    const minGap = (def.meteorMin || 3.6) + Math.max(0, -f.vy) * 0.17;
+    const meteorHeight = gap > minGap && gap < 5.8;
+    if (meteorHeight && adx < 1.95 && b.meteorCd <= 0) {
+      const good = target.damage >= 86 || (offstageTarget && target.y < -0.2) || (target.damage >= 62 && diff.kill > 0.9);
+      if (Math.random() < (good ? diff.kill : 0.45)) {
+        inp.down = true; inp.heavyBuf = 0.17; b.atkCd = rand(0.45, 0.75); b.meteorCd = rand(1.1, 1.8); b.smashCd = Math.max(b.smashCd, 0.5); return;
+      }
+      b.meteorCd = rand(0.3, 0.55);
     }
-    if (Math.random() < diff.aggro) {
-      const r = Math.random();
-      if (dy > 0.65 && adx < 1.9 && r < 0.55) { inp.up = true; inp.lightBuf = 0.15; }
-      else if (dy < -0.3 && r < 0.62) { inp.down = true; inp.lightBuf = 0.15; }
-      else if (r < 0.9) { botHold(inp, dirT); inp.lightBuf = 0.15; }
-      else { inp.lightBuf = 0.15; }
-      b.atkCd = rand(0.3, 0.5); return;
+    // weighted aerial pick that fits the gap (neutral spin, side kick, up juggle, down spike)
+    if (adx < 2.7 && gap > -2.6 && gap < 2.5) {
+      const w = {};
+      if (adx < 1.75 && gap > -1.6 && gap < 1.9) w.airLight = 1.05;
+      if (adx > 0.65 && adx < 2.65 && gap > -1.5 && gap < 1.4) w.airSide = 0.95 + (target.damage >= 80 ? 0.75 : 0) + (Math.abs(f.x) > 6.2 ? 0.35 : 0);
+      if (gap < -0.35 && gap > -2.5 && adx < 2.05) w.airUp = 1.65 + (target.damage >= 70 && target.damage < 115 ? 0.5 : 0);
+      else if (gap > -1.1 && gap < 0.35 && adx < 1.5) w.airUp = 0.22;
+      if (gap > 0.15 && gap < 2.35 && adx < 1.95) w.airDown = 0.62 + (target.damage >= 55 ? 0.7 : 0) + (offstageTarget ? 0.6 : 0);
+      const keys = Object.keys(w);
+      if (keys.length) {
+        if (Math.random() < diff.aggro * 0.9) {
+          let total = 0; for (const k of keys) total += w[k];
+          let r = Math.random() * total, chosen = keys[0];
+          for (const k of keys) { r -= w[k]; if (r <= 0) { chosen = k; break; } }
+          if (chosen === 'airLight') inp.lightBuf = 0.15;
+          else if (chosen === 'airSide') { botHold(inp, dirT); inp.lightBuf = 0.15; }
+          else if (chosen === 'airUp') { inp.up = true; inp.lightBuf = 0.15; }
+          else { inp.down = true; inp.lightBuf = 0.15; }
+          b.atkCd = rand(0.3, 0.52) / (0.7 + diff.aggro * 0.3); return;
+        }
+        b.atkCd = 0.12;
+      }
     }
-    b.atkCd = 0.15;
   }
 }
 
@@ -3942,9 +4550,9 @@ function resultsCameraTargets() {
   const aspect = camera.aspect;
   const side = window.innerWidth >= 1061;
   const frac = getPanelFrac($('#results-panel'));
-  const pcx = -0.55, drift = Math.sin(sceneTime * 0.3) * 0.16;
+  const pcx = window.innerWidth >= 1061 ? -0.55 : -0.22, drift = Math.sin(sceneTime * 0.3) * 0.16;
   if (side) {
-    const z = clamp(Math.max(19.6, 7.5 / (aspect * CAM_TAN)), 14, 64);
+    const z = clamp(Math.max(25.5, 7.5 / (aspect * CAM_TAN)), 14, 64);
     const halfW = z * aspect * CAM_TAN;
     return { x: pcx - frac * halfW + drift, y: 4.15, z, lift: clamp(z * 0.23, 2.8, 6.2) };
   }
@@ -3956,7 +4564,7 @@ function resultsCameraTargets() {
     if (r.height > 30) panelTopFrac = clamp(r.top / window.innerHeight, 0.26, 0.74);
   }
   const avail = clamp(panelTopFrac - 0.075, 0.15, 0.64);
-  const zW = 5.9 / (aspect * CAM_TAN);
+  const zW = 7.4 / (aspect * CAM_TAN);
   const zH = (2.7 / (avail * 0.86)) / CAM_TAN;
   const z = clamp(Math.max(zW, zH), 14, 88);
   const halfH = z * CAM_TAN;
@@ -4030,6 +4638,11 @@ function buildResultsPanel(winner, ranked) {
   if (winner.sneaks > 0) extra.push(`<span>Sneaks <b>${winner.sneaks}</b></span>`);
   if (winner.spikes > 0) extra.push(`<span>Meteors <b>${winner.spikes}</b></span>`);
   if (winner.parries > 0) extra.push(`<span>Parries <b>${winner.parries}</b></span>`);
+  const tprocs = winner.traitProcs || {};
+  if (tprocs.context > 0) extra.push(`<span>Context hits <b>${tprocs.context}</b></span>`);
+  if (tprocs.pressure > 0) extra.push(`<span>Pressure hits <b>${tprocs.pressure}</b></span>`);
+  if (tprocs.updraft > 0) extra.push(`<span>Updrafts <b>${tprocs.updraft}</b></span>`);
+  if (tprocs.zap > 0) extra.push(`<span>Zaps <b>${tprocs.zap}</b></span>`);
   const extraHtml = `<div class="res-extras">${extra.join('')}</div>`;
   $('#results-body').innerHTML = `<div class="res-copy" style="--fc:${def.css};--fc-ink:${def.cssInk};--fc-soft:${def.cssSoft}">
     <span class="eyebrow"><i></i>${isCpu ? 'CPU BATTLE COMPLETE' : 'MATCH COMPLETE'} · ${DIFFS[setup.diff].label.toUpperCase()}</span>
@@ -4242,7 +4855,7 @@ window.__rumble = {
       projectiles: projectiles.length,
       comboChip: (() => { const c = $('#combo'); return c ? { show: c.classList.contains('show'), text: c.textContent } : null; })(),
       markers: { ring: menuRing.visible, cone: menuMarker.visible, mx: +menuMarker.position.x.toFixed(2), my: +menuMarker.position.y.toFixed(2) },
-      fighters: activeFighters.map((f) => ({ index: f.index, id: f.def.id, name: f.def.name, x: +f.x.toFixed(2), y: +f.y.toFixed(2), vx: +f.vx.toFixed(2), vy: +f.vy.toFixed(2), damage: Math.round(f.damage), stocks: f.stocks, state: f.state, action: f.action ? f.action.key : '', attackT: f.action ? +f.action.t.toFixed(2) : 0, grounded: !!f.grounded, isBot: f.isBot, facing: f.facing, jumpsLeft: f.jumpsLeft, kos: f.kos, dealt: Math.round(f.dealt), placement: f.placement, eliminated: f.eliminated, invuln: +f.invuln.toFixed(2), combo: f.combo || 0, bestCombo: f.bestCombo || 0, sneaks: f.sneaks || 0, spikes: f.spikes || 0, parries: f.parries || 0, spikeT: +(f.spikeT || 0).toFixed(2), shieldHealth: Math.round(f.shieldHealth) })),
+      fighters: activeFighters.map((f) => ({ index: f.index, id: f.def.id, name: f.def.name, x: +f.x.toFixed(2), y: +f.y.toFixed(2), vx: +f.vx.toFixed(2), vy: +f.vy.toFixed(2), damage: Math.round(f.damage), stocks: f.stocks, state: f.state, action: f.action ? f.action.key : '', attackT: f.action ? +f.action.t.toFixed(2) : 0, grounded: !!f.grounded, isBot: f.isBot, facing: f.facing, jumpsLeft: f.jumpsLeft, kos: f.kos, dealt: Math.round(f.dealt), placement: f.placement, eliminated: f.eliminated, invuln: +f.invuln.toFixed(2), traitProcs: { ...(f.traitProcs || {}) }, combo: f.combo || 0, bestCombo: f.bestCombo || 0, sneaks: f.sneaks || 0, spikes: f.spikes || 0, parries: f.parries || 0, spikeT: +(f.spikeT || 0).toFixed(2), shieldHealth: Math.round(f.shieldHealth), pressure: f.pressure || 0, zapCount: f.zapCount || 0, moveUses: { ...(f.moveUses || {}) }, moveHits: { ...(f.moveHits || {}) }, moveDmg: { ...(f.moveDmg || {}) } })),
     };
   },
   debug: {
@@ -4250,6 +4863,7 @@ window.__rumble = {
     timeScale(v) { debugTimeScale = clamp(Number(v) || 1, 0.1, 6); },
     skipCountdown() { if (state === 'countdown') countdownT = 0.5; },
     setDamage(id, pct) { const f = fighters.find((v) => v.def.id === id) || fighters[Number(id)]; if (f) { f.damage = Math.max(0, pct); updateHUD(); } },
+    setGuard(id, sec) { const f = fighters.find((v) => v.def.id === id) || fighters[Number(id)]; if (f) f.guardT = Math.max(0, Number(sec) || 0); },
     forceKO(id) { const f = fighters.find((v) => v.def.id === id) || fighters[Number(id)]; if (f && f.active && !f.eliminated && f.state !== 'dead') koFighter(f); },
     hold(code, down) { if (down) keys.add(code); else keys.delete(code); },
     advance(sec) {
@@ -4264,6 +4878,41 @@ window.__rumble = {
       return state;
     },
     pixelRatio(v) { renderer.setPixelRatio(clamp(Number(v) || 1, 0.4, 2)); renderer.setSize(window.innerWidth, window.innerHeight, false); },
+    startBots(ids, diffKey) {
+      setup.cpu = true; if (diffKey && DIFFS[diffKey]) setup.diff = diffKey;
+      startMatch();
+      const picked = Array.isArray(ids) && ids.length ? ids.map((id) => fighters.find((f) => f.def.id === id || f.index === Number(id))).filter(Boolean) : fighters.slice();
+      const uniq = Array.from(new Set(picked)); const n = uniq.length;
+      if (n) {
+        const xs = n === 2 ? [-4.2, 4.2] : n === 3 ? [-5.2, 0, 5.2] : n === 4 ? [-5.4, -1.8, 1.8, 5.4] : uniq.map((_, i) => -6.9 + (13.8 * i) / Math.max(1, n - 1));
+        activeFighters = uniq; playerFighter = null;
+        uniq.forEach((f, slot) => {
+          const x = xs[slot];
+          resetFighterForMatch(f, x, x < 0 ? 1 : x > 0 ? -1 : 1, true, slot);
+          f.diff = DIFFS[setup.diff]; f.diffKey = setup.diff; f.isBot = true; f.respawnHomeX = 0;
+        });
+        fighters.forEach((f) => { if (!uniq.includes(f)) { f.active = false; f.eliminated = true; f.root.visible = false; f.stocks = 0; } });
+        buildHUD(); syncChrome();
+      }
+      countdownT = 0.5;
+      return activeFighters.map((f) => f.def.id);
+    },
+    simulate(ids, diffKey, maxSeconds = 240) {
+      const prevSetup = { ...setup }; const prevMuted = sfx.muted;
+      sfx.muted = true; simQuiet = true;
+      try {
+        window.__rumble.debug.startBots(ids, diffKey);
+        const h = 1 / 60;
+        while (state === 'countdown') updateCountdown(h);
+        while (state === 'playing' && matchTime < maxSeconds) {
+          if (hitstop > 0) hitstop = Math.max(0, hitstop - h); else stepPlaying(h);
+        }
+        return {
+          finished: state !== 'playing', state, winner: winnerFighter ? winnerFighter.def.id : null, time: +matchTime.toFixed(1),
+          fighters: activeFighters.map((f) => ({ id: f.def.id, stocks: f.stocks, kos: f.kos, falls: f.falls, dealt: Math.round(f.dealt), bestCombo: f.bestCombo, sneaks: f.sneaks, spikes: f.spikes, parries: f.parries, traitProcs: { ...(f.traitProcs || {}) }, moveUses: { ...f.moveUses }, moveHits: { ...f.moveHits }, moveDmg: { ...f.moveDmg }, koBy: { ...f.koBy } })),
+        };
+      } finally { simQuiet = false; sfx.muted = prevMuted; Object.assign(setup, prevSetup); }
+    },
     snapBattleCamera() { snapCamera(); updateCamera(0); updateEdgeTags(); renderer.render(scene, camera); },
     freeze(v) { window.__rumbleFrozen = !!v; },
     tick(sec = 1 / 60) {
