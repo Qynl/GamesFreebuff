@@ -124,7 +124,7 @@ button:focus-visible, a:focus-visible { outline: 3px solid var(--royal); outline
   pointer-events: none; z-index: 0;
 }
 .menu-panel > * { position: relative; z-index: 1; }
-.menu-head { margin-bottom: 14px; }
+.menu-head { margin-bottom: 12px; }
 .eyebrow { display: inline-flex; align-items: center; gap: 7px; font-size: 8.5px; font-weight: 800; letter-spacing: 2.1px; color: #9a6721; text-transform: uppercase; }
 .eyebrow i { width: 20px; height: 1px; background: #c48a32; display: inline-block; }
 .logo { margin: 8px 0 0; display: flex; flex-direction: column; line-height: 0.88; font-family: var(--display); font-weight: 900; letter-spacing: -0.5px; }
@@ -136,7 +136,7 @@ button:focus-visible, a:focus-visible { outline: 3px solid var(--royal); outline
   filter: drop-shadow(0 2px 0 rgba(255, 246, 224, 0.9)) drop-shadow(0 5px 10px rgba(160, 70, 30, 0.18));
   width: fit-content; padding-right: 6px;
 }
-.tagline { margin: 10px 0 0; font-size: 12.5px; line-height: 1.55; color: var(--ink-soft); font-weight: 600; max-width: 470px; }
+.tagline { margin: 8px 0 0; font-size: 12.5px; line-height: 1.55; color: var(--ink-soft); font-weight: 600; max-width: 470px; }
 .tagline b { color: var(--ink); font-weight: 800; }
 .section-head { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; margin-bottom: 8px; }
 .section-label { font-size: 9px; font-weight: 800; letter-spacing: 2px; color: var(--ink); }
@@ -173,7 +173,7 @@ button:focus-visible, a:focus-visible { outline: 3px solid var(--royal); outline
 .fighter-grid.cpu-locked .fighter-card.selected { border-color: rgba(88, 58, 34, 0.14); background: rgba(255, 252, 246, 0.72); box-shadow: none; }
 .fighter-grid.cpu-locked .fighter-card .fc-check { display: none; }
 
-.move-strip { margin-top: 9px; padding: 9px 11px; border-radius: 12px; background: rgba(44, 30, 22, 0.055); border: 1px dashed rgba(88, 58, 34, 0.2); display: flex; flex-direction: column; gap: 4px; }
+.move-strip { margin-top: 8px; padding: 9px 11px; border-radius: 12px; background: rgba(44, 30, 22, 0.055); border: 1px dashed rgba(88, 58, 34, 0.2); display: flex; flex-direction: column; gap: 4px; }
 .ms-head { display: flex; align-items: center; gap: 7px; font-size: 9px; font-weight: 800; letter-spacing: 1.6px; color: var(--ms-ink, var(--ink)); text-transform: uppercase; }
 .ms-head i { width: 8px; height: 8px; border-radius: 50%; background: var(--ms-color, var(--coral)); }
 .ms-line { font-size: 10.5px; line-height: 1.5; color: var(--ink-2); font-weight: 600; }
@@ -181,9 +181,11 @@ button:focus-visible, a:focus-visible { outline: 3px solid var(--royal); outline
 .ms-line em { font-style: normal; color: var(--ink-soft); padding: 0 2px; }
 .ms-trait { font-size: 9.8px; line-height: 1.45; font-weight: 600; color: var(--ink-2); padding-top: 4px; border-top: 1px solid rgba(88, 58, 34, 0.12); }
 .ms-trait b { font-weight: 800; color: var(--ms-ink, var(--ink)); letter-spacing: 0.5px; }
+.ms-ult { padding-top: 3px; border-top: 1px solid rgba(88, 58, 34, 0.12); }
+.ms-ult b { color: #a5561a; }
 
 /* Setup */
-.setup-grid { margin-top: 12px; display: grid; grid-template-columns: minmax(0, 0.86fr) minmax(0, 1.14fr); gap: 10px 12px; align-items: end; }
+.setup-grid { margin-top: 10px; display: grid; grid-template-columns: minmax(0, 0.86fr) minmax(0, 1.14fr); gap: 10px 12px; align-items: end; }
 .setup-field { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
 .field-label { font-size: 8.5px; font-weight: 800; letter-spacing: 1.8px; color: var(--ink); display: flex; align-items: baseline; gap: 6px; white-space: nowrap; }
 .field-label small { font-size: 8px; font-weight: 700; letter-spacing: 1px; color: var(--ink-soft); }
@@ -206,7 +208,7 @@ button:focus-visible, a:focus-visible { outline: 3px solid var(--royal); outline
 
 /* CTA */
 .cta {
-  width: 100%; margin-top: 12px; display: flex; align-items: center; justify-content: space-between; gap: 12px; text-align: left;
+  width: 100%; margin-top: 10px; display: flex; align-items: center; justify-content: space-between; gap: 12px; text-align: left;
   border: 0; border-radius: 15px; padding: 12px 16px 12px 18px; color: #2b170b; position: relative; overflow: hidden;
   background: linear-gradient(120deg, #f6c75e 0%, #efad45 42%, #ec8b43 78%, #e66a47 100%);
   box-shadow: 0 12px 26px rgba(214, 112, 52, 0.36), inset 0 1px 0 rgba(255, 255, 255, 0.55), inset 0 -2px 0 rgba(150, 70, 20, 0.18);
@@ -276,6 +278,14 @@ kbd { display: inline-grid; place-items: center; min-width: 19px; height: 19px; 
 }
 .hud-pct { font-size: 27px; font-weight: 800; line-height: 1; letter-spacing: -1.2px; font-variant-numeric: tabular-nums; color: var(--pct-color, #fffaf0); text-shadow: 0 1px 0 rgba(0, 0, 0, 0.35), 0 0 12px var(--pct-glow, transparent); display: inline-block; transform-origin: 100% 70%; }
 .hud-sign { font-size: 13px; font-weight: 800; color: var(--pct-color, #fffaf0); opacity: 0.9; margin-left: 1px; }
+.hud-ult { height: 5px; border-radius: 999px; background: rgba(44, 30, 22, 0.14); overflow: hidden; box-shadow: inset 0 1px 2px rgba(40, 22, 8, 0.2); }
+.hud-ult i { display: block; height: 100%; width: 0%; border-radius: 999px; background: linear-gradient(90deg, var(--fc), var(--fc-ink)); transition: width 0.18s ease; }
+.hud-card.ult-ready .hud-ult { background: rgba(60, 38, 12, 0.22); box-shadow: 0 0 0 1px rgba(240, 180, 70, 0.65), 0 0 10px rgba(255, 196, 90, 0.85); }
+.hud-card.ult-ready .hud-ult i { width: 100% !important; background: linear-gradient(90deg, #ffb648, #fff3c0, #ffb648); animation: ultPulse 0.9s ease-in-out infinite; }
+.hud-card.ult-ready.is-player { box-shadow: 0 12px 32px rgba(66, 38, 12, 0.26), 0 0 0 2px rgba(244, 195, 95, 0.6), 0 0 22px rgba(255, 186, 70, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.75); }
+@keyframes ultPulse { 0%, 100% { filter: brightness(1); } 50% { filter: brightness(1.4); } }
+#hud.hud-many .hud-ult { height: 4px; }
+body.touch-mode #hud.hud-many .hud-ult { height: 3px; }
 
 /* Off-screen tags + popups */
 #edge-tags { position: fixed; inset: 0; z-index: 31; pointer-events: none; }
@@ -302,6 +312,7 @@ body.touch-mode #combo span { font-size: 7.5px; }
 .dmg-pop.sneak { font-size: 24px; letter-spacing: 1.5px; color: #fff0b8; text-shadow: 0 2px 0 rgba(74, 38, 10, 0.92), 0 0 18px rgba(255, 196, 90, 0.9); }
 .dmg-pop.combo { font-size: 16px; letter-spacing: 1.2px; color: #ffffff; text-shadow: 0 2px 0 rgba(104, 48, 16, 0.9), 0 0 14px rgba(255, 214, 130, 0.9); }
 .dmg-pop.parry { font-size: 27px; letter-spacing: 1.2px; color: #d9f4ff; text-shadow: 0 2px 0 rgba(24, 48, 84, 0.86), 0 0 18px rgba(140, 220, 255, 0.95); }
+.dmg-pop.ult { font-size: 20px; letter-spacing: 1.2px; color: #fff1b8; text-shadow: 0 2px 0 rgba(74, 38, 10, 0.92), 0 0 18px rgba(255, 190, 80, 0.95); }
 
 /* Banner + flash */
 #banner { position: fixed; left: 50%; top: 26%; z-index: 38; transform: translate(-50%, -50%); display: flex; flex-direction: column; align-items: center; gap: 4px; pointer-events: none; text-align: center; opacity: 0; }
@@ -311,6 +322,7 @@ body.touch-mode #combo span { font-size: 7.5px; }
 .banner-sub { font-size: clamp(9px, 1.1vw, 12px); font-weight: 800; letter-spacing: 3.2px; color: #fff5e2; text-shadow: 0 2px 6px rgba(70, 36, 12, 0.8); text-transform: uppercase; }
 #banner.tone-rumble .banner-main { background: linear-gradient(180deg, #fff8e8 10%, #ffe08c 45%, #f08b45 86%); -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent; -webkit-text-stroke: 0; filter: drop-shadow(0 5px 0 rgba(104, 52, 20, 0.5)) drop-shadow(0 14px 26px rgba(74, 36, 10, 0.4)); }
 #banner.tone-count .banner-main { color: #fffaf0; }
+#banner.tone-ult .banner-main { background: linear-gradient(180deg, #fffbe8 10%, #ffe08c 45%, #f08b45 86%); -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent; -webkit-text-stroke: 0; filter: drop-shadow(0 5px 0 rgba(104, 52, 20, 0.5)) drop-shadow(0 14px 26px rgba(74, 36, 10, 0.4)); }
 #flash { position: fixed; inset: 0; z-index: 37; pointer-events: none; opacity: 0; background: radial-gradient(circle at 50% 48%, rgba(255, 248, 226, 0.95), rgba(255, 214, 140, 0.45) 42%, rgba(255, 180, 90, 0) 76%); }
 #flash.go { animation: flashOut 0.5s ease-out forwards; }
 @keyframes hudPulse { 0% { transform: scale(1); } 35% { transform: scale(1.035); filter: brightness(1.12); } 100% { transform: scale(1); } }
@@ -331,7 +343,7 @@ body.touch-mode #touch.show { display: flex; }
 .touch-pad .left { grid-column: 1; grid-row: 2; }
 .touch-pad .down { grid-column: 2; grid-row: 2; }
 .touch-pad .right { grid-column: 3; grid-row: 2; }
-.touch-actions { display: grid; grid-template-columns: 62px 74px; gap: 6px; align-items: end; justify-items: stretch; pointer-events: none; }
+.touch-actions { display: grid; grid-template-columns: 62px 74px 50px; gap: 6px; align-items: end; justify-items: stretch; pointer-events: none; }
 .tbtn.act { border-radius: 18px; padding: 6px 4px; border-width: 0 0 4px 0; }
 .tbtn.act b { font-family: var(--display); font-size: 12px; letter-spacing: 0.6px; }
 .tbtn.act small { margin-top: 2px; }
@@ -340,6 +352,10 @@ body.touch-mode #touch.show { display: flex; }
 .tbtn.smash b { font-size: 14px; }
 .tbtn.shield { grid-column: 1; grid-row: 1; height: 48px; border-bottom-color: #3157c2; }
 .tbtn.dodge { grid-column: 2; grid-row: 1; height: 48px; border-bottom-color: #178766; }
+.tbtn.ult { grid-column: 3; grid-row: 1 / span 2; border-bottom-color: #6f4bd8; background: rgba(243, 238, 255, 0.9); }
+.tbtn.ult b { font-size: 16px; color: #4b2b9e; }
+.tbtn.ult.ready { background: #ffe9a8; box-shadow: 0 0 0 2px rgba(244, 195, 95, 0.9), 0 0 20px rgba(255, 186, 70, 0.9); }
+.tbtn.ult.ready b, .tbtn.ult.ready small { color: #8a3d10; }
 .touch-pad .down small { letter-spacing: 0.2px; }
 
 /* Pause modal */
@@ -387,10 +403,10 @@ body.touch-mode #touch.show { display: flex; }
 @media (min-width: 821px) and (max-width: 1060px) and (max-height: 860px) {
   .menu-overlay { padding-top: 54px; padding-bottom: 8px; }
   .menu-panel { padding: 18px 24px 16px; }
-  .menu-head { margin-bottom: 9px; }
+  .menu-head { margin-bottom: 8px; }
   .logo { margin-top: 5px; }
   .logo-small { font-size: 26px; }
-  .logo-big { font-size: 58px; margin-top: 2px; }
+  .logo-big { font-size: 56px; margin-top: 2px; }
   .tagline { margin-top: 6px; font-size: 11.5px; }
   .section-head { margin-bottom: 6px; }
   .fighter-card { padding: 7px 9px; }
@@ -483,7 +499,7 @@ body.touch-mode #touch.show { display: flex; }
   .res-extras { margin-top: 7px; }
   .res-actions { grid-template-columns: 1fr; margin-top: 10px; gap: 7px; }
   .touch-pad { grid-template-columns: repeat(3, 48px); grid-template-rows: repeat(2, 48px); gap: 4px; }
-  .touch-actions { grid-template-columns: 54px 64px; gap: 5px; }
+  .touch-actions { grid-template-columns: 54px 64px 44px; gap: 5px; }
   .tbtn.attack { height: 52px; }
   .tbtn.smash { height: 60px; }
   .tbtn.shield, .tbtn.dodge { height: 43px; }
@@ -492,25 +508,25 @@ body.touch-mode #touch.show { display: flex; }
   .tbtn b { font-size: 15px; }
   .tbtn small { font-size: 6.5px; }
 }
-@media (min-width: 1061px) and (max-height: 790px) {
+@media (min-width: 1061px) and (max-height: 900px) {
   .menu-overlay { padding-top: 58px; padding-bottom: 10px; }
-  .menu-panel { padding: 15px 24px 13px; }
-  .menu-head { margin-bottom: 7px; }
-  .logo { margin-top: 4px; }
-  .logo-small { font-size: 24px; }
-  .logo-big { font-size: 52px; margin-top: 1px; }
-  .tagline { margin-top: 5px; font-size: 11.5px; }
-  .section-head { margin-bottom: 5px; }
-  .fighter-grid { gap: 5px; }
-  .fighter-grid .fighter-card { padding: 6px 8px; }
-  .fc-emblem { width: 34px; height: 34px; flex-basis: 34px; border-radius: 11px; }
-  .fc-emblem svg { width: 22px; height: 22px; }
+  .menu-panel { padding: 14px 24px 12px; }
+  .menu-head { margin-bottom: 5px; }
+  .logo { margin-top: 2px; }
+  .logo-small { font-size: 22px; }
+  .logo-big { font-size: 46px; margin-top: 1px; }
+  .tagline { margin-top: 4px; font-size: 11.5px; }
+  .section-head { margin-bottom: 4px; }
+  .fighter-grid { gap: 4px; }
+  .fighter-grid .fighter-card { padding: 5px 8px; }
+  .fc-emblem { width: 33px; height: 33px; flex-basis: 33px; border-radius: 11px; }
+  .fc-emblem svg { width: 21px; height: 21px; }
   .fc-name { font-size: 14.5px; }
-  .move-strip { margin-top: 6px; padding: 6px 10px; }
-  .setup-grid { margin-top: 7px; gap: 6px 10px; }
-  .cpu-row { padding: 5px 10px; }
-  .cta { margin-top: 6px; padding: 8px 14px 8px 16px; }
-  .key-hints { margin-top: 5px; gap: 4px 10px; }
+  .move-strip { margin-top: 5px; padding: 5px 10px; gap: 3px; }
+  .setup-grid { margin-top: 5px; gap: 5px 10px; }
+  .cpu-row { padding: 4px 10px; }
+  .cta { margin-top: 5px; padding: 7px 14px 7px 16px; }
+  .key-hints { margin-top: 4px; gap: 3px 8px; }
   .results-panel { padding: 20px 24px; }
   .res-quote { display: none; }
 }
@@ -562,6 +578,7 @@ body.touch-mode #touch.show { display: flex; }
 #hud.hud-many .pct-box { min-width: 54px; padding: 3px 6px 4px; border-radius: 9px; }
 #hud.hud-many .hud-pct { font-size: 20px; letter-spacing: -0.6px; }
 #hud.hud-many .hud-sign { font-size: 10px; }
+#hud.hud-many .hud-ult { height: 4px; }
 body.touch-mode #hud.hud-many { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; top: calc(50px + env(safe-area-inset-top)); width: calc(100% - 12px); }
 body.touch-mode #hud.hud-many .hud-card { padding: 3px 4px 3px 6px; gap: 3px; border-radius: 10px; }
 body.touch-mode #hud.hud-many .hud-name { font-size: 9.5px; }
@@ -657,10 +674,11 @@ body.touch-mode #hud.hud-many .hud-sign { font-size: 8px; }
 
       <div class="key-hints" id="key-hints">
         <span><kbd>A</kbd><kbd>D</kbd> Move</span>
-        <span><kbd>W</kbd> Jump ×2</span>
+        <span><kbd>W</kbd> Jump ×3</span>
         <span><kbd>S</kbd>+<kbd>J</kbd> Sneak</span>
         <span><kbd>Air</kbd>+<kbd>J</kbd> 4 aerials</span>
         <span><kbd>K</kbd> Smash</span>
+        <span><kbd>E</kbd> Ultimate</span>
         <span><kbd>↓</kbd>+<kbd>K</kbd> Air meteor</span>
         <span><kbd>L</kbd> Shield · Parry</span>
         <span><kbd>⇧</kbd> Dodge</span>
@@ -691,6 +709,7 @@ body.touch-mode #hud.hud-many .hud-sign { font-size: 8px; }
     <div class="touch-actions">
       <button type="button" class="tbtn act shield" data-k="shield" aria-label="Hold shield"><b>SHIELD</b><small>HOLD</small></button>
       <button type="button" class="tbtn act dodge" data-k="dodge" aria-label="Air dodge"><b>DODGE</b><small>SHIFT</small></button>
+      <button type="button" class="tbtn act ult" data-k="ult" aria-label="Ultimate"><b>★</b><small>ULT</small></button>
       <button type="button" class="tbtn act attack" data-k="attack" aria-label="Light attack, or hold a direction for aerials and sneak"><b>ATTACK</b><small>J</small></button>
       <button type="button" class="tbtn act smash" data-k="smash" aria-label="Heavy smash attack, or hold down in the air for a meteor smash"><b>SMASH</b><small>DIR + K</small></button>
     </div>
@@ -708,10 +727,10 @@ body.touch-mode #hud.hud-many .hud-sign { font-size: 8px; }
         <button type="button" class="btn-secondary" id="btn-menu-pause">CHARACTER SELECT</button>
       </div>
       <div class="pause-keys">
-        <span><kbd>A</kbd><kbd>D</kbd> Move</span><span><kbd>W</kbd>/<kbd>Space</kbd> Jump ×2</span><span><kbd>S</kbd> Crouch / fast-fall / drop</span>
+        <span><kbd>A</kbd><kbd>D</kbd> Move</span><span><kbd>W</kbd>/<kbd>Space</kbd> Jump ×3</span><span><kbd>S</kbd> Crouch / fast-fall / drop</span>
         <span><kbd>S</kbd>+<kbd>J</kbd> Sneak attack</span><span><kbd>J</kbd>/<kbd>Z</kbd> Light attack</span><span>In air: <kbd>←</kbd><kbd>→</kbd><kbd>↑</kbd><kbd>↓</kbd> + <kbd>J</kbd> aerials</span>
         <span>In air: <kbd>↓</kbd>+<kbd>K</kbd> meteor smash</span><span><kbd>K</kbd>/<kbd>X</kbd> + direction: Smash</span><span><kbd>L</kbd>/<kbd>C</kbd> Shield · tap just in time to parry</span>
-        <span><kbd>Shift</kbd> Air dodge</span><span><kbd>P</kbd>/<kbd>Esc</kbd> Pause</span><span><kbd>M</kbd> Mute</span>
+        <span><kbd>E</kbd> Ultimate (full meter)</span><span>At the ledge: <kbd>W</kbd> ledge jump · <kbd>J</kbd> ledge attack · <kbd>L</kbd> roll</span><span><kbd>Shift</kbd> Air dodge</span><span><kbd>P</kbd>/<kbd>Esc</kbd> Pause</span><span><kbd>M</kbd> Mute</span>
       </div>
     </div>
   </section>
@@ -766,6 +785,9 @@ const PLATFORMS = [
 const MAIN = PLATFORMS[0];
 const BLAST = { left: -21.5, right: 21.5, top: 19.5, bottom: -9.2 };
 const STOCKS = 3;
+const AIR_JUMPS = 2; // air jumps after the ground jump: three jumps in total
+const ULT_MAX = 100;
+const LEDGE_Y = -1.42; // root height while hanging on a main-stage ledge
 const BODY_H = 1.86;
 const HALF_W = 0.42;
 const FALL_LIMIT = 60;
@@ -788,24 +810,27 @@ const ROSTER = [
     weight: 0.92, runSpeed: 8.8, airSpeed: 6.35, airAccel: 36, gravity: 36, maxFall: 15.6, jumpV: 14.7, doubleV: 14.2, boost: 6.8,
     preference: 1.7, lightReach: 2.1, smashReach: 2.6, projectile: 'neutral', meteorMin: 3.6,
     trait: 'Overclock', traitDesc: 'Each combo hit adds +7% damage (max +35%).', chainBonus: 0.07,
+    ultName: 'Terminal Velocity', ultDesc: 'Dash through a rival in a six-hit flurry that ends in a launch.',
     quote: 'Fastest mind on the court. Blink and the combo is already over.',
     loadout: '<b>J</b> Dash Jab · <b>↓J</b> Low Blink <em>(sneak)</em> · <b>K</b> Sonic Wave / Turbo Cross / Rising Frequency / Bass Drop<br><b>Air J</b> Ring Spin · <b>←→J</b> Snap Kick · <b>↑J</b> Rising Beat · <b>↓J</b> Bass Stomp <em>(spike)</em> · <b>↓K</b> Drop the Bass',
   },
   {
     id: 'gpt', name: 'GPT', emblem: 'gpt', role: 'Balanced all-rounder', colorsLabel: 'Emerald Green & Cream',
     css: '#178766', cssInk: '#0d5a43', cssSoft: '#e9f7ef', color: 0x1a946f, inkColor: 0x0e5b45, cream: 0xfff2cf, accent: 0xf2bd55,
-    weight: 1.04, runSpeed: 7.7, airSpeed: 5.8, airAccel: 30, gravity: 36, maxFall: 15.2, jumpV: 14.6, doubleV: 14.0, boost: 6.3,
+    weight: 1.0, runSpeed: 7.7, airSpeed: 5.8, airAccel: 30, gravity: 36, maxFall: 15.2, jumpV: 14.6, doubleV: 14.0, boost: 6.3,
     preference: 1.8, lightReach: 2.0, smashReach: 2.7, projectile: 'neutral', meteorMin: 4.2,
-    trait: 'Context Window', traitDesc: 'A block or parry banks context: your next hit deals +30% damage. Shields recharge 40% faster and parry timing is forgiving.', shieldRegen: 1.4, parryWindow: 0.2, guardBonus: 0.3,
+    trait: 'Context Window', traitDesc: 'A block or parry banks context: your next hit deals +25% damage. Shields recharge 40% faster and parry timing is forgiving.', shieldRegen: 1.4, parryWindow: 0.2, guardBonus: 0.25,
+    ultName: 'Final Token', ultDesc: 'Cast a giant orb that pierces every rival in its path.',
     quote: 'Calm under pressure. The knot tightens right before the slam lands.',
     loadout: '<b>J</b> Prompt Jabs · <b>↓J</b> Quiet Query <em>(sneak)</em> · <b>K</b> Prompt Orb / Overhead Slam / Knot Upper / Token Sweep<br><b>Air J</b> Orb Sweep · <b>←→J</b> Prompt Punt · <b>↑J</b> Knot Toss · <b>↓J</b> Token Drop <em>(spike)</em> · <b>↓K</b> System Slam',
   },
   {
     id: 'claude', name: 'Claude', emblem: 'claude', role: 'Tactical mid-range', colorsLabel: 'Terracotta Orange & Warm Gold',
     css: '#d16639', cssInk: '#93401f', cssSoft: '#fdf0e7', color: 0xd76b3d, inkColor: 0x93401f, cream: 0xf7e2bd, accent: 0xf0b345,
-    weight: 0.99, runSpeed: 7.1, airSpeed: 5.4, airAccel: 29, gravity: 36, maxFall: 15.0, jumpV: 14.4, doubleV: 13.9, boost: 7.8,
-    preference: 2.5, lightReach: 2.9, smashReach: 3.4, projectile: null, meteorMin: 4.85,
+    weight: 0.93, runSpeed: 7.1, airSpeed: 5.4, airAccel: 29, gravity: 36, maxFall: 15.0, jumpV: 14.4, doubleV: 13.9, boost: 7.8,
+    preference: 2.5, lightReach: 2.8, smashReach: 3.15, projectile: null, meteorMin: 4.85,
     trait: 'Heavy Verses', traitDesc: 'Staff attacks deal 30% more damage to shields.', shieldDamage: 1.3,
+    ultName: 'Closing Argument', ultDesc: 'Slam the staff and send shockwaves across the floor both ways.',
     quote: 'Never rushes. Lets the staff do the thinking, and the sky do the rest.',
     loadout: '<b>J</b> Staff Sweep · <b>↓J</b> Undercurrent <em>(sneak)</em> · <b>K</b> Long Staff Sweep / Upward Slash / Codicil Circle<br><b>Air J</b> Cloak Twirl · <b>←→J</b> Staff Lash · <b>↑J</b> Staff Spire · <b>↓J</b> Falling Verse <em>(spike)</em> · <b>↓K</b> Seal Breaker',
   },
@@ -815,6 +840,7 @@ const ROSTER = [
     weight: 0.88, runSpeed: 7.7, airSpeed: 5.95, airAccel: 32, gravity: 29, maxFall: 12.0, jumpV: 13.3, doubleV: 15.2, boost: 6.3,
     preference: 1.9, lightReach: 2.2, smashReach: 2.7, projectile: null, meteorMin: 3.6,
     trait: 'Zero-G Ace', traitDesc: 'All aerial attacks deal +5% damage.', airDamage: 1.05,
+    ultName: 'Supernova', ultDesc: 'Warp onto the nearest rival and blow them away.',
     quote: 'Gravity is a suggestion. The twin stars orbit, and the court tilts.',
     loadout: '<b>J</b> Star Tap · <b>↓J</b> Star Slip <em>(sneak)</em> · <b>K</b> Star Dash Smash / Twin Nova / Eclipse Sweep<br><b>Air J</b> Star Spin · <b>←→J</b> Comet Kick · <b>↑J</b> Twin Spark · <b>↓J</b> Eclipse Dive <em>(spike)</em> · <b>↓K</b> Blackout Nova',
   },
@@ -824,6 +850,7 @@ const ROSTER = [
     weight: 1.0, runSpeed: 7.3, airSpeed: 5.7, airAccel: 31, gravity: 35, maxFall: 14.8, jumpV: 14.2, doubleV: 14.3, boost: 6.3,
     preference: 2.1, lightReach: 2.6, smashReach: 3.1, projectile: 'neutral', meteorMin: 4.5,
     trait: 'Deep Pressure', traitDesc: 'Hits brand rivals with Pressure (max 3 stacks, 4s). Each stack makes them take +8% more damage from DeepSeek.', pressureMark: 0.08, pressureMax: 3,
+    ultName: 'Abyssal Trench', ultDesc: 'Open a trench ahead that drags rivals in, shreds them, then bursts.',
     quote: 'Sinks to the bottom of the bracket. Every hit tightens the water.',
     loadout: '<b>J</b> Sonar Jab · <b>↓J</b> Undertow <em>(sneak)</em> · <b>K</b> Piercing Sonar Pulse / Tidal Lunge / Riptide / Whirlpool<br><b>Air J</b> Bubble Burst · <b>←→J</b> Harpoon Drive · <b>↑J</b> Sonar Spire · <b>↓J</b> Anchor Drop <em>(spike)</em> · <b>↓K</b> Trench Breaker',
   },
@@ -832,16 +859,18 @@ const ROSTER = [
     css: '#6f4bd8', cssInk: '#4b2b9e', cssSoft: '#f1ecff', color: 0x7752e0, inkColor: 0x4b2b9e, cream: 0xfff3dc, accent: 0xf7b940,
     weight: 0.9, runSpeed: 8.0, airSpeed: 6.2, airAccel: 34, gravity: 31, maxFall: 13.2, jumpV: 13.8, doubleV: 15.4, boost: 6.5,
     preference: 2.0, lightReach: 2.2, smashReach: 2.8, projectile: 'neutral', meteorMin: 3.8,
-    trait: 'Updraft', traitDesc: 'Once per airtime, landing an aerial hit restores the double jump and lifts Mistral upward.', updraft: 3.2,
+    trait: 'Updraft', traitDesc: 'Once per airtime, landing an aerial hit restores your air jumps and lifts Mistral upward.', updraft: 3.2,
+    ultName: 'Eye of the Storm', ultDesc: 'Fan three returning cyclones and rise on the wind.',
     quote: 'Never where you swung. The wind carries her back for one more pass.',
     loadout: '<b>J</b> Cyclone Slap · <b>↓J</b> Draft Cutter <em>(sneak)</em> · <b>K</b> Slipstream Boomerang / Razor Cyclone / Upburst / Wind Sweep<br><b>Air J</b> Feather Flurry · <b>←→J</b> Gale Kick · <b>↑J</b> Vacuum Rise · <b>↓J</b> Downdraft <em>(spike)</em> · <b>↓K</b> Tempest Drop',
   },
   {
     id: 'grok', name: 'Grok', emblem: 'grok', role: 'Live-wire brawler', colorsLabel: 'Graphite & Volt Lime',
     css: '#3c424c', cssInk: '#181b20', cssSoft: '#eef1ea', color: 0x454c58, inkColor: 0x1c1f25, cream: 0xf4f5ea, accent: 0xc6f24a,
-    weight: 1.07, runSpeed: 7.9, airSpeed: 5.5, airAccel: 30, gravity: 37, maxFall: 15.8, jumpV: 14.3, doubleV: 13.6, boost: 6.0,
-    preference: 1.6, lightReach: 1.95, smashReach: 2.55, projectile: null, meteorMin: 4.95,
-    trait: 'Static Charge', traitDesc: 'Every third hit discharges a live arc: +3% damage and a lightning jump to rivals within reach.', zapEvery: 3, zapBonus: 3.0, zapRange: 3.6,
+    weight: 1.05, runSpeed: 8.3, airSpeed: 6.0, airAccel: 33, gravity: 36.5, maxFall: 15.6, jumpV: 14.5, doubleV: 14.2, boost: 6.4,
+    preference: 1.7, lightReach: 2.15, smashReach: 2.75, projectile: null, meteorMin: 4.8,
+    trait: 'Static Charge', traitDesc: 'Every third hit discharges a live arc: +5% damage and a lightning jump to rivals within reach.', zapEvery: 3, zapBonus: 5.0, zapRange: 3.6,
+    ultName: 'Overload', ultDesc: 'Call down three lightning bolts on every rival in turn.',
     quote: 'No plan, all voltage. The third hit is the one that bites.',
     loadout: '<b>J</b> Glitch Jab · <b>↓J</b> Short Fuse <em>(sneak)</em> · <b>K</b> Live Wire Rush / Surge Uppercut / Circuit Breaker<br><b>Air J</b> Static Spin · <b>←→J</b> Volt Tackle · <b>↑J</b> Arc Rise · <b>↓J</b> Ground Fault <em>(spike)</em> · <b>↓K</b> Blackout',
   },
@@ -907,6 +936,14 @@ const MOVES = {
       hit(0.27, -1.05, 0.5, 1.95, 0.95, 5.0, 6.4, 8.6, 55, { hitstop: 0.07, trauma: 0.3, dir: 'away', heavy: true }),
       hit(0.27, 1.05, 0.5, 1.95, 0.95, 5.0, 6.4, 8.6, 55, { hitstop: 0.07, trauma: 0.3, dir: 'away', heavy: true }),
     ] }),
+    ult: makeMove({ name: 'Terminal Velocity', pose: 'dashSmash', sfx: 'ult', windup: 0.24, recovery: 0.26, total: 0.96, lunge: 16.5, invuln: 0.52, botRange: 4.8, botHeight: 2.1, botEdge: 4.4, hits: [
+      hit(0.26, 0.9, 1.05, 2.6, 2.0, 3.6, 2.0, 1.8, 22, { hitstop: 0.03, trauma: 0.12 }),
+      hit(0.34, 0.9, 1.05, 2.6, 2.0, 3.6, 2.0, 1.8, 22, { hitstop: 0.03, trauma: 0.12 }),
+      hit(0.42, 0.9, 1.05, 2.6, 2.0, 3.6, 2.0, 1.8, 22, { hitstop: 0.03, trauma: 0.12 }),
+      hit(0.50, 0.9, 1.05, 2.6, 2.0, 3.6, 2.0, 1.8, 22, { hitstop: 0.03, trauma: 0.12 }),
+      hit(0.58, 0.9, 1.05, 2.6, 2.0, 3.8, 2.2, 2.0, 24, { hitstop: 0.035, trauma: 0.14 }),
+      hit(0.68, 0.95, 1.05, 2.9, 2.3, 8.6, 6.4, 9.0, 36, { hitstop: 0.12, trauma: 0.5, heavy: true, fx: 'slam' }),
+    ] }),
   },
   gpt: {
     light: makeMove({ name: 'Prompt Jabs', pose: 'light', sfx: 'swingLight', windup: 0.07, lunge: 3.2, recovery: 0.18, total: 0.55, hits: [
@@ -952,6 +989,7 @@ const MOVES = {
       hit(0.26, -1.15, 0.5, 2.0, 0.95, 4.0, 5.4, 7.2, 62, { hitstop: 0.045, trauma: 0.2, dir: 'away' }),
       hit(0.26, 1.15, 0.5, 2.0, 0.95, 4.0, 5.4, 7.2, 62, { hitstop: 0.045, trauma: 0.2, dir: 'away' }),
     ] }),
+    ult: makeMove({ name: 'Final Token', pose: 'cast', sfx: 'ult', windup: 0.32, recovery: 0.28, total: 0.72, invuln: 0.46, botRange: 10.5, botHeight: 2.6, botMin: 2.6, projectile: { at: 0.32, kind: 'super', dmg: 13.5, base: 7.6, growth: 9.0, angle: 40, speed: 12.5, radius: 1.0, life: 1.15, pierce: true, hitstop: 0.12, heavy: true, trauma: 0.5 } }),
   },
   claude: {
     light: makeMove({ name: 'Staff Sweep', pose: 'sweep', sfx: 'swingLight', windup: 0.1, lunge: 2.2, recovery: 0.17, total: 0.52, hits: [
@@ -993,6 +1031,13 @@ const MOVES = {
       hit(0.22, 1.7, 0.45, 2.8, 1.0, 13.0, 7.4, 11.2, 34, { hitstop: 0.11, trauma: 0.43, dir: 'away', heavy: true }),
       hit(0.32, -1.55, 0.5, 2.7, 1.0, 4.5, 5.5, 7.5, 58, { hitstop: 0.045, trauma: 0.2, dir: 'away' }),
       hit(0.32, 1.55, 0.5, 2.7, 1.0, 4.5, 5.5, 7.5, 58, { hitstop: 0.045, trauma: 0.2, dir: 'away' }),
+    ] }),
+    ult: makeMove({ name: 'Closing Argument', pose: 'overhead', sfx: 'ult', windup: 0.34, recovery: 0.28, total: 0.86, invuln: 0.5, lunge: 2.2, botRange: 3.6, botHeight: 2.2, onTick(f, act) {
+      if (act.shockDone || act.t < 0.34) return; act.shockDone = true;
+      const gy = (f.grounded ? f.grounded.y : f.y) + 0.52;
+      for (const dir of [-1, 1]) spawnProjectile(f, { kind: 'shock', dir, dmg: 7.6, base: 5.0, growth: 6.4, angle: 74, speed: 13.5, radius: 0.72, life: 0.62, pierce: true, heavy: true, hitstop: 0.06, trauma: 0.3, yOff: gy - f.y });
+    }, hits: [
+      hit(0.34, 0.2, 1.0, 3.4, 2.6, 8.6, 5.8, 7.6, 80, { hitstop: 0.12, trauma: 0.48, heavy: true, dir: 'away', fx: 'slam' }),
     ] }),
   },
   gemini: {
@@ -1039,6 +1084,26 @@ const MOVES = {
       hit(0.28, -1.3, 0.5, 2.2, 1.1, 4.5, 5.4, 7.4, 60, { hitstop: 0.045, trauma: 0.2, dir: 'away' }),
       hit(0.28, 1.3, 0.5, 2.2, 1.1, 4.5, 5.4, 7.4, 60, { hitstop: 0.045, trauma: 0.2, dir: 'away' }),
     ] }),
+    ult: makeMove({ name: 'Supernova', pose: 'up', sfx: 'ult', windup: 0.3, recovery: 0.3, total: 0.84, invuln: 0.6, botRange: 8.2, botHeight: 3.4, onTick(f, act) {
+      if (act.warped || act.t < 0.3) return; act.warped = true;
+      let best = null, bd = 9.5;
+      for (const v of activeFighters) {
+        if (v === f || v.eliminated || v.stocks <= 0 || !v.active || v.state === 'dead' || v.state === 'respawn' || v.state === 'podium') continue;
+        if (Math.abs(v.x) > 9.2 || v.y < -0.2) continue;
+        const d = Math.abs(v.x - f.x) + Math.abs(v.y - f.y) * 0.6; if (d < bd) { bd = d; best = v; }
+      }
+      fx.spawnRing(f.x, f.y + 1.0, f.def.color, 1.9, 0.26, 0, 0.8);
+      if (best) {
+        const dir = best.x >= f.x ? 1 : -1;
+        f.x = clamp(best.x - dir * 1.25, -10.4, 10.4); f.y = Math.max(0, best.y); f.facing = dir; f.vx = 0; f.vy = 0; f.grounded = null;
+        f.invuln = Math.max(f.invuln, 0.14);
+        fx.spawnRing(f.x, f.y + 1.0, 0xffe6a8, 2.4, 0.28, 0, 0.85);
+        fx.spawnStreak(f.x, f.y + 1.0, Math.PI / 2, f.def.badgeColor, 2.6, 0.22, 0.26);
+        sfx.dash();
+      }
+    }, hits: [
+      hit(0.3, 0, 1.05, 5.8, 3.1, 14.5, 8.0, 9.6, 78, { hitstop: 0.13, trauma: 0.6, heavy: true, dir: 'away', fx: 'slam', dur: 0.12 }),
+    ] }),
   },
   deepseek: {
     light: makeMove({ name: 'Sonar Jab', pose: 'thrust', sfx: 'swingLight', windup: 0.06, lunge: 4.0, recovery: 0.17, total: 0.5, hits: [
@@ -1084,6 +1149,10 @@ const MOVES = {
       hit(0.3, -1.4, 0.5, 2.3, 1.0, 6.4, 6.8, 8.4, 55, { hitstop: 0.075, trauma: 0.32, dir: 'away', heavy: true }),
       hit(0.3, 1.4, 0.5, 2.3, 1.0, 6.4, 6.8, 8.4, 55, { hitstop: 0.075, trauma: 0.32, dir: 'away', heavy: true }),
     ] }),
+    ult: makeMove({ name: 'Abyssal Trench', pose: 'cast', sfx: 'ult', windup: 0.32, recovery: 0.26, total: 0.66, invuln: 0.46, botRange: 5.6, botHeight: 1.8, onTick(f, act) {
+      if (act.trench || act.t < 0.32) return; act.trench = true;
+      spawnVortex(f, clamp(f.x + f.facing * 3.3, -7.9, 7.9), 0, { radius: 3.4, life: 1.5, pull: 5.8, dmg: 2.4, base: 0.7, growth: 0.5, angle: 90, burstDmg: 10.6, burstBase: 6.6, burstGrowth: 8.4, burstAngle: 74 });
+    }, hits: [] }),
   },
   mistral: {
     light: makeMove({ name: 'Cyclone Slap', pose: 'light', sfx: 'swingLight', windup: 0.06, lunge: 4.4, recovery: 0.15, total: 0.43, hits: [
@@ -1133,6 +1202,12 @@ const MOVES = {
       hit(0.27, -1.35, 0.5, 2.2, 1.05, 4.6, 6.0, 7.0, 52, { hitstop: 0.045, trauma: 0.2, dir: 'away' }),
       hit(0.27, 1.35, 0.5, 2.2, 1.05, 4.6, 6.0, 7.0, 52, { hitstop: 0.045, trauma: 0.2, dir: 'away' }),
     ] }),
+    ult: makeMove({ name: 'Eye of the Storm', pose: 'cast', sfx: 'ult', windup: 0.28, recovery: 0.28, total: 0.74, invuln: 0.5, botRange: 7.5, botHeight: 2.8, onTick(f, act) {
+      if (act.storm || act.t < 0.28) return; act.storm = true;
+      for (const vy of [2.9, 0.15, -1.3]) spawnProjectile(f, { kind: 'boomerang', dmg: 4.5, base: 3.4, growth: 4.2, angle: 50, speed: 15, radius: 0.72, life: 0.95, boomerang: true, turnAt: 0.4, vy, hitstop: 0.045, heavy: false, trauma: 0.26 });
+      if (!f.grounded) { f.vy = Math.max(f.vy, 4.6); f.jumpsLeft = AIR_JUMPS; f.airDodgeUsed = false; f.updraftUsed = false; }
+      fx.spawnRing(f.x, f.y + 1.0, 0xffe6a8, 3.6, 0.42, 0, 0.8); fx.spawnStreak(f.x, f.y + 1.2, Math.PI / 2, f.def.badgeColor, 2.6, 0.22, 0.28);
+    }, hits: [] }),
   },
   grok: {
     light: makeMove({ name: 'Glitch Jab', pose: 'flurry', sfx: 'swingLight', windup: 0.06, lunge: 4.0, recovery: 0.17, total: 0.5, hits: [
@@ -1181,6 +1256,10 @@ const MOVES = {
       hit(0.27, -1.3, 0.5, 2.15, 1.0, 4.2, 5.6, 7.0, 58, { hitstop: 0.045, trauma: 0.2, dir: 'away' }),
       hit(0.27, 1.3, 0.5, 2.15, 1.0, 4.2, 5.6, 7.0, 58, { hitstop: 0.045, trauma: 0.2, dir: 'away' }),
     ] }),
+    ult: makeMove({ name: 'Overload', pose: 'up', sfx: 'ult', windup: 0.24, recovery: 0.3, total: 0.94, invuln: 0.52, botRange: 13, botHeight: 8, onTick(f, act) {
+      if (act.overload || act.t < 0.24) return; act.overload = true;
+      for (let i = 0; i < 3; i++) pendingFx.push({ t: 0.02 + i * 0.17, fn: () => overloadBolt(f, i) });
+    }, hits: [] }),
   },
 };
 // Tag every hit that comes from an aerial move so traits (Updraft) can spot them.
@@ -1927,6 +2006,7 @@ function makeBrain() {
     targetId: -1, thinkT: rand(0.02, 0.18), shieldT: 0, shieldCd: 0, dodgeCd: 0, projCd: rand(0.4, 1.3),
     atkCd: 0, jumpDelay: rand(0.04, 0.18), boostCd: 0, hopCd: rand(0.6, 1.6), smashCd: 0, sneakCd: rand(0.6, 1.6), meteorCd: rand(0.5, 1.2),
     threatWait: 0, threatArmed: false, shieldRoll: 0, strafeDir: Math.random() < 0.5 ? -1 : 1, recDir: 0,
+    ultCd: rand(0.6, 1.6), ledgePlan: null,
   };
 }
 
@@ -2391,7 +2471,8 @@ function createFighter(def, index) {
   const f = {
     index, def, root, yaw, rig: b.rig, parts: b.parts, materials: dressed.mats,
     x: root.position.x, y: 0, z: 0, vx: 0, vy: 0, facing: 1,
-    state: 'menu', grounded: MAIN, jumpsLeft: 1, maxJumps: 1, airDodgeUsed: false, fastFall: false,
+    state: 'menu', grounded: MAIN, jumpsLeft: AIR_JUMPS, maxJumps: AIR_JUMPS, airDodgeUsed: false, fastFall: false,
+    meter: 0, ults: 0, chainKey: '', chainT: 0, ledgeSide: 1, ledgeT: 0, ledgeCd: 0,
     damage: 0, stocks: STOCKS, placement: 0, kos: 0, dealt: 0, falls: 0,
     hitstun: 0, invuln: 0, dodgeT: 0, dodgeDirX: 0, dodgeDirY: 0, stunT: 0, respawnT: 0, respawnOpened: false,
     action: null, shielding: false, shieldHealth: 100, shieldFlash: 0, shieldHold: 0, dropCd: 0,
@@ -2400,7 +2481,7 @@ function createFighter(def, index) {
     pressure: 0, pressureBy: -1, pressureT: 0, zapCount: 0, updraftUsed: false, moveUses: {}, moveHits: {}, moveDmg: {}, lastHitKey: '', koBy: {}, guardT: 0, traitProcs: {},
     lastHitBy: -1, lastHitTime: -99, eliminated: false, active: false, isBot: true, celebrate: false,
     animT: rand(0, TAU), dodgeFxT: 0, hoverOff: 0,
-    inp: { left: false, right: false, up: false, down: false, shield: false, jumpBuf: 0, lightBuf: 0, heavyBuf: 0, dodgeBuf: 0 },
+    inp: { left: false, right: false, up: false, down: false, shield: false, jumpBuf: 0, lightBuf: 0, heavyBuf: 0, dodgeBuf: 0, ultBuf: 0 },
     brain: makeBrain(),
   };
   b.parts.armL.userData.base = b.parts.armL.position.clone();
@@ -2668,6 +2749,14 @@ function animateFighter(f, dt, time) {
     p.legL.rotation.z = 0.16; p.legR.rotation.z = -0.16;
     if (def.id === 'gpt') { p.armL.position.y += 0.22 + Math.sin(time * 3 + f.animT) * 0.06; p.armR.position.y += 0.22 + Math.sin(time * 3 + f.animT + 1) * 0.06; p.armL.rotation.z = 0.2 * Math.sin(time * 3); p.armR.rotation.z = -0.2 * Math.sin(time * 3); }
     boost = 1.7;
+  } else if (state === 'ledge') {
+    posed = true;
+    rig.position.y = 0; rig.rotation.z = Math.sin(time * 3 + f.animT) * 0.05; rig.scale.set(1, 1.03, 1);
+    p.armL.rotation.z = 2.72 + Math.sin(time * 3 + f.animT) * 0.08; p.armR.rotation.z = 2.72 + Math.cos(time * 3 + f.animT) * 0.08;
+    p.legL.rotation.z = 0.32 + Math.sin(time * 2.4 + f.animT) * 0.1; p.legR.rotation.z = -0.22 - Math.sin(time * 2.4 + f.animT) * 0.1;
+    p.head.rotation.z = -0.12;
+    if (def.id === 'gpt') { p.armL.position.set(0.2, 1.95, 0.5); p.armR.position.set(0.2, 1.95, -0.5); }
+    boost = 1.2;
   } else if (state === 'hitstun' || (f.hitstun > 0 && !attacking)) {
     posed = true;
     rig.rotation.z = clamp(-localVx * 0.02, -0.5, 0.5) + Math.sin(time * 42) * 0.035; rig.rotation.x = clamp(-f.vx * 0.008, -0.16, 0.16);
@@ -2997,6 +3086,16 @@ class SoundEngine {
   }
   combo(n) { const f = 520 + Math.min(n, 6) * 90; this.tone({ type: 'triangle', f, f2: f * 1.5, dur: 0.09, vol: 0.06 }); }
   gate() { this.tone({ type: 'triangle', f: 880, f2: 1320, dur: 0.09, vol: 0.05 }); }
+  ult() {
+    this.tone({ type: 'sawtooth', f: 110, f2: 440, dur: 0.34, vol: 0.16, filter: 'lowpass', fc: 600, fc2: 3200 });
+    this.tone({ type: 'triangle', f: 440, f2: 1320, dur: 0.3, vol: 0.1, delay: 0.04 });
+    this.noise({ type: 'bandpass', f: 300, f2: 5200, dur: 0.36, vol: 0.16, q: 0.9 });
+    this.tone({ type: 'sine', f: 72, f2: 42, dur: 0.3, vol: 0.24 });
+  }
+  ultReady() { [660, 880, 1320].forEach((f, i) => this.tone({ type: 'triangle', f, dur: 0.16, vol: 0.1, delay: i * 0.07 })); this.noise({ type: 'highpass', f: 3200, dur: 0.2, vol: 0.06, delay: 0.05 }); }
+  thunder() { this.noise({ type: 'lowpass', f: 2200, f2: 90, dur: 0.5, vol: 0.4, a: 0.004 }); this.tone({ type: 'sine', f: 90, f2: 34, dur: 0.42, vol: 0.34 }); this.tone({ type: 'sawtooth', f: 1500, f2: 180, dur: 0.14, vol: 0.08, filter: 'highpass', fc: 700 }); }
+  ledgeGrab() { this.noise({ type: 'lowpass', f: 420, f2: 160, dur: 0.08, vol: 0.12 }); this.tone({ type: 'triangle', f: 300, f2: 220, dur: 0.06, vol: 0.05 }); }
+  ledgeJump() { this.noise({ type: 'bandpass', f: 520, f2: 2400, dur: 0.13, vol: 0.11, q: 1.2 }); this.tone({ type: 'sine', f: 340, f2: 760, dur: 0.11, vol: 0.06 }); }
 }
 const sfx = new SoundEngine();
 const soundBtn = $('#btn-sound');
@@ -3025,6 +3124,7 @@ let playerFighter = null;
 let activeFighters = [];
 let matchTime = 0, hitstop = 0, countdownT = 0, gameoverT = 0, resultsT = 0, winnerFighter = null;
 let debugTimeScale = 1;
+let slowmoT = 0; // brief slow motion after a KO
 let projectiles = [];
 
 // 3D selection markers used in the menu
@@ -3074,12 +3174,12 @@ function renderMoveStrip() {
   const strip = $('#move-strip');
   if (setup.cpu) {
     strip.style.setProperty('--ms-color', '#e4a437'); strip.style.setProperty('--ms-ink', '#7a531c');
-    strip.innerHTML = '<div class="ms-head"><i></i>CPU BATTLE · ALL SEVEN MODELS</div><div class="ms-line">Sit back and watch <b>MiniMax</b>, <b>GPT</b>, <b>Claude</b>, <b>Gemini</b>, <b>DeepSeek</b>, <b>Mistral</b> and <b>Grok</b> fight for the crown. Bots mix lights, directional aerials, sneaks, smashes and projectiles, then hunt finishers once rivals pass <b>80%</b>.</div>';
+    strip.innerHTML = '<div class="ms-head"><i></i>CPU BATTLE · ALL SEVEN MODELS</div><div class="ms-line">Sit back and watch <b>MiniMax</b>, <b>GPT</b>, <b>Claude</b>, <b>Gemini</b>, <b>DeepSeek</b>, <b>Mistral</b> and <b>Grok</b> fight for the crown. Bots mix lights, directional aerials, sneaks, smashes and projectiles, then hunt finishers once rivals pass <b>80%</b>. Each model also charges a meter and unleashes its own <b>ultimate</b> when it is full.</div>';
     return;
   }
   const def = ROSTER[setup.char];
   strip.style.setProperty('--ms-color', def.css); strip.style.setProperty('--ms-ink', def.cssInk);
-  strip.innerHTML = `<div class="ms-head"><i></i>${def.name.toUpperCase()} · ${def.role.toUpperCase()}</div><div class="ms-line">${def.loadout}</div><div class="ms-trait"><b>${def.trait.toUpperCase()}</b> ${def.traitDesc}</div>`;
+  strip.innerHTML = `<div class="ms-head"><i></i>${def.name.toUpperCase()} · ${def.role.toUpperCase()}</div><div class="ms-line">${def.loadout}</div><div class="ms-trait"><b>${def.trait.toUpperCase()}</b> ${def.traitDesc}</div><div class="ms-trait ms-ult"><b>E · ${def.ultName.toUpperCase()}</b> ${def.ultDesc} Fill the meter by dealing and taking damage, then press <b>E</b>.</div>`;
 }
 
 function syncSetupUI() {
@@ -3108,7 +3208,7 @@ function refreshTouchMode() {
   document.body.classList.toggle('touch-mode', touchMode);
   if (touchMode && state === 'menu') {
     const hints = $('#key-hints');
-    if (hints && !hints.dataset.touch) { hints.dataset.touch = '1'; hints.dataset.desktop = hints.innerHTML; hints.innerHTML = '<span><kbd>◀</kbd><kbd>▶</kbd> Move</span><span><kbd>▲</kbd> Jump ×2</span><span><kbd>▼</kbd> Crouch / drop</span><span><kbd>▼</kbd>+<kbd>ATTACK</kbd> Sneak</span><span><kbd>ATTACK</kbd> in air: hold a direction</span><span><kbd>SMASH</kbd> + direction</span><span><kbd>SHIELD</kbd> Parry timing</span><span><kbd>DODGE</kbd> Air dodge</span>'; }
+    if (hints && !hints.dataset.touch) { hints.dataset.touch = '1'; hints.dataset.desktop = hints.innerHTML; hints.innerHTML = '<span><kbd>◀</kbd><kbd>▶</kbd> Move</span><span><kbd>▲</kbd> Jump ×3</span><span><kbd>▼</kbd> Crouch / drop</span><span><kbd>▼</kbd>+<kbd>ATTACK</kbd> Sneak</span><span><kbd>ATTACK</kbd> in air: hold a direction</span><span><kbd>SMASH</kbd> + direction</span><span><kbd>SHIELD</kbd> Parry timing</span><span><kbd>DODGE</kbd> Air dodge</span><span><kbd>★ ULT</kbd> Full meter</span>'; }
   } else if (!touchMode && state === 'menu') {
     const hints = $('#key-hints');
     if (hints && hints.dataset.desktop) { hints.innerHTML = hints.dataset.desktop; hints.dataset.touch = ''; }
@@ -3144,15 +3244,18 @@ $('#results-body').addEventListener('click', (e) => {
 const keys = new Set();
 const touchHeld = { left: false, right: false, up: false, down: false, shield: false };
 let touchMode = false;
-const GAME_KEYS = new Set(['KeyA', 'KeyD', 'KeyW', 'KeyS', 'ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Space', 'KeyJ', 'KeyZ', 'KeyK', 'KeyX', 'KeyL', 'KeyC', 'ShiftLeft', 'ShiftRight']);
+const GAME_KEYS = new Set(['KeyA', 'KeyD', 'KeyW', 'KeyS', 'ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Space', 'KeyJ', 'KeyZ', 'KeyK', 'KeyX', 'KeyL', 'KeyC', 'ShiftLeft', 'ShiftRight', 'KeyE', 'KeyQ']);
+const touchUltBtn = $('#touch .tbtn.ult');
 
 function humanPlayer() { return playerFighter && playerFighter.active && !playerFighter.eliminated && playerFighter.isBot === false ? playerFighter : null; }
 function pressHuman(code) {
   const f = humanPlayer(); if (!f) return;
-  if (code === 'KeyW' || code === 'ArrowUp' || code === 'Space') f.inp.jumpBuf = 0.14;
-  else if (code === 'KeyJ' || code === 'KeyZ') f.inp.lightBuf = 0.14;
-  else if (code === 'KeyK' || code === 'KeyX') f.inp.heavyBuf = 0.16;
-  else if (code === 'ShiftLeft' || code === 'ShiftRight') f.inp.dodgeBuf = 0.14;
+  // chainKey/chainT remember an early press during an attack so it can cancel the moment the active frames end
+  if (code === 'KeyW' || code === 'ArrowUp' || code === 'Space') { f.inp.jumpBuf = 0.16; f.chainKey = 'jump'; f.chainT = 0.3; }
+  else if (code === 'KeyJ' || code === 'KeyZ') { f.inp.lightBuf = 0.17; f.chainKey = 'light'; f.chainT = 0.34; }
+  else if (code === 'KeyK' || code === 'KeyX') { f.inp.heavyBuf = 0.19; f.chainKey = 'heavy'; f.chainT = 0.38; }
+  else if (code === 'ShiftLeft' || code === 'ShiftRight') { f.inp.dodgeBuf = 0.16; f.chainKey = 'dodge'; f.chainT = 0.3; }
+  else if (code === 'KeyE' || code === 'KeyQ') { f.inp.ultBuf = 0.22; f.chainKey = 'ult'; f.chainT = 0.36; }
 }
 function syncHumanInput() {
   const f = humanPlayer(); if (!f) return;
@@ -3198,10 +3301,11 @@ function touchPress(k) {
   if (k in touchHeld) touchHeld[k] = true;
   if (state !== 'playing') return;
   const f = humanPlayer(); if (!f) return;
-  if (k === 'up') f.inp.jumpBuf = 0.14;
-  else if (k === 'attack') f.inp.lightBuf = 0.14;
-  else if (k === 'smash') f.inp.heavyBuf = 0.16;
-  else if (k === 'dodge') f.inp.dodgeBuf = 0.14;
+  if (k === 'up') { f.inp.jumpBuf = 0.16; f.chainKey = 'jump'; f.chainT = 0.3; }
+  else if (k === 'attack') { f.inp.lightBuf = 0.17; f.chainKey = 'light'; f.chainT = 0.34; }
+  else if (k === 'smash') { f.inp.heavyBuf = 0.19; f.chainKey = 'heavy'; f.chainT = 0.38; }
+  else if (k === 'dodge') { f.inp.dodgeBuf = 0.16; f.chainKey = 'dodge'; f.chainT = 0.3; }
+  else if (k === 'ult') { f.inp.ultBuf = 0.22; f.chainKey = 'ult'; f.chainT = 0.36; }
 }
 function touchRelease(k) { if (k in touchHeld) touchHeld[k] = false; }
 $$('#touch .tbtn').forEach((btn) => {
@@ -3229,7 +3333,7 @@ let countPhase = 3;
 let simQuiet = false;
 const popups = [];
 
-function clearProjectiles() { for (const p of projectiles) scene.remove(p.mesh); projectiles.length = 0; }
+function clearProjectiles() { for (const p of projectiles) scene.remove(p.mesh); projectiles.length = 0; clearVortexes(); pendingFx.length = 0; }
 function clearPopups() { $('#popups').innerHTML = ''; popups.length = 0; }
 function hideBanner() { clearTimeout(bannerTimer); $('#banner').classList.remove('show'); }
 function showBanner(main, sub = '', tone = '', duration = 1.2) {
@@ -3264,13 +3368,13 @@ function buildHUD() {
     card.className = 'hud-card' + (!f.isBot ? ' is-player' : '');
     card.style.setProperty('--fc', def.css); card.style.setProperty('--fc-ink', def.cssInk); card.style.setProperty('--fc-soft', def.cssSoft);
     card.innerHTML = `<div class="hud-badge">${EMBLEMS[def.emblem]}</div>
-      <div class="hud-info"><div class="hud-name-row"><span class="hud-name">${def.name}</span><span class="hud-tag ${f.isBot ? 'bot' : ''}">${f.isBot ? 'BOT' : 'YOU'}</span><div class="hud-stocks">${stockSvg.repeat(STOCKS)}</div></div></div>
+      <div class="hud-info"><div class="hud-name-row"><span class="hud-name">${def.name}</span><span class="hud-tag ${f.isBot ? 'bot' : ''}">${f.isBot ? 'BOT' : 'YOU'}</span><div class="hud-stocks">${stockSvg.repeat(STOCKS)}</div></div><div class="hud-ult"><i></i></div></div>
       <div class="pct-box"><span class="hud-pct">0</span><span class="hud-sign">%</span></div>`;
     hud.appendChild(card);
     const tag = document.createElement('div'); tag.className = 'edge-tag'; tag.style.setProperty('--fc', def.css);
     tag.innerHTML = `<i></i>${def.name.toUpperCase()} <b>0%</b>`;
     edgeWrap.appendChild(tag);
-    hudCards.push({ card, pct: card.querySelector('.hud-pct'), pctBox: card.querySelector('.pct-box'), stocks: Array.from(card.querySelectorAll('.stock')), tag, tagPct: tag.querySelector('b'), lastPct: -1, lastStocks: -1, lastDead: null });
+    hudCards.push({ card, pct: card.querySelector('.hud-pct'), pctBox: card.querySelector('.pct-box'), ultBar: card.querySelector('.hud-ult i'), stocks: Array.from(card.querySelectorAll('.stock')), tag, tagPct: tag.querySelector('b'), lastPct: -1, lastStocks: -1, lastDead: null, lastUlt: -1, lastReady: null });
   });
 }
 
@@ -3301,6 +3405,12 @@ function updateHUD() {
     if (f.stocks !== c.lastStocks) { c.lastStocks = f.stocks; c.stocks.forEach((s, si) => s.classList.toggle('lost', si >= f.stocks)); }
     const dead = f.eliminated || f.stocks <= 0;
     if (dead !== c.lastDead) { c.lastDead = dead; c.card.classList.toggle('is-dead', dead); }
+    const meter = Math.round(f.meter || 0), ready = meter >= ULT_MAX && !dead;
+    if (meter !== c.lastUlt) { c.lastUlt = meter; c.ultBar.style.width = meter + '%'; }
+    if (ready !== c.lastReady) {
+      c.lastReady = ready; c.card.classList.toggle('ult-ready', ready);
+      if (f === humanPlayer()) { if (touchUltBtn) touchUltBtn.classList.toggle('ready', ready); }
+    }
   }
 }
 
@@ -3353,17 +3463,18 @@ function resumeGame() {
 
 function resetFighterForMatch(f, x, facing, isBot, slot) {
   f.x = x; f.y = 0; f.z = 0; f.vx = 0; f.vy = 0; f.facing = facing; f.slot = slot;
-  f.state = 'idle'; f.grounded = MAIN; f.jumpsLeft = 1; f.maxJumps = 1; f.airDodgeUsed = false; f.fastFall = false;
+  f.state = 'idle'; f.grounded = MAIN; f.jumpsLeft = AIR_JUMPS; f.maxJumps = AIR_JUMPS; f.airDodgeUsed = false; f.fastFall = false;
   f.damage = 0; f.stocks = STOCKS; f.placement = 0; f.kos = 0; f.dealt = 0; f.falls = 0;
   f.eliminated = false; f.active = true; f.isBot = isBot; f.celebrate = false;
   f.hitstun = 0; f.invuln = 0; f.dodgeT = 0; f.stunT = 0; f.respawnT = 0; f.respawnOpened = false;
   f.action = null; f.shielding = false; f.shieldHealth = 100; f.shieldFlash = 0; f.shieldHold = 0; f.dropCd = 0;
   f.hitFlash = 0; f.trailT = 0; f.spinT = 0; f.landT = 0; f.lastHitBy = -1; f.lastHitTime = -99; f.hudIndex = slot;
+  f.meter = 0; f.ults = 0; f.chainKey = ''; f.chainT = 0; f.ledgeSide = 1; f.ledgeT = 0; f.ledgeCd = 0;
   f.dropTimer = 0; f.shieldRegenDelay = 0; f.inAirDodge = false; f.dashDustT = 0; f.respawnHomeX = 0; f.trailFxT = 0;
   f.shieldStart = -99; f.combo = 0; f.comboDamage = 0; f.comboShowT = 0; f.bestCombo = 0; f.sneaks = 0; f.spikes = 0; f.parries = 0; f.spikeT = 0; f.spikeBounces = 0; f.attackKey = '';
   f.pressure = 0; f.pressureBy = -1; f.pressureT = 0; f.zapCount = 0; f.updraftUsed = false; f.moveUses = {}; f.moveHits = {}; f.moveDmg = {}; f.lastHitKey = ''; f.koBy = {}; f.guardT = 0; f.traitProcs = {};
   const inp = f.inp; inp.left = inp.right = inp.up = inp.down = inp.shield = false;
-  inp.jumpBuf = inp.lightBuf = inp.heavyBuf = inp.dodgeBuf = 0;
+  inp.jumpBuf = inp.lightBuf = inp.heavyBuf = inp.dodgeBuf = inp.ultBuf = 0;
   f.brain = makeBrain();
   f.root.scale.setScalar(1); f.root.visible = true;
   f.parts.shield.visible = false; f.parts.invuln.visible = false; f.parts.halo.visible = false;
@@ -3387,7 +3498,7 @@ function setupMenuFighters() {
 }
 
 function showMenu() {
-  state = 'menu'; activeFighters = []; playerFighter = null; winnerFighter = null; hitstop = 0; resultsT = 0;
+  state = 'menu'; activeFighters = []; playerFighter = null; winnerFighter = null; hitstop = 0; resultsT = 0; slowmoT = 0;
   clearHeldInput(); hidePause();
   setupMenuFighters();
   syncSetupUI(); syncChrome();
@@ -3397,7 +3508,7 @@ function showMenu() {
 
 function startMatch() {
   clearHeldInput(); hidePause(); hideBanner(); clearPopups(); clearProjectiles(); fx.reset();
-  resultsT = 0; winnerFighter = null; hitstop = 0; matchTime = 0;
+  resultsT = 0; winnerFighter = null; hitstop = 0; matchTime = 0; slowmoT = 0;
   const diff = DIFFS[setup.diff];
   let order;
   if (setup.cpu) { order = ROSTER.map((_, i) => i); playerFighter = null; }
@@ -3505,8 +3616,8 @@ function startAttack(f, key) {
     const inp = f.inp, axis = (inp.right ? 1 : 0) - (inp.left ? 1 : 0);
     if (axis === 0) { const t = nearestOpponent(f, 8); if (t) f.facing = t.x >= f.x ? 1 : -1; }
   }
-  f.action = { key: realKey, move, t: 0, hitSet: new Set(), projFired: false, sneakDone: false };
-  f.attackKey = realKey;
+  f.action = { key: realKey, move, t: 0, hitSet: new Set(), projFired: false, sneakDone: false, connected: false };
+  f.attackKey = realKey; f.chainKey = ''; f.chainT = 0; f.ledgeT = 0;
   f.moveUses = f.moveUses || {}; f.moveUses[realKey] = (f.moveUses[realKey] || 0) + 1;
   f.state = 'attack'; f.shielding = false; f.fastFall = false; f.spinT = 0; f.dashDustT = 0;
   if (f.grounded) {
@@ -3544,16 +3655,119 @@ function startAttack(f, key) {
   return true;
 }
 
+/* ---------- Ultimate moves ---------- */
+function startUlt(f) {
+  if (f.eliminated || !f.active || (f.meter || 0) < ULT_MAX) return false;
+  if (!(f.state === 'idle' || f.state === 'air')) return false;
+  const moves = MOVES[f.def.id], move = moves.ult;
+  if (!move) return false;
+  f.meter = 0; f.ults = (f.ults || 0) + 1;
+  f.action = { key: 'ult', move, t: 0, hitSet: new Set(), projFired: false, sneakDone: false, ult: true, connected: false };
+  f.attackKey = 'ult';
+  f.moveUses = f.moveUses || {}; f.moveUses.ult = (f.moveUses.ult || 0) + 1;
+  f.chainKey = ''; f.chainT = 0; f.ledgeT = 0;
+  f.state = 'attack'; f.shielding = false; f.fastFall = false; f.spinT = 0; f.dashDustT = 0;
+  f.invuln = Math.max(f.invuln, move.invuln ?? 0.34);
+  if (f.grounded) f.vx = f.facing * (move.lunge || 0);
+  else { f.vx *= 0.3; f.vy = Math.max(f.vy, 0.6); }
+  fx.spawnRing(f.x, f.y + 1.0, f.def.color, 3.4, 0.5, 0, 0.9);
+  fx.spawnRing(f.x, f.y + 1.0, 0xfff2cf, 2.2, 0.36, 0.06, 0.85);
+  fx.spawnBurst(f.x, f.y + 1.0, f.def.accent || 0xffe2a0, 14, { power: 1.2, size: 0.95, life: 0.8 });
+  fx.spawnStreak(f.x, f.y + 1.15, Math.PI / 2, f.def.badgeColor, 2.8, 0.24, 0.3);
+  sfx.ult(); flashScreen(); camState.trauma = Math.min(1, camState.trauma + 0.3);
+  if (f === humanPlayer()) { hitstop = Math.max(hitstop, 0.06); if (touchUltBtn) touchUltBtn.classList.remove('ready'); }
+  if (!simQuiet) showBanner(move.name.toUpperCase(), f.def.name.toUpperCase() + ' · ULTIMATE', 'ult', 0.9);
+  updateHUD();
+  return true;
+}
+
+function overloadBolt(attacker, i) {
+  if (attacker.eliminated || !attacker.active) return;
+  const rivals = activeFighters.filter((v) => v !== attacker && !v.eliminated && v.stocks > 0 && v.active && v.state !== 'dead' && v.state !== 'respawn' && v.state !== 'podium');
+  if (!rivals.length) return;
+  rivals.sort((a, b) => Math.abs(a.x - attacker.x) - Math.abs(b.x - attacker.x));
+  const v = rivals[i % rivals.length];
+  const bx = clamp(v.x, -11, 11), by = v.y, col = '#c6f24a';
+  fx.spawnStreak(bx, by + 4.2, Math.PI / 2, col, 9.5, 0.34, 0.34);
+  fx.spawnStreak(bx, by + 4.6, Math.PI / 2, '#fffbe6', 8.8, 0.12, 0.28);
+  fx.spawnStreak(bx - 0.5, by + 4.0, Math.PI / 2 - 0.22, col, 7.0, 0.2, 0.22);
+  fx.spawnStreak(bx + 0.5, by + 4.0, Math.PI / 2 + 0.2, col, 7.0, 0.2, 0.22);
+  fx.spawnRing(bx, by + 0.25, 0xc6f24a, 3.2, 0.34, 0, 0.9);
+  fx.spawnBurst(bx, by + 1.0, 0xc6f24a, 10, { power: 1.0, size: 0.9, life: 0.8 });
+  fx.spawnDust(bx, Math.max(0.06, by + 0.1), 6, { power: 1.4, size: 1.1, alpha: 0.75 });
+  sfx.zap(); sfx.thunder(); camState.trauma = Math.min(1, camState.trauma + 0.34);
+  const hb = { at: 0, dur: 0, dmg: 8.4, base: 4.8, growth: 5.8, angle: 80, dir: 'away', hitstop: 0.07, heavy: true, trauma: 0.34, fx: 'hit', zap: true, sneak: false, spike: false, air: false };
+  for (const o of activeFighters) {
+    if (o === attacker || o.eliminated || o.stocks <= 0 || !o.active || o.state === 'dead' || o.state === 'respawn' || o.state === 'podium') continue;
+    if (Math.abs(o.x - bx) > 1.45 || Math.abs(o.y - by) > 3.4) continue;
+    applyHit(attacker, o, hb, bx, { x: o.x, y: o.y + 1.05 }, 'ult');
+  }
+}
+
+/* ---------- Ledges: grab, ledge jump, climb, getup attack, ledge roll ---------- */
+function ledgeOccupied(side, except) {
+  for (const v of activeFighters) if (v !== except && v.state === 'ledge' && v.ledgeSide === side) return true;
+  return false;
+}
+function tryGrabLedge(f) {
+  if (f.state !== 'air' || f.grounded || (f.ledgeCd || 0) > 0) return false;
+  const inp = f.inp, side = f.x >= 0 ? 1 : -1, ax = Math.abs(f.x);
+  if (ax < MAIN.halfW + 0.03 || ax > MAIN.halfW + 0.72) return false;
+  if (f.y > 0.45 || f.y < -1.78 || f.vy > 0.65) return false;
+  if (inp.down) return false;
+  if (!f.isBot && ((side === 1 && inp.right) || (side === -1 && inp.left))) return false; // hold away to slip past the ledge
+  if (ledgeOccupied(side, f)) return false;
+  f.state = 'ledge'; f.ledgeSide = side; f.ledgeT = 0; f.ledgeCd = 0;
+  f.x = side * (MAIN.halfW + 0.34); f.y = LEDGE_Y; f.vx = 0; f.vy = 0; f.grounded = null; f.facing = -side;
+  f.fastFall = false; f.spinT = 0; f.jumpsLeft = AIR_JUMPS; f.airDodgeUsed = false; f.invuln = Math.max(f.invuln, 0.14);
+  fx.spawnDust(f.x, f.y + 0.9, 3, { dir: side > 0 ? Math.PI : 0, power: 0.5, size: 0.6, alpha: 0.5 });
+  fx.spawnRing(f.x, f.y + 1.32, f.def.color, 1.3, 0.22, 0, 0.6);
+  sfx.ledgeGrab();
+  return true;
+}
+function doLedgeJump(f) {
+  const def = f.def, side = f.ledgeSide;
+  f.state = 'air'; f.grounded = null; f.x = side * (MAIN.halfW + 0.3); f.y = LEDGE_Y + 0.1;
+  f.vy = def.jumpV * 1.08; f.vx = -side * 2.2; f.jumpsLeft = AIR_JUMPS; f.airDodgeUsed = false; f.spinT = 0; f.fastFall = false; f.ledgeCd = 0.4; f.ledgeT = 0; f.facing = -side; f.invuln = Math.max(f.invuln, 0.06);
+  sfx.ledgeJump();
+  fx.spawnRing(f.x, f.y + 0.9, def.color, 2.2, 0.34, 0, 0.8); fx.spawnStreak(f.x, f.y + 1.0, Math.PI / 2, def.badgeColor, 2.2, 0.2, 0.28); fx.spawnDust(f.x, f.y, 4, { dir: side > 0 ? Math.PI : 0, power: 0.8, size: 0.8, alpha: 0.6 });
+}
+function ledgeClimb(f, kind) {
+  const side = f.ledgeSide, def = f.def;
+  f.x = side * (MAIN.halfW - 0.62); f.y = 0; f.vx = 0; f.vy = 0; f.grounded = MAIN; f.state = 'idle'; f.ledgeCd = 0.35; f.ledgeT = 0; f.facing = -side; f.jumpsLeft = AIR_JUMPS; f.airDodgeUsed = false; f.fastFall = false; f.spinT = 0;
+  f.invuln = Math.max(f.invuln, kind === 'plain' ? 0.26 : 0.18);
+  fx.spawnDust(f.x, 0.06, 4, { dir: side > 0 ? Math.PI : 0, power: 0.8, size: 0.8, alpha: 0.6 });
+  fx.spawnRing(f.x - side * 0.3, 0.25, def.color, 1.5, 0.26, 0, 0.7);
+  sfx.ledgeJump();
+  if (kind === 'light') startAttack(f, 'light');
+  else if (kind === 'heavy') startAttack(f, 'side');
+}
+function ledgeRoll(f) {
+  const side = f.ledgeSide;
+  f.x = side * (MAIN.halfW - 2.0); f.y = 0; f.vx = 0; f.vy = 0; f.grounded = MAIN; f.state = 'idle'; f.ledgeCd = 0.4; f.ledgeT = 0; f.facing = -side; f.jumpsLeft = AIR_JUMPS; f.airDodgeUsed = false; f.fastFall = false; f.spinT = 0;
+  f.invuln = Math.max(f.invuln, 0.42);
+  fx.spawnDust(f.x + side * 0.6, 0.06, 6, { dir: side > 0 ? Math.PI : 0, power: 1.0, size: 0.9, alpha: 0.65 });
+  fx.spawnStreak(f.x, 0.9, side > 0 ? 0 : Math.PI, f.def.badgeColor, 2.2, 0.18, 0.26);
+  sfx.dodge();
+}
+function releaseLedge(f) {
+  f.state = 'air'; f.grounded = null; f.x = f.ledgeSide * (MAIN.halfW + 0.5); f.vx = f.ledgeSide * 1.2; f.vy = -1.4; f.ledgeCd = 0.5; f.ledgeT = 0; f.jumpsLeft = AIR_JUMPS; f.airDodgeUsed = false;
+  fx.spawnDust(f.x, f.y + 1.1, 2, { dir: f.ledgeSide > 0 ? Math.PI : 0, power: 0.45, size: 0.6, alpha: 0.45 });
+}
+
 function doJump(f, doubleJump) {
   const def = f.def;
+  f.chainKey = ''; f.chainT = 0;
   if (doubleJump) {
-    f.jumpsLeft = Math.max(0, f.jumpsLeft - 1); f.vy = def.doubleV; f.spinT = f.spinDur; f.spinDir = f.facing; f.fastFall = false; f.state = 'air'; f.grounded = null;
+    f.jumpsLeft = Math.max(0, f.jumpsLeft - 1);
+    const last = f.jumpsLeft === 0;
+    f.vy = def.doubleV * (last ? 0.97 : 1); f.spinT = f.spinDur; f.spinDir = f.facing; f.fastFall = false; f.state = 'air'; f.grounded = null;
     sfx.jump(true);
-    fx.spawnRing(f.x, f.y + 0.45, def.color, 1.55, 0.32, 0, 0.65);
-    fx.spawnDust(f.x, f.y + 0.1, 4, { dir: Math.PI / 2, power: 0.75, size: 0.8, alpha: 0.68 });
-    fx.spawnBurst(f.x, f.y + 0.5, def.color, 5, { power: 0.5, size: 0.6, life: 0.7, vy: 0.6, grav: 5 });
+    fx.spawnRing(f.x, f.y + 0.45, def.color, last ? 1.95 : 1.55, 0.32, 0, last ? 0.78 : 0.65);
+    fx.spawnDust(f.x, f.y + 0.1, last ? 6 : 4, { dir: Math.PI / 2, power: last ? 0.95 : 0.75, size: last ? 0.9 : 0.8, alpha: 0.68 });
+    fx.spawnBurst(f.x, f.y + 0.5, def.color, last ? 8 : 5, { power: last ? 0.65 : 0.5, size: 0.6, life: 0.7, vy: 0.6, grav: 5 });
   } else {
-    f.vy = def.jumpV; f.grounded = null; f.jumpsLeft = 1; f.airDodgeUsed = false; f.fastFall = false; f.state = 'air'; f.spinT = 0;
+    f.vy = def.jumpV; f.grounded = null; f.jumpsLeft = AIR_JUMPS; f.airDodgeUsed = false; f.fastFall = false; f.state = 'air'; f.spinT = 0;
     sfx.jump(false);
     fx.spawnDust(f.x, f.y + 0.06, 4, { dir: Math.PI / 2, power: 0.85, size: 0.9, alpha: 0.68 });
   }
@@ -3561,6 +3775,7 @@ function doJump(f, doubleJump) {
 
 function doDodge(f) {
   const inp = f.inp, def = f.def;
+  f.chainKey = ''; f.chainT = 0;
   if (f.grounded) {
     const axis = (inp.right ? 1 : 0) - (inp.left ? 1 : 0);
     const dir = axis !== 0 ? axis : f.facing;
@@ -3586,12 +3801,12 @@ function doDodge(f) {
 function dropThrough(f) {
   if (!f.grounded || !f.grounded.drop) return;
   const p = f.grounded;
-  f.grounded = null; f.y = p.y - 0.14; f.vy = -3.0; f.vx *= 0.35; f.dropTimer = 0.3; f.state = 'air'; f.fastFall = false; f.jumpsLeft = Math.max(f.jumpsLeft, 1); f.spinT = 0; f.updraftUsed = false;
+  f.grounded = null; f.y = p.y - 0.14; f.vy = -3.0; f.vx *= 0.35; f.dropTimer = 0.3; f.state = 'air'; f.fastFall = false; f.jumpsLeft = AIR_JUMPS; f.ledgeCd = 0.25; f.spinT = 0; f.updraftUsed = false;
   fx.spawnDust(f.x, p.y + 0.03, 3, { dir: Math.PI / 2, power: 0.55, size: 0.65, alpha: 0.45 });
 }
 
 function onLand(f, p, hard) {
-  f.grounded = p; f.y = p.y; f.vy = 0; f.jumpsLeft = 1; f.airDodgeUsed = false; f.fastFall = false; f.spinT = 0; f.dropTimer = 0; f.inAirDodge = false; f.dropCd = 0.2; f.updraftUsed = false;
+  f.grounded = p; f.y = p.y; f.vy = 0; f.jumpsLeft = AIR_JUMPS; f.airDodgeUsed = false; f.fastFall = false; f.spinT = 0; f.dropTimer = 0; f.inAirDodge = false; f.dropCd = 0.2; f.updraftUsed = false; f.ledgeT = 0; f.ledgeCd = 0;
   fx.spawnDust(f.x, f.y + 0.04, hard ? 6 : 3, { dir: Math.PI / 2, power: hard ? 1.3 : 0.75, size: hard ? 1.1 : 0.75, alpha: 0.62 });
   if (hard) { sfx.land(); camState.trauma = Math.min(1, camState.trauma + 0.07); }
 }
@@ -3634,7 +3849,7 @@ function moveAndCollide(f, dt) {
 
 function breakShield(f) {
   f.state = 'stun'; f.stunT = 1.28; f.shielding = false; f.shieldHealth = 0; f.grounded = null; f.vy = 6.2; f.vx = -f.facing * 2.2;
-  f.jumpsLeft = 1; f.airDodgeUsed = false; f.action = null; f.spinT = 0; f.shieldRegenDelay = 1.4; f.invuln = 0;
+  f.jumpsLeft = AIR_JUMPS; f.airDodgeUsed = false; f.action = null; f.spinT = 0; f.shieldRegenDelay = 1.4; f.invuln = 0; f.ledgeCd = 0.3;
   sfx.shieldBreak();
   fx.spawnBurst(f.x, f.y + 1.0, 0xffe5a8, 18, { power: 1.25, size: 1.1 });
   fx.spawnRing(f.x, f.y + 1.0, 0xfff0c4, 2.9, 0.4, 0, 0.85);
@@ -3665,6 +3880,18 @@ function spawnProjectile(owner, cfg) {
     const b1 = new THREE.Mesh(arc, P_MAT.galeA); b1.rotation.z = 0.4; g.add(b1);
     const b2 = new THREE.Mesh(arc, P_MAT.galeB); b2.rotation.z = Math.PI + 0.4; b2.scale.setScalar(0.82); g.add(b2);
     const core = new THREE.Mesh(PROJ_GEO.core, P_MAT.galeC); core.scale.setScalar(0.72); g.add(core);
+  } else if (cfg.kind === 'super') {
+    // GPT ultimate: giant final orb
+    const core = new THREE.Mesh(PROJ_GEO.core, P_MAT.orbCore); core.scale.setScalar(2.7); g.add(core);
+    const shell = new THREE.Mesh(new THREE.IcosahedronGeometry(0.62, 1), P_MAT.orbGreen); g.add(shell);
+    const s1 = new THREE.Mesh(new THREE.TorusGeometry(0.86, 0.07, 8, 30), P_MAT.orbGold); s1.rotation.x = 1.05; g.add(s1);
+    const s2 = new THREE.Mesh(new THREE.TorusGeometry(0.72, 0.055, 8, 30), P_MAT.coral); s2.rotation.y = 1.0; g.add(s2);
+    const gem = new THREE.Mesh(new THREE.OctahedronGeometry(0.24, 0), P_MAT.coral); gem.position.x = 0.55; g.add(gem);
+  } else if (cfg.kind === 'shock') {
+    // Claude ultimate: ground shockwave crescent
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(0.5, 0.085, 8, 26, Math.PI * 1.15), P_MAT.orbGold); ring.rotation.x = Math.PI / 2; ring.rotation.z = -Math.PI * 0.575; g.add(ring);
+    const ring2 = new THREE.Mesh(new THREE.TorusGeometry(0.36, 0.06, 8, 24, Math.PI * 1.15), P_MAT.cream); ring2.rotation.x = Math.PI / 2; ring2.rotation.z = -Math.PI * 0.575; ring2.position.y = 0.12; g.add(ring2);
+    const blade = new THREE.Mesh(new THREE.ConeGeometry(0.26, 0.7, 5), P_MAT.gold); blade.rotation.z = -Math.PI / 2; blade.position.set(0.3, 0.12, 0); g.add(blade);
   } else {
     const core = new THREE.Mesh(PROJ_GEO.core, P_MAT.orbCore); core.scale.setScalar(1.25); g.add(core);
     const s1 = new THREE.Mesh(PROJ_GEO.torus, P_MAT.orbGreen); s1.rotation.x = 1.1; s1.scale.setScalar(1.12); g.add(s1);
@@ -3672,14 +3899,91 @@ function spawnProjectile(owner, cfg) {
     const gem = new THREE.Mesh(new THREE.OctahedronGeometry(0.12, 0), P_MAT.coral); gem.position.x = 0.28; gem.scale.setScalar(1.1); g.add(gem);
   }
   g.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = false; } });
-  const dir = owner.facing;
+  const dir = cfg.dir || owner.facing;
   const hitDef = { at: 0, dur: 0, dmg: cfg.dmg, base: cfg.base, growth: cfg.growth, angle: cfg.angle, dir: 'proj', face: dir, hitstop: cfg.hitstop, heavy: !!cfg.heavy, trauma: cfg.trauma || 0.2, fx: 'hit', x: 0, y: 0, w: 0, h: 0 };
-  const p = { mesh: g, x: owner.x + dir * 1.05, y: owner.y + 1.22, vx: dir * cfg.speed, vy: 0, life: cfg.life, r: cfg.radius, owner, color: owner.def.badgeColor, kind: cfg.kind, face: dir, spin: 0, trailT: 0, hit: hitDef, statKey: owner.attackKey || 'neutral', pierce: !!cfg.pierce, boomerang: !!cfg.boomerang, turnAt: cfg.turnAt || 0.5, returning: false, visited: new Set() };
+  const p = { mesh: g, x: owner.x + dir * (cfg.xOff ?? 1.05), y: owner.y + (cfg.yOff ?? 1.22), vx: dir * cfg.speed, vy: cfg.vy || 0, life: cfg.life, r: cfg.radius, owner, color: owner.def.badgeColor, kind: cfg.kind, face: dir, spin: 0, trailT: 0, hit: hitDef, statKey: owner.attackKey || 'neutral', pierce: !!cfg.pierce, boomerang: !!cfg.boomerang, turnAt: cfg.turnAt || 0.5, returning: false, visited: new Set() };
   g.position.set(p.x, p.y, 0.12); g.rotation.y = dir === 1 ? 0 : Math.PI;
   scene.add(g); projectiles.push(p);
   sfx.cast();
   fx.spawnRing(owner.x + dir * 1.05, owner.y + 1.22, owner.def.color, 1.25, 0.24, 0, 0.65);
   return p;
+}
+
+/* ============================================================
+   Ultimate hazards: DeepSeek's trench and delayed bolts
+   ============================================================ */
+const vortexes = [];
+const pendingFx = [];
+function clearVortexes() { for (const v of vortexes) scene.remove(v.mesh); vortexes.length = 0; }
+function spawnVortex(owner, x, y, cfg) {
+  const g = new THREE.Group();
+  const ringGeo = new THREE.TorusGeometry(0.62, 0.07, 8, 30);
+  const r1 = new THREE.Mesh(ringGeo, P_MAT.pulseA); r1.rotation.x = Math.PI / 2; r1.position.y = 0.35; g.add(r1);
+  const r2 = new THREE.Mesh(ringGeo, P_MAT.pulseC); r2.rotation.x = Math.PI / 2; r2.position.y = 0.62; r2.scale.setScalar(0.72); g.add(r2);
+  const r3 = new THREE.Mesh(ringGeo, P_MAT.pulseB); r3.rotation.x = Math.PI / 2; r3.position.y = 0.12; r3.scale.setScalar(1.3); g.add(r3);
+  const core = new THREE.Mesh(PROJ_GEO.core, P_MAT.pulseA); core.position.y = 0.9; g.add(core);
+  g.traverse((o) => { if (o.isMesh) o.castShadow = true; });
+  g.position.set(x, y, 0.1); scene.add(g);
+  const vx = { mesh: g, rings: [r1, r2, r3], core, x, y, owner, life: cfg.life, maxLife: cfg.life, radius: cfg.radius, pull: cfg.pull, tickT: 0.05, cfg, spin: 0, color: owner.def.badgeColor };
+  vortexes.push(vx);
+  sfx.cast(); fx.spawnRing(x, y + 0.9, owner.def.color, 3.4, 0.4, 0, 0.8);
+  return vx;
+}
+function updateVortexes(dt) {
+  for (let i = vortexes.length - 1; i >= 0; i--) {
+    const vx = vortexes[i], cfg = vx.cfg, o = vx.owner;
+    vx.life -= dt; vx.spin += dt;
+    const k = clamp(vx.life / vx.maxLife, 0, 1), sc = 0.72 + Math.min(1, (1 - k) * 4) * 0.42;
+    vx.mesh.position.set(vx.x, vx.y, 0.1); vx.mesh.scale.set(sc, 1, sc);
+    vx.rings[0].rotation.z += dt * 7; vx.rings[1].rotation.z -= dt * 10; vx.rings[2].rotation.z += dt * 4;
+    vx.core.rotation.y += dt * 5; vx.core.rotation.x += dt * 3; vx.core.position.y = 0.9 + Math.sin(vx.spin * 6) * 0.1;
+    vx.mesh.visible = vx.life > 0.12 || Math.sin(vx.life * 80) > 0;
+    if (Math.random() < dt * 34) { const a = rand(0, TAU), r = rand(1.6, 2.9); fx.spawnStreak(vx.x + Math.cos(a) * r, 1.0 + Math.sin(a) * 0.5, a + Math.PI * 0.62, vx.color, rand(1.0, 1.8), 0.12, 0.22); }
+    const cx = vx.x, cy = vx.y + 1.0;
+    // drag rivals toward the trench
+    for (const f of activeFighters) {
+      if (f === o || f.eliminated || !f.active || f.state === 'dead' || f.state === 'respawn' || f.state === 'podium' || f.state === 'ledge') continue;
+      const dx = cx - f.x, dy = cy - (f.y + 0.95), dist = Math.hypot(dx, dy);
+      if (dist > vx.radius + 0.6 || Math.abs(dy) > 2.9 || dist < 0.05) continue;
+      const pullK = vx.pull * (1 - Math.min(1, dist / (vx.radius + 0.6)) * 0.3) * dt;
+      if (dist > 0.35) {
+        f.x += (dx / dist) * pullK;
+        if (!f.grounded) { f.y += (dy / dist) * pullK * 0.55; if (f.vy > 0) f.vy *= Math.exp(-2.5 * dt); }
+        if (f.state === 'idle' || f.state === 'air') { if (f.vx !== 0) f.vx *= Math.exp(-3 * dt); }
+        fx.spawnStreak(f.x, f.y + 1.0, Math.atan2(dy, dx), vx.color, 0.9, 0.09, 0.14);
+      }
+    }
+    // shred ticks
+    vx.tickT -= dt;
+    if (vx.tickT <= 0 && vx.life > 0.16) {
+      vx.tickT = 0.22;
+      const hitDef = { at: 0, dur: 0, dmg: cfg.dmg, base: cfg.base, growth: cfg.growth, angle: cfg.angle, dir: 'away', hitstop: 0.03, heavy: false, trauma: 0.16, fx: 'hit', sneak: false, spike: false, air: false };
+      for (const f of activeFighters) {
+        if (f === o || f.eliminated || !f.active || f.state === 'dead' || f.state === 'respawn' || f.state === 'podium' || f.state === 'ledge') continue;
+        if (Math.abs(f.x - cx) > 1.75 || Math.abs((f.y + 0.95) - cy) > 2.2) continue;
+        applyHit(o, f, hitDef, cx, { x: f.x, y: f.y + 1.05 }, 'ult');
+      }
+    }
+    if (vx.life <= 0) {
+      const bh = { at: 0, dur: 0, dmg: cfg.burstDmg, base: cfg.burstBase, growth: cfg.burstGrowth, angle: cfg.burstAngle, dir: 'away', hitstop: 0.11, heavy: true, trauma: 0.5, fx: 'slam', sneak: false, spike: false, air: false };
+      fx.spawnRing(cx, cy, 0x7fe9ee, 4.6, 0.44, 0, 0.9); fx.spawnRing(cx, cy, 0xfff3d8, 3.2, 0.36, 0.05, 0.85);
+      fx.spawnBurst(cx, cy, o.def.color, 18, { power: 1.35, size: 1.1, life: 0.95 });
+      fx.spawnDust(cx, Math.max(0.06, vx.y + 0.1), 10, { power: 1.8, size: 1.3, alpha: 0.8 });
+      sfx.thunder(); camState.trauma = Math.min(1, camState.trauma + 0.4);
+      for (const f of activeFighters) {
+        if (f === o || f.eliminated || !f.active || f.state === 'dead' || f.state === 'respawn' || f.state === 'podium') continue;
+        if (Math.abs(f.x - cx) > vx.radius + 0.4 || Math.abs((f.y + 0.95) - cy) > 3.0) continue;
+        applyHit(o, f, bh, cx, { x: f.x, y: f.y + 1.05 }, 'ult');
+      }
+      scene.remove(vx.mesh); vortexes.splice(i, 1);
+    }
+  }
+}
+function updatePendingFx(dt) {
+  for (let i = pendingFx.length - 1; i >= 0; i--) {
+    const p = pendingFx[i]; p.t -= dt;
+    if (p.t <= 0) { pendingFx.splice(i, 1); try { p.fn(); } catch (e) { /* ignore */ } }
+  }
 }
 
 /* ============================================================
@@ -3700,8 +4004,18 @@ function resolveHitboxes(f, act) {
       if (act.hitSet.has(key)) continue;
       if (Math.abs(cx - v.x) > h.w / 2 + HALF_W) continue;
       if (Math.abs(cy - (v.y + BODY_H / 2)) > h.h / 2 + BODY_H / 2) continue;
-      if (applyHit(f, v, h, f.x, null, act.key)) act.hitSet.add(key);
+      if (applyHit(f, v, h, f.x, null, act.key)) { act.hitSet.add(key); act.connected = true; }
     }
+  }
+}
+
+function addMeter(f, amount) {
+  if (f.eliminated || !f.active || !(amount > 0)) return;
+  const was = (f.meter || 0) >= ULT_MAX;
+  f.meter = Math.min(ULT_MAX, (f.meter || 0) + amount);
+  if (!was && f.meter >= ULT_MAX && state === 'playing') {
+    if (f === humanPlayer()) { spawnPopup(f.x, f.y + 2.35, 'ULTIMATE READY! · PRESS E', 'ult'); sfx.ultReady(); }
+    bumpHud(f); updateHUD();
   }
 }
 
@@ -3788,6 +4102,10 @@ function applyHit(attacker, victim, h, srcX, hitPos, statKey) {
   // Damage + percent-based knockback
   victim.damage = Math.min(999, victim.damage + dmg);
   attacker.dealt += dmg;
+  // Ultimate meter: dealing damage charges it faster than taking it. Ultimate hits do not recharge it.
+  const fromUlt = statKey === 'ult' || attacker.attackKey === 'ult' || !!(attacker.action && attacker.action.ult);
+  if (!fromUlt) addMeter(attacker, dmg * 0.17);
+  addMeter(victim, dmg * 0.1);
   const angle = h.angle * DEG;
   const grow = Math.pow(victim.damage / 100, 1.12) * 0.95; // global growth trim keeps stocks alive one hit longer
   const kb = (kbBase + kbGrowth * grow) / (victim.def.weight || 1);
@@ -3795,7 +4113,7 @@ function applyHit(attacker, victim, h, srcX, hitPos, statKey) {
   victim.vy = Math.sin(angle) * kb + (h.angle >= 80 ? 0.4 : 0);
   victim.grounded = null; victim.action = null; victim.shielding = false; victim.state = 'hitstun';
   victim.fastFall = false; victim.spinT = 0; victim.dropTimer = 0; victim.inAirDodge = false;
-  victim.jumpsLeft = 1; victim.airDodgeUsed = false; victim.shieldRegenDelay = 0.7;
+  victim.jumpsLeft = AIR_JUMPS; victim.airDodgeUsed = false; victim.shieldRegenDelay = 0.7; victim.ledgeCd = Math.max(victim.ledgeCd || 0, 0.3);
   victim.hitstun = clamp(kb * 0.033, 0.12, 1.3);
   victim.hitFlash = 1;
   if (spikeHit) { victim.spikeT = 0.95; victim.spikeBounces = 0; }
@@ -3887,7 +4205,7 @@ function applyHit(attacker, victim, h, srcX, hitPos, statKey) {
   }
   // Mistral — Updraft: once per airtime an aerial hit restores the double jump and lifts her
   if (adef.updraft && !attacker.grounded && h.air && !attacker.updraftUsed) {
-    attacker.updraftUsed = true; tp.updraft = (tp.updraft || 0) + 1; attacker.jumpsLeft = Math.max(attacker.jumpsLeft, 1); attacker.airDodgeUsed = false;
+    attacker.updraftUsed = true; tp.updraft = (tp.updraft || 0) + 1; attacker.jumpsLeft = Math.max(attacker.jumpsLeft, AIR_JUMPS); attacker.airDodgeUsed = false;
     attacker.vy = Math.max(attacker.vy, adef.updraft); attacker.fastFall = false;
     spawnPopup(attacker.x, attacker.y + 2.35, 'UPDRAFT!', 'info');
     fx.spawnRing(attacker.x, attacker.y + 0.4, 0xbfe0ff, 2.0, 0.3, 0, 0.82);
@@ -3915,6 +4233,7 @@ function updateFighter(f, dt) {
   const inp = f.inp, def = f.def;
   f.invuln = Math.max(0, f.invuln - dt);
   f.dropCd = Math.max(0, f.dropCd - dt);
+  if (f.ledgeCd > 0) f.ledgeCd = Math.max(0, f.ledgeCd - dt);
   if (f.comboShowT > 0) f.comboShowT = Math.max(0, f.comboShowT - dt);
   if (f.guardT > 0) f.guardT = Math.max(0, f.guardT - dt);
   if (f.pressureT > 0) { f.pressureT = Math.max(0, f.pressureT - dt); if (f.pressureT <= 0) { f.pressure = 0; f.pressureBy = -1; } }
@@ -3958,6 +4277,23 @@ function updateFighter(f, dt) {
       f.state = 'air'; f.grounded = null; f.vy = -1.4; f.invuln = Math.max(f.invuln, 1.8); f.jumpsLeft = 1; f.airDodgeUsed = false;
       fx.spawnDust(f.x, f.y - 0.05, 4, { dir: Math.PI / 2, power: 0.7, size: 0.8, alpha: 0.58 });
     }
+    return;
+  }
+
+  // Hanging on a main-stage ledge
+  if (f.state === 'ledge') {
+    f.ledgeT += dt; f.vx = 0; f.vy = 0; f.grounded = null;
+    f.x = f.ledgeSide * (MAIN.halfW + 0.34); f.y = LEDGE_Y + Math.sin(matchTime * 5 + f.animT) * 0.02;
+    const axis = (inp.right ? 1 : 0) - (inp.left ? 1 : 0);
+    if (inp.jumpBuf > 0) { inp.jumpBuf = 0; f.chainKey = ''; f.chainT = 0; doLedgeJump(f); return; }
+    if (f.ledgeT > 0.12 && inp.down) { inp.down = false; releaseLedge(f); return; }
+    if (f.ledgeT > 0.2 && axis === f.ledgeSide) { releaseLedge(f); return; }
+    if (inp.heavyBuf > 0) { inp.heavyBuf = 0; ledgeClimb(f, 'heavy'); return; }
+    if (inp.lightBuf > 0) { inp.lightBuf = 0; ledgeClimb(f, 'light'); return; }
+    if (inp.dodgeBuf > 0) { inp.dodgeBuf = 0; ledgeRoll(f); return; }
+    if (inp.shield) { ledgeRoll(f); return; }
+    if (axis === -f.ledgeSide || inp.up) { ledgeClimb(f, 'plain'); return; }
+    if (f.ledgeT > 3.2) ledgeClimb(f, 'plain');
     return;
   }
 
@@ -4030,7 +4366,33 @@ function updateFighter(f, dt) {
       act.projFired = true;
       spawnProjectile(f, move.projectile);
     }
+    if (move.onTick) move.onTick(f, act, dt);
     resolveHitboxes(f, act);
+    const afterActive = act.t >= move.activeEnd - 0.015;
+    const chain = f.chainT > 0 ? f.chainKey : '';
+    // Jump cancel: once the attack has connected, or its active frames are over, a jump leaves at once.
+    if ((afterActive || act.connected) && (inp.jumpBuf > 0 || chain === 'jump') && (f.grounded || f.jumpsLeft > 0)) {
+      inp.jumpBuf = 0; f.chainT = 0; f.chainKey = '';
+      const wasGrounded = !!f.grounded;
+      f.action = null; f.state = wasGrounded ? 'idle' : 'air';
+      if (act.connected) fx.spawnRing(f.x, f.y + 0.55, f.def.color, 1.3, 0.2, 0, 0.65);
+      if (wasGrounded) doJump(f, false); else doJump(f, true);
+      return;
+    }
+    // Recovery cancel: after the active frames, go straight into the next buffered input.
+    if (afterActive && !act.ult) {
+      const ultReady = (f.meter || 0) >= ULT_MAX && (inp.ultBuf > 0 || chain === 'ult');
+      let k = ultReady ? 'ult' : inp.heavyBuf > 0 ? 'heavy' : inp.lightBuf > 0 ? 'light' : inp.dodgeBuf > 0 ? 'dodge' : '';
+      if (!k && (chain === 'heavy' || chain === 'light' || chain === 'dodge')) k = chain;
+      if (k) {
+        inp.heavyBuf = 0; inp.lightBuf = 0; inp.dodgeBuf = 0; inp.ultBuf = 0; f.chainT = 0; f.chainKey = '';
+        f.action = null; f.state = f.grounded ? 'idle' : 'air';
+        if (k === 'ult') { if (startUlt(f)) return; }
+        else if (k === 'heavy') { startAttack(f, chooseHeavy(f).key); return; }
+        else if (k === 'light') { startAttack(f, chooseLight(f).key); return; }
+        else if (doDodge(f)) return;
+      }
+    }
     if (f.grounded) {
       const k = move.pose === 'dashSmash' ? 2.4 : 4.2;
       f.vx *= Math.exp(-k * dt); f.x += f.vx * dt;
@@ -4047,13 +4409,15 @@ function updateFighter(f, dt) {
       }
     } else {
       const axis = (inp.right ? 1 : 0) - (inp.left ? 1 : 0);
-      if (axis !== 0) f.vx += axis * def.airAccel * 0.42 * dt; else f.vx *= Math.exp(-0.8 * dt);
-      const plunge = move.pose === 'airDownHeavy' ? 1.85 : 1;
+      const hover = act.ult && act.t < move.activeEnd + 0.1; // ultimates hover in place while they cast
+      if (hover) { f.vx *= Math.exp(-2.2 * dt); f.vy = f.vy * Math.exp(-10 * dt); }
+      else if (axis !== 0) f.vx += axis * def.airAccel * 0.42 * dt; else f.vx *= Math.exp(-0.8 * dt);
+      const plunge = hover ? 0 : move.pose === 'airDownHeavy' ? 1.85 : 1;
       f.vy = Math.max(-def.maxFall * 1.3, f.vy - def.gravity * plunge * dt);
       const landed = moveAndCollide(f, dt);
       if (landed) { cancelAttackOnLand(f, landed, move); return; }
     }
-    if (act.t >= move.total) { f.action = null; f.state = f.grounded ? 'idle' : 'air'; }
+    if (act.t >= move.total) { f.action = null; f.state = f.grounded ? 'idle' : 'air'; f.chainT = 0; f.chainKey = ''; }
     return;
   }
   if (f.state === 'attack') f.state = f.grounded ? 'idle' : 'air';
@@ -4070,7 +4434,7 @@ function updateFighter(f, dt) {
       f.shieldHealth -= 2.2 * dt;
       if (f.shieldHealth <= 0) { breakShield(f); return; }
       if (inp.jumpBuf > 0) { f.state = 'idle'; f.shielding = false; f.shieldRegenDelay = 0.3; inp.jumpBuf = 0; doJump(f, false); return; }
-      if (inp.lightBuf > 0 || inp.heavyBuf > 0 || inp.dodgeBuf > 0) { f.state = 'idle'; f.shielding = false; f.shieldRegenDelay = 0.3; return; }
+      if (inp.lightBuf > 0 || inp.heavyBuf > 0 || inp.dodgeBuf > 0 || inp.ultBuf > 0) { f.state = 'idle'; f.shielding = false; f.shieldRegenDelay = 0.3; return; }
       if (!inp.shield) { f.state = 'idle'; f.shielding = false; f.shieldRegenDelay = 0.3; }
     }
     return;
@@ -4091,6 +4455,7 @@ function updateFighter(f, dt) {
   }
   // Attacks, dodge, shield
   if (f.state === 'idle' || f.state === 'air') {
+    if (inp.ultBuf > 0) { inp.ultBuf = 0; if (startUlt(f)) return; }
     if (inp.heavyBuf > 0) { inp.heavyBuf = 0; const ch = chooseHeavy(f); startAttack(f, ch.key); return; }
     if (inp.lightBuf > 0) { inp.lightBuf = 0; startAttack(f, chooseLight(f).key); return; }
     if (inp.dodgeBuf > 0) { inp.dodgeBuf = 0; if (doDodge(f)) return; }
@@ -4106,7 +4471,7 @@ function updateFighter(f, dt) {
     else f.vx = approach(f.vx, 0, 48 * dt);
     f.x += f.vx * dt;
     const p = f.grounded;
-    if (Math.abs(f.x - p.x) > p.halfW + 0.12) { f.grounded = null; f.state = 'air'; f.vy = 0; f.jumpsLeft = 1; f.airDodgeUsed = false; }
+    if (Math.abs(f.x - p.x) > p.halfW + 0.12) { f.grounded = null; f.state = 'air'; f.vy = 0; f.jumpsLeft = AIR_JUMPS; f.airDodgeUsed = false; }
     else { f.y = p.y; f.vy = 0; }
   } else {
     f.state = 'air';
@@ -4125,7 +4490,7 @@ function updateFighter(f, dt) {
     const landed = moveAndCollide(f, dt);
     if (landed) {
       if (!trySpikeBounce(f, landed, impactVy)) { onLand(f, landed, hard); f.state = 'idle'; f.spikeT = 0; }
-    }
+    } else if (f.state === 'air') tryGrabLedge(f);
   }
 }
 
@@ -4135,6 +4500,8 @@ function decayBuffers(f, dt) {
   if (i.lightBuf > 0) i.lightBuf = Math.max(0, i.lightBuf - dt);
   if (i.heavyBuf > 0) i.heavyBuf = Math.max(0, i.heavyBuf - dt);
   if (i.dodgeBuf > 0) i.dodgeBuf = Math.max(0, i.dodgeBuf - dt);
+  if (i.ultBuf > 0) i.ultBuf = Math.max(0, i.ultBuf - dt);
+  if (f.chainT > 0 && f.state !== 'attack') { f.chainT = Math.max(0, f.chainT - dt); if (f.chainT <= 0) f.chainKey = ''; }
 }
 
 function updateProjectiles(dt) {
@@ -4161,6 +4528,15 @@ function updateProjectiles(dt) {
     } else if (p.kind === 'boomerang') {
       ch[0].rotation.z += dt * 9; ch[1].rotation.z -= dt * 7; ch[2].rotation.x += dt * 8;
       p.mesh.scale.setScalar(1 + Math.sin(p.spin * 28) * 0.05);
+    } else if (p.kind === 'super') {
+      ch[0].rotation.y += dt * 1.2; ch[0].rotation.x += dt * 0.8;
+      ch[1].rotation.z += dt * 2.2; ch[1].rotation.x -= dt * 1.4;
+      if (ch[2]) ch[2].rotation.z -= dt * 3.0; if (ch[3]) ch[3].rotation.y += dt * 6;
+      p.mesh.scale.setScalar(1 + Math.sin(p.spin * 10) * 0.06);
+    } else if (p.kind === 'shock') {
+      ch[0].rotation.z += dt * 7; if (ch[1]) ch[1].rotation.z -= dt * 9;
+      p.mesh.scale.setScalar(1 + Math.sin(p.spin * 26) * 0.08);
+      if (Math.random() < dt * 36) fx.spawnDust(p.x, Math.max(0.05, p.y - 0.42), 1, { power: 0.5, size: 0.7, alpha: 0.45 });
     } else {
       ch[0].rotation.y += dt * 3.2; ch[0].rotation.x += dt * 2.1;
       if (ch[1]) ch[1].rotation.z += dt * 5; if (ch[2]) ch[2].rotation.x += dt * 4; if (ch[3]) ch[3].rotation.y += dt * 7;
@@ -4169,8 +4545,9 @@ function updateProjectiles(dt) {
     p.trailT -= dt;
     if (p.trailT <= 0) {
       p.trailT = 0.035;
-      const tl = p.kind === 'pulse' ? 2.3 : p.kind === 'wave' ? 1.9 : p.kind === 'boomerang' ? 1.6 : 1.3;
-      fx.spawnStreak(p.x - clamp(p.vx * 0.022, -0.5, 0.5), p.y, Math.atan2(p.vy, p.vx), p.owner.def.badgeColor, tl, p.kind === 'wave' ? 0.18 : 0.14, 0.2);
+      const tl = p.kind === 'pulse' ? 2.3 : p.kind === 'wave' ? 1.9 : p.kind === 'boomerang' ? 1.6 : p.kind === 'super' ? 2.9 : p.kind === 'shock' ? 1.5 : 1.3;
+      const tw = p.kind === 'wave' ? 0.18 : p.kind === 'super' ? 0.3 : p.kind === 'shock' ? 0.16 : 0.14;
+      fx.spawnStreak(p.x - clamp(p.vx * 0.022, -0.5, 0.5), p.y, Math.atan2(p.vy, p.vx), p.owner.def.badgeColor, tl, tw, 0.2);
     }
     let dead = false;
     for (const v of activeFighters) {
@@ -4203,6 +4580,7 @@ function koFighter(f) {
   const kx = clamp(f.x, BLAST.left + 1.5, BLAST.right - 1.5), ky = clamp(f.y + 1.0, 1.2, BLAST.top - 2.2);
   fx.spawnKO(kx, ky, f.def);
   sfx.ko(); flashScreen();
+  slowmoT = Math.max(slowmoT, f.stocks <= 0 ? 0.55 : 0.3); // dramatic slow motion, longer on a final stock
   camState.trauma = Math.min(1, camState.trauma + 0.85);
   hitstop = Math.max(hitstop, 0.07);
   spawnPopup(kx, clamp(ky + 1.2, 1.5, 15), 'K.O.!', 'ko');
@@ -4210,7 +4588,7 @@ function koFighter(f) {
   if (killer && killer !== f && killer.stocks > 0) { killer.kos += 1; killer.koBy = killer.koBy || {}; const kk = f.lastHitKey || '?'; killer.koBy[kk] = (killer.koBy[kk] || 0) + 1; }
   f.action = null; f.vx = 0; f.vy = 0; f.hitstun = 0; f.stunT = 0; f.shielding = false; f.trailT = 0; f.spinT = 0; f.state = 'dead';
   f.combo = 0; f.comboShowT = 0; f.spikeT = 0; f.spikeBounces = 0; f.attackKey = ''; f.guardT = 0; f.pressure = 0; f.pressureT = 0; f.updraftUsed = false;
-  f.grounded = null; f.jumpsLeft = 1; f.airDodgeUsed = false; f.inFast = false; f.fastFall = false; f.celebrate = false;
+  f.grounded = null; f.jumpsLeft = AIR_JUMPS; f.airDodgeUsed = false; f.inFast = false; f.fastFall = false; f.celebrate = false; f.ledgeT = 0; f.ledgeCd = 0;
   f.parts.halo.visible = false; f.parts.shield.visible = false; f.parts.invuln.visible = false;
   f.respawnHomeX = clamp(f.x * 0.22, -4.2, 4.2);
   if (f.stocks <= 0) {
@@ -4226,8 +4604,8 @@ function respawnFighter(f) {
   f.damage = 0; f.invuln = 2.5; f.action = null; f.hitstun = 0; f.stunT = 0; f.shielding = false; f.shieldHealth = 100; f.shieldRegenDelay = 0;
   f.fastFall = false; f.grounded = null; f.spinT = 0; f.dropTimer = 0; f.inAirDodge = false; f.celebrate = false; f.hitFlash = 0;
   f.spikeT = 0; f.spikeBounces = 0; f.comboShowT = 0; f.shieldStart = -99; f.attackKey = ''; f.guardT = 0; f.updraftUsed = false;
-  f.jumpsLeft = 1; f.airDodgeUsed = false; f.root.visible = true;
-  const inp = f.inp; inp.left = inp.right = inp.up = inp.down = inp.shield = false; inp.jumpBuf = inp.lightBuf = inp.heavyBuf = inp.dodgeBuf = 0;
+  f.jumpsLeft = AIR_JUMPS; f.airDodgeUsed = false; f.root.visible = true; f.ledgeT = 0; f.ledgeCd = 0; f.chainKey = ''; f.chainT = 0;
+  const inp = f.inp; inp.left = inp.right = inp.up = inp.down = inp.shield = false; inp.jumpBuf = inp.lightBuf = inp.heavyBuf = inp.dodgeBuf = inp.ultBuf = 0;
   f.brain = makeBrain();
   f.parts.halo.visible = true; f.parts.shield.visible = false;
   sfx.respawn();
@@ -4263,7 +4641,7 @@ function updateBot(f, dt) {
   b.thinkT -= dt; b.shieldCd = Math.max(0, b.shieldCd - dt); b.dodgeCd = Math.max(0, b.dodgeCd - dt);
   b.projCd = Math.max(0, b.projCd - dt); b.atkCd = Math.max(0, b.atkCd - dt); b.smashCd = Math.max(0, b.smashCd - dt);
   b.boostCd = Math.max(0, b.boostCd - dt); b.hopCd = Math.max(0, b.hopCd - dt);
-  b.sneakCd = Math.max(0, b.sneakCd - dt); b.meteorCd = Math.max(0, b.meteorCd - dt);
+  b.sneakCd = Math.max(0, b.sneakCd - dt); b.meteorCd = Math.max(0, b.meteorCd - dt); b.ultCd = Math.max(0, b.ultCd - dt);
   if (b.shieldT > 0) b.shieldT -= dt;
   b.jumpDelay -= dt;
   if (f.state === 'dead' || f.state === 'respawn' || f.state === 'hitstun' || f.state === 'stun' || f.state === 'dodge') return;
@@ -4278,7 +4656,25 @@ function updateBot(f, dt) {
   let dx = target.x - f.x, dy = target.y - f.y, adx = Math.abs(dx), dirT = dx >= 0 ? 1 : -1;
   const tOverStage = !target.grounded && (Math.abs(target.x) > MAIN.halfW - 0.2 || target.y < -0.25);
 
-  /* ---- 1. Off-stage recovery: drift in, double jump, up-smash boost, air dodge ---- */
+  /* ---- 0. Hanging on the ledge: leap back in, climb, roll or getup attack ---- */
+  if (f.state === 'ledge') {
+    f.facing = -f.ledgeSide;
+    if (f.ledgeT > 0.24) {
+      if (!b.ledgePlan) {
+        const r = Math.random(), near = Math.abs(target.x - f.ledgeSide * MAIN.halfW) < 3.2 && target.y < 1.2 && target.state !== 'hitstun';
+        if (near) b.ledgePlan = r < 0.42 ? 'attack' : r < 0.7 ? 'roll' : 'jump';
+        else b.ledgePlan = r < 0.6 ? 'jump' : r < 0.82 ? 'climb' : 'roll';
+      }
+      const plan = b.ledgePlan; b.ledgePlan = null;
+      if (plan === 'jump') inp.jumpBuf = 0.16;
+      else if (plan === 'roll') inp.shield = true;
+      else if (plan === 'attack') inp.lightBuf = 0.15;
+      else inp.up = true;
+    }
+    return;
+  }
+
+  /* ---- 1. Off-stage recovery: drift in, air jumps, up-smash boost, air dodge, ledge grab ---- */
   const offstage = !f.grounded && (Math.abs(f.x) > MAIN.halfW - 0.45 || f.y < -0.05);
   if (offstage) {
     if (f.state === 'attack') {
@@ -4312,7 +4708,39 @@ function updateBot(f, dt) {
     return;
   }
 
-  if (f.state === 'attack') return;
+  if (f.state === 'attack') {
+    // Hit-confirm follow-up: after a clean hit, chain into a jump or another attack (the same cancels humans get).
+    const a = f.action;
+    if (a && a.connected && !a.follow && !a.ult) {
+      a.follow = true;
+      const tgt = activeFighters.find((v) => v !== f && v.lastHitBy === f.index && v.state === 'hitstun');
+      const p = f.diffKey === 'unhinged' ? 0.82 : f.diffKey === 'pro' ? 0.62 : 0.3;
+      if (tgt && Math.random() < p) {
+        const dxT = tgt.x - f.x, adxT = Math.abs(dxT), dyT = tgt.y - f.y;
+        if (adxT < 3.8 && Math.abs(dyT) < 3.4) {
+          if (!f.grounded) {
+            if (f.jumpsLeft > 0 && dyT > 0.3 && Math.random() < 0.62) inp.jumpBuf = 0.15;
+            else { if (dyT > 0.75) inp.up = true; else if (dyT < -0.75) inp.down = true; else botHold(inp, dxT >= 0 ? 1 : -1); inp.lightBuf = 0.15; }
+          } else if (tgt.damage >= 84 && adxT < def.smashReach + 0.4 && b.smashCd <= 0.3 && Math.random() < 0.55) {
+            botHold(inp, dxT >= 0 ? 1 : -1); if (dyT > 0.7) inp.up = true; inp.heavyBuf = 0.17; b.smashCd = rand(0.5, 0.9);
+          } else { botHold(inp, dxT >= 0 ? 1 : -1); inp.lightBuf = 0.15; }
+        }
+      }
+    }
+    return;
+  }
+
+  /* ---- 1b. Ultimate: spend a full meter when a rival is in range for this fighter's move ---- */
+  if (f.meter >= ULT_MAX && b.ultCd <= 0 && (f.state === 'idle' || (f.state === 'air' && !offstage))) {
+    const um = MOVES[id].ult, rng = um.botRange || 3.2, hgt = um.botHeight || 2.2;
+    const edgeSafe = !um.botEdge || Math.abs(f.x + dirT * um.botEdge) < 8.4;
+    if (adx < rng && adx > (um.botMin || 0) && Math.abs(dy) < hgt && edgeSafe) {
+      if (Math.random() < (f.diffKey === 'casual' ? 0.5 : f.diffKey === 'pro' ? 0.82 : 0.96)) {
+        f.facing = dirT; startUlt(f); b.ultCd = rand(2.2, 3.2); b.atkCd = Math.max(b.atkCd, 0.4); return;
+      }
+      b.ultCd = 0.25;
+    }
+  }
 
   /* ---- 2. React to incoming attacks and projectiles: shield or dodge ---- */
   let incoming = false, threatDir = 0;
@@ -4643,6 +5071,7 @@ function buildResultsPanel(winner, ranked) {
   if (tprocs.pressure > 0) extra.push(`<span>Pressure hits <b>${tprocs.pressure}</b></span>`);
   if (tprocs.updraft > 0) extra.push(`<span>Updrafts <b>${tprocs.updraft}</b></span>`);
   if (tprocs.zap > 0) extra.push(`<span>Zaps <b>${tprocs.zap}</b></span>`);
+  if (winner.ults > 0) extra.push(`<span>Ultimates <b>${winner.ults}</b></span>`);
   const extraHtml = `<div class="res-extras">${extra.join('')}</div>`;
   $('#results-body').innerHTML = `<div class="res-copy" style="--fc:${def.css};--fc-ink:${def.cssInk};--fc-soft:${def.cssSoft}">
     <span class="eyebrow"><i></i>${isCpu ? 'CPU BATTLE COMPLETE' : 'MATCH COMPLETE'} · ${DIFFS[setup.diff].label.toUpperCase()}</span>
@@ -4681,7 +5110,7 @@ function showResults(winner) {
     f.root.visible = true; f.root.scale.setScalar(f === winner ? 1.09 : 0.98);
     f.parts.shield.visible = false; f.parts.halo.visible = false; f.parts.invuln.visible = false;
     const inp = f.inp; inp.left = inp.right = inp.up = inp.down = inp.shield = false;
-    inp.jumpBuf = inp.lightBuf = inp.heavyBuf = inp.dodgeBuf = 0;
+    inp.jumpBuf = inp.lightBuf = inp.heavyBuf = inp.dodgeBuf = inp.ultBuf = 0; f.chainKey = ''; f.chainT = 0; f.ledgeT = 0;
   });
   // keep unranked (inactive) fighters hidden
   fighters.forEach((f) => { if (!ranked.includes(f)) { f.root.visible = false; f.active = false; f.eliminated = true; } });
@@ -4784,6 +5213,8 @@ function stepPlaying(dt) {
   for (const f of activeFighters) if (f.isBot) updateBot(f, dt);
   for (const f of activeFighters) { updateFighter(f, dt); decayBuffers(f, dt); }
   updateProjectiles(dt);
+  updateVortexes(dt);
+  updatePendingFx(dt);
   for (const f of activeFighters) checkBlast(f);
   const alive = activeFighters.filter((f) => !f.eliminated && f.stocks > 0);
   if (alive.length <= 1) triggerGameOver(alive[0] || null);
@@ -4799,7 +5230,11 @@ function frame(now) {
 
   if (state === 'playing') {
     if (hitstop > 0) hitstop = Math.max(0, hitstop - rawDt);
-    else stepPlaying(Math.min(rawDt, 0.034) * debugTimeScale);
+    else {
+      let sc = debugTimeScale;
+      if (slowmoT > 0) { slowmoT = Math.max(0, slowmoT - rawDt); sc *= 0.3; }
+      stepPlaying(Math.min(rawDt, 0.034) * sc);
+    }
   } else if (state === 'countdown') {
     updateCountdown(rawDt);
   } else if (state === 'gameover') {
@@ -4815,13 +5250,14 @@ function frame(now) {
     }
   }
 
+  const slowScale = state === 'playing' && slowmoT > 0 ? 0.3 : 1;
   if (state !== 'paused') {
-    fx.update(rawDt * (state === 'playing' ? debugTimeScale : 1));
+    fx.update(rawDt * (state === 'playing' ? debugTimeScale * slowScale : 1));
     updateAmbient(rawDt);
   }
   updateMenuMarkers();
 
-  const animDt = state === 'paused' ? 0 : rawDt * (state === 'playing' ? debugTimeScale : 1);
+  const animDt = state === 'paused' ? 0 : rawDt * (state === 'playing' ? debugTimeScale * slowScale : 1);
   if (state === 'menu' || state === 'countdown' || state === 'playing' || state === 'gameover' || state === 'results') {
     const list = state === 'menu' ? fighters : activeFighters;
     for (const f of list) animateFighter(f, animDt, sceneTime);
@@ -4850,12 +5286,12 @@ window.__rumble = {
     return {
       state, setup: { ...setup }, audio: sfx.ctx ? sfx.ctx.state : 'none', muted: sfx.muted,
       winner: winnerFighter ? winnerFighter.def.id : null,
-      countdownT: +countdownT.toFixed(2), gameoverT: +gameoverT.toFixed(2), resultsT: +resultsT.toFixed(2), hitstop: +hitstop.toFixed(3), matchTime: +matchTime.toFixed(2),
+      countdownT: +countdownT.toFixed(2), gameoverT: +gameoverT.toFixed(2), resultsT: +resultsT.toFixed(2), hitstop: +hitstop.toFixed(3), matchTime: +matchTime.toFixed(2), slowmo: +slowmoT.toFixed(2), vortexes: vortexes.length,
       camera: { x: +camState.x.toFixed(2), y: +camState.y.toFixed(2), z: +camState.z.toFixed(2) },
       projectiles: projectiles.length,
       comboChip: (() => { const c = $('#combo'); return c ? { show: c.classList.contains('show'), text: c.textContent } : null; })(),
       markers: { ring: menuRing.visible, cone: menuMarker.visible, mx: +menuMarker.position.x.toFixed(2), my: +menuMarker.position.y.toFixed(2) },
-      fighters: activeFighters.map((f) => ({ index: f.index, id: f.def.id, name: f.def.name, x: +f.x.toFixed(2), y: +f.y.toFixed(2), vx: +f.vx.toFixed(2), vy: +f.vy.toFixed(2), damage: Math.round(f.damage), stocks: f.stocks, state: f.state, action: f.action ? f.action.key : '', attackT: f.action ? +f.action.t.toFixed(2) : 0, grounded: !!f.grounded, isBot: f.isBot, facing: f.facing, jumpsLeft: f.jumpsLeft, kos: f.kos, dealt: Math.round(f.dealt), placement: f.placement, eliminated: f.eliminated, invuln: +f.invuln.toFixed(2), traitProcs: { ...(f.traitProcs || {}) }, combo: f.combo || 0, bestCombo: f.bestCombo || 0, sneaks: f.sneaks || 0, spikes: f.spikes || 0, parries: f.parries || 0, spikeT: +(f.spikeT || 0).toFixed(2), shieldHealth: Math.round(f.shieldHealth), pressure: f.pressure || 0, zapCount: f.zapCount || 0, moveUses: { ...(f.moveUses || {}) }, moveHits: { ...(f.moveHits || {}) }, moveDmg: { ...(f.moveDmg || {}) } })),
+      fighters: activeFighters.map((f) => ({ index: f.index, id: f.def.id, name: f.def.name, x: +f.x.toFixed(2), y: +f.y.toFixed(2), vx: +f.vx.toFixed(2), vy: +f.vy.toFixed(2), damage: Math.round(f.damage), stocks: f.stocks, state: f.state, action: f.action ? f.action.key : '', attackT: f.action ? +f.action.t.toFixed(2) : 0, grounded: !!f.grounded, isBot: f.isBot, facing: f.facing, jumpsLeft: f.jumpsLeft, meter: Math.round(f.meter || 0), ults: f.ults || 0, kos: f.kos, dealt: Math.round(f.dealt), placement: f.placement, eliminated: f.eliminated, invuln: +f.invuln.toFixed(2), traitProcs: { ...(f.traitProcs || {}) }, combo: f.combo || 0, bestCombo: f.bestCombo || 0, sneaks: f.sneaks || 0, spikes: f.spikes || 0, parries: f.parries || 0, spikeT: +(f.spikeT || 0).toFixed(2), shieldHealth: Math.round(f.shieldHealth), pressure: f.pressure || 0, zapCount: f.zapCount || 0, moveUses: { ...(f.moveUses || {}) }, moveHits: { ...(f.moveHits || {}) }, moveDmg: { ...(f.moveDmg || {}) } })),
     };
   },
   debug: {
@@ -4864,12 +5300,14 @@ window.__rumble = {
     skipCountdown() { if (state === 'countdown') countdownT = 0.5; },
     setDamage(id, pct) { const f = fighters.find((v) => v.def.id === id) || fighters[Number(id)]; if (f) { f.damage = Math.max(0, pct); updateHUD(); } },
     setGuard(id, sec) { const f = fighters.find((v) => v.def.id === id) || fighters[Number(id)]; if (f) f.guardT = Math.max(0, Number(sec) || 0); },
+    setMeter(id, pct) { const f = fighters.find((v) => v.def.id === id) || fighters[Number(id)]; if (f) { f.meter = clamp(Number(pct) || 0, 0, ULT_MAX); updateHUD(); } },
+    ult(id, facing) { const f = fighters.find((v) => v.def.id === id) || fighters[Number(id)]; if (!f) return false; if (facing === 1 || facing === -1) f.facing = facing; if ((f.meter || 0) < ULT_MAX) f.meter = ULT_MAX; return startUlt(f); },
     forceKO(id) { const f = fighters.find((v) => v.def.id === id) || fighters[Number(id)]; if (f && f.active && !f.eliminated && f.state !== 'dead') koFighter(f); },
     hold(code, down) { if (down) keys.add(code); else keys.delete(code); },
     advance(sec) {
       const h = 1 / 60; let t = Math.min(Number(sec) || 0, 600);
       while (t > 1e-6) {
-        if (state === 'playing') { if (hitstop > 0) hitstop = Math.max(0, hitstop - h); else stepPlaying(h); }
+        if (state === 'playing') { if (hitstop > 0) hitstop = Math.max(0, hitstop - h); else { if (slowmoT > 0) slowmoT = Math.max(0, slowmoT - h); stepPlaying(h); } }
         else if (state === 'countdown') updateCountdown(h);
         else if (state === 'gameover') { gameoverT -= h; if (gameoverT <= 0) showResults(winnerFighter); }
         else break;
@@ -4909,7 +5347,7 @@ window.__rumble = {
         }
         return {
           finished: state !== 'playing', state, winner: winnerFighter ? winnerFighter.def.id : null, time: +matchTime.toFixed(1),
-          fighters: activeFighters.map((f) => ({ id: f.def.id, stocks: f.stocks, kos: f.kos, falls: f.falls, dealt: Math.round(f.dealt), bestCombo: f.bestCombo, sneaks: f.sneaks, spikes: f.spikes, parries: f.parries, traitProcs: { ...(f.traitProcs || {}) }, moveUses: { ...f.moveUses }, moveHits: { ...f.moveHits }, moveDmg: { ...f.moveDmg }, koBy: { ...f.koBy } })),
+          fighters: activeFighters.map((f) => ({ id: f.def.id, stocks: f.stocks, kos: f.kos, falls: f.falls, dealt: Math.round(f.dealt), ults: f.ults || 0, bestCombo: f.bestCombo, sneaks: f.sneaks, spikes: f.spikes, parries: f.parries, traitProcs: { ...(f.traitProcs || {}) }, moveUses: { ...f.moveUses }, moveHits: { ...f.moveHits }, moveDmg: { ...f.moveDmg }, koBy: { ...f.koBy } })),
         };
       } finally { simQuiet = false; sfx.muted = prevMuted; Object.assign(setup, prevSetup); }
     },
@@ -4918,7 +5356,7 @@ window.__rumble = {
     tick(sec = 1 / 60) {
       let t = Math.min(Number(sec) || 1 / 60, 30); const h = 1 / 60;
       while (t > 1e-6) {
-        if (state === 'playing') { if (hitstop > 0) hitstop = Math.max(0, hitstop - h); else stepPlaying(h); }
+        if (state === 'playing') { if (hitstop > 0) hitstop = Math.max(0, hitstop - h); else { if (slowmoT > 0) slowmoT = Math.max(0, slowmoT - h); stepPlaying(h); } }
         else if (state === 'countdown') updateCountdown(h);
         else if (state === 'gameover') { gameoverT -= h; if (gameoverT <= 0) showResults(winnerFighter); }
         else if (state === 'results') { resultsT += h; updateConfetti(h, sceneTime); }
@@ -4938,7 +5376,7 @@ window.__rumble = {
     dummy(id, on = true) {
       const f = fighters.find((v) => v.def.id === id) || fighters[Number(id)]; if (!f) return;
       f.isBot = !on;
-      const inp = f.inp; inp.left = inp.right = inp.up = inp.down = inp.shield = false; inp.jumpBuf = inp.lightBuf = inp.heavyBuf = inp.dodgeBuf = 0;
+      const inp = f.inp; inp.left = inp.right = inp.up = inp.down = inp.shield = false; inp.jumpBuf = inp.lightBuf = inp.heavyBuf = inp.dodgeBuf = inp.ultBuf = 0;
     },
     strike(id, key = 'light', facing) {
       const f = fighters.find((v) => v.def.id === id) || fighters[Number(id)]; if (!f) return false;
