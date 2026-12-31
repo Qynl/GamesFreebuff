@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="theme-color" content="#08111f" />
+    <meta
+      name="description"
+      content="Midtown Manhattan, built house by house from real NYC Open Data footprints. Walk the streets, open any door and step straight inside, under a live day-night cycle and changing New York weather."
+    />
+    <title>AFTER RAIN — Midtown, New York, walk in through any door</title>
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' fill='%2308111f'/%3E%3Cpath d='M12 54V26h8v8h8V14h10v20h6v-8h8v28z' fill='%23ffb15a'/%3E%3C/svg%3E" />
+  </head>
+  <body>
+    <main id="app">
+      <canvas
+        id="scene"
+        tabindex="0"
+        aria-label="Interactive 3D view of Midtown Manhattan at street level. Walk with W A S D or the arrow keys, drag to look around, hold Shift to run. Walk up to any street door to open it, or click it or press E, then keep walking straight inside. Press Escape to step back out to the street or close settings."
+      ></canvas>
+      <div id="ui" class="nyc-ui"></div>
+      <div id="sr-status" class="sr-only" role="status" aria-live="polite"></div>
+      <noscript>This scene needs JavaScript and WebGL to show Midtown Manhattan.</noscript>
+    </main>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
