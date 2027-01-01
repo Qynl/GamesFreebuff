@@ -1,0 +1,178 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, user-scalable=no" />
+    <meta name="theme-color" content="#060912" />
+    <meta name="description" content="AFTER HOURS is a first-person 3D stealth heist inside Northgate Mall after closing time. Explore six shops, dodge night guards and CCTV, use lights, shutters, vents, lockers and the fire alarm, steal three Star Drops and escape through P2 Parking." />
+    <title>AFTER HOURS — Mall heist after closing time</title>
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23060912'/%3E%3Cpath d='M32 10l7 13 14 2-10 10 2.5 14L32 42.5 18.5 49 21 35 11 25l14-2z' fill='%23f2c879'/%3E%3C/svg%3E" />
+    <script type="module" crossorigin src="./assets/index-Mt5tjC3s.js"></script>
+    <link rel="stylesheet" crossorigin href="./assets/index-BFGpRHXN.css">
+  </head>
+  <body>
+    <main id="app">
+      <canvas id="scene" aria-label="First-person 3D view of Northgate Mall at night. Move with W A S D, look with the mouse, press E to interact, F to throw, C to crouch and Shift to run. Press Escape to pause."></canvas>
+
+      <div id="boot">
+        <div class="boot-inner">
+          <span class="boot-kicker">NORTHGATE MALL · 00:42</span>
+          <b class="boot-title">AFTER HOURS</b>
+          <div class="boot-bar"><i></i></div>
+          <small id="boot-status">Opening the mall…</small>
+        </div>
+      </div>
+
+      <div id="fatal" hidden>
+        <b>Northgate could not open.</b>
+        <span id="fatal-text">This game needs WebGL 2. Try a current Chrome, Edge, Firefox or Safari with hardware acceleration on.</span>
+        <button type="button" onclick="location.reload()">Try again</button>
+      </div>
+
+      <!-- ============ TITLE ============ -->
+      <section id="title" class="overlay title-overlay" aria-labelledby="game-title">
+        <div class="title-left">
+          <a class="backlink" href="../">← QYNL GAMES</a>
+          <span class="kicker">NORTHGATE MALL · 00:42 · DOORS SEALED</span>
+          <h1 id="game-title">After <em>Hours</em></h1>
+          <p class="tagline">The mall is closed. The guards are not. Slip through six shops, lift three <b>Star Drops</b> and vanish through the parking garage — without being seen.</p>
+          <div class="cta-row">
+            <button id="btn-start" type="button" class="btn primary">Enter the mall <span aria-hidden="true">→</span></button>
+            <button id="btn-howto-title" type="button" class="btn ghost">How to play</button>
+          </div>
+          <div class="title-meta">
+            <span id="title-best" hidden></span>
+            <span class="only-desktop">WASD · mouse look · E use · F throw · C crouch · Shift run</span>
+            <span class="only-touch">Left stick to move · drag to look · USE / THROW / CROUCH / RUN</span>
+          </div>
+        </div>
+        <div class="title-facts" aria-hidden="true">
+          <div><b>05</b><span>NIGHT GUARDS</span></div>
+          <div><b>06</b><span>CCTV CAMERAS</span></div>
+          <div><b>06</b><span>SHOPS TO EXPLORE</span></div>
+        </div>
+      </section>
+
+      <!-- ============ HUD ============ -->
+      <div id="hud" aria-hidden="true">
+        <div class="hud-tl">
+          <div class="brandline"><span>NORTHGATE MALL</span><b>AFTER HOURS</b></div>
+          <div class="obj-card">
+            <span class="obj-k">OBJECTIVE</span>
+            <b id="objective-text">Step into the mall</b>
+            <div class="obj-meta">
+              <div id="loot-pips" aria-label="Star Drops collected"><i class="pip"></i><i class="pip"></i><i class="pip"></i></div>
+              <span id="objective-dist"></span>
+            </div>
+          </div>
+        </div>
+
+        <div class="hud-tr">
+          <div class="chip timer-chip"><span>TIME</span><b id="timer-val">00:00</b></div>
+          <div id="alert-chip" class="chip alert-chip undetected"><i></i><span id="alert-text">UNDETECTED</span></div>
+          <button id="btn-pause" class="icon-btn" type="button" aria-label="Pause game" title="Pause (Esc)">❚❚</button>
+          <button id="btn-mute" class="icon-btn" type="button" aria-label="Mute sound" title="Sound (M)">♪</button>
+        </div>
+
+        <div id="reticle" aria-hidden="true">
+          <i id="reticle-dot"></i>
+          <svg id="detect-ring" viewBox="0 0 44 44"><circle cx="22" cy="22" r="18" class="ring-bg" /><circle id="detect-arc" cx="22" cy="22" r="18" class="ring-fg" /></svg>
+        </div>
+
+        <button id="prompt" type="button" tabindex="-1"><kbd id="prompt-key">E</kbd><span id="prompt-text"></span></button>
+        <div id="area-banner"><span id="area-kicker"></span><b id="area-name"></b></div>
+        <div id="toast" role="status" aria-live="polite"></div>
+
+        <div id="ammo-chip"><i></i><b id="ammo-count">0</b><span>THROWABLES</span></div>
+
+        <div id="minimap-wrap">
+          <div id="minimap-head"><span>FLOOR PLAN</span><b id="minimap-label">LEVEL 0</b></div>
+          <canvas id="minimap" width="360" height="360"></canvas>
+        </div>
+
+        <div id="hints" class="only-desktop">
+          <span><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> move</span>
+          <span><kbd>Shift</kbd> run</span>
+          <span><kbd>C</kbd> crouch</span>
+          <span><kbd>E</kbd> use</span>
+          <span><kbd>F</kbd> throw</span>
+          <span><kbd>Esc</kbd> pause</span>
+        </div>
+
+        <div id="mobile" aria-hidden="true">
+          <div id="joystick"><i id="joy-knob"></i></div>
+          <div class="m-buttons">
+            <button id="m-run" type="button" class="m-btn small"><b>RUN</b><small>hold</small></button>
+            <button id="m-crouch" type="button" class="m-btn small"><b>CROUCH</b><small>toggle</small></button>
+            <button id="m-throw" type="button" class="m-btn"><b>THROW</b><small>F</small></button>
+            <button id="m-use" type="button" class="m-btn use"><b>USE</b><small>E</small></button>
+          </div>
+        </div>
+      </div>
+
+      <div id="hide-veil" aria-hidden="true"></div>
+      <div id="flash" aria-hidden="true"></div>
+
+      <!-- ============ HOW TO PLAY ============ -->
+      <section id="howto" class="overlay modal-overlay" aria-labelledby="howto-title">
+        <div class="modal-card howto-card">
+          <button id="btn-howto-close" class="close-x" type="button" aria-label="Close">×</button>
+          <span class="kicker">HEIST BRIEFING</span>
+          <h2 id="howto-title">How to get away</h2>
+          <div class="howto-grid">
+            <div><b>01 · The loot</b><p>Take three Star Drops: <em>Aurora handheld</em> at VOLT, the <em>Golden Robot</em> at PLAYHOUSE and <em>Reel Seven</em> in the Lumière projection booth. The gold beacon and floor plan always point to the next one.</p></div>
+            <div><b>02 · The guards</b><p>Five night guards patrol and six cameras sweep. Amber means someone is checking. Red means run. Stay out of flashlight fans, crouch to shrink your outline, and switch off shop lights to make it darker.</p></div>
+            <div><b>03 · The tricks</b><p>Use shutters, hinged doors, vending machines, the fire alarm, lockers and vents. Pick up cans and balls, then throw them to make noise or stun a guard. Glass shatters loudly, so plan for it.</p></div>
+            <div><b>04 · The way out</b><p>With all three drops, reach the getaway van in P2 Parking at the back-right of the mall. Ride the escalators to the Sky Deck for the cinema and the CCTV room. The elevator in P2 links both floors.</p></div>
+          </div>
+          <div class="howto-controls">
+            <div>
+              <span class="ctl-h">Keyboard + mouse</span>
+              <p><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> move · <kbd>Mouse</kbd> look · <kbd>Shift</kbd> run · <kbd>C</kbd> crouch · <kbd>E</kbd> use · <kbd>F</kbd> throw · <kbd>M</kbd> mute · <kbd>Esc</kbd> pause</p>
+            </div>
+            <div>
+              <span class="ctl-h">Touch</span>
+              <p><kbd>Left stick</kbd> move · drag anywhere to look · <kbd>USE</kbd> interact · <kbd>THROW</kbd> throw · <kbd>CROUCH</kbd> toggle · hold <kbd>RUN</kbd> to sprint. You can also tap the prompt.</p>
+            </div>
+          </div>
+          <button id="btn-howto-done" type="button" class="btn primary">Got it</button>
+        </div>
+      </section>
+
+      <!-- ============ PAUSE ============ -->
+      <section id="pause" class="overlay modal-overlay" aria-labelledby="pause-title">
+        <div class="modal-card pause-card">
+          <span class="kicker">HEIST ON HOLD</span>
+          <h2 id="pause-title">Paused</h2>
+          <p class="modal-copy">The guards will wait. So will the cameras. Take your time.</p>
+          <div class="pause-actions">
+            <button id="btn-resume" type="button" class="btn primary">Resume heist</button>
+            <button id="btn-restart-pause" type="button" class="btn ghost">Restart heist</button>
+            <button id="btn-howto-pause" type="button" class="btn ghost">How to play</button>
+            <button id="btn-title" type="button" class="btn ghost">Back to title</button>
+          </div>
+          <div class="pause-foot">
+            <button id="btn-mute-pause" type="button" class="mini-btn">Sound: on</button>
+            <span>Best time: <b id="pause-best">—</b></span>
+          </div>
+        </div>
+      </section>
+
+      <!-- ============ RESULT ============ -->
+      <section id="result" class="overlay modal-overlay" aria-labelledby="result-title">
+        <div class="modal-card result-card">
+          <span class="kicker" id="result-kicker">HEIST REPORT</span>
+          <h2 id="result-title">Clean getaway</h2>
+          <p class="modal-copy" id="result-copy"></p>
+          <div class="result-stats" id="result-stats"></div>
+          <div class="pause-actions">
+            <button id="btn-retry" type="button" class="btn primary">Try again</button>
+            <button id="btn-title-result" type="button" class="btn ghost">Back to title</button>
+          </div>
+          <div class="pause-foot"><a class="mini-link" href="../">← Back to all games</a><span>QYNL GAMES</span></div>
+        </div>
+      </section>
+    </main>
+    <noscript>AFTER HOURS needs JavaScript and WebGL 2 to open the mall.</noscript>
+  </body>
+</html>

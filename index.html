@@ -4,10 +4,10 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="theme-color" content="#07090d" />
-    <title>QYNL Games — four browser games, no installs</title>
+    <title>QYNL Games — five browser games, no installs</title>
     <meta
       name="description"
-      content="QYNL Games is a small browser arcade. Play RIVALS, a fan-made arena FPS, THE BACKROOMS, a chunk-generated Level 0 descent, AFTER RAIN, a fan-made Midtown Manhattan open world where you can open any door and walk inside, and AI MODEL RUMBLE, a sunlit 3D platform fighter starring rival AI models. No downloads, no accounts."
+      content="QYNL Games is a small browser arcade. Play RIVALS, a fan-made arena FPS, THE BACKROOMS, a chunk-generated Level 0 descent, AFTER RAIN, a fan-made Midtown Manhattan open world where you can open any door and walk inside, AI MODEL RUMBLE, a sunlit 3D platform fighter starring rival AI models, and AFTER HOURS, a first-person 3D stealth heist inside a shopping mall after closing time. No downloads, no accounts."
     />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -257,6 +257,12 @@
       }
       .game {
         grid-column: span 2;
+      }
+      .game:nth-child(4) {
+        grid-column: 2 / span 2;
+      }
+      .game:nth-child(5) {
+        grid-column: 4 / span 2;
       }
       .game {
         display: flex;
@@ -523,6 +529,9 @@
         .game:nth-child(9) {
           grid-column: auto / span 2;
         }
+        .game:nth-child(5) {
+          grid-column: 2 / span 2;
+        }
         .game:nth-child(9) {
           grid-column: 2 / span 2;
         }
@@ -606,7 +615,7 @@
     </style>
   </head>
   <body>
-    <!-- QYNL Games hub. RIVALS lives at /rivals/, THE BACKROOMS at /backrooms/, AFTER RAIN at /after-rain/, AI MODEL RUMBLE at /ai-model-rumble/. -->
+    <!-- QYNL Games hub. RIVALS lives at /rivals/, THE BACKROOMS at /backrooms/, AFTER RAIN at /after-rain/, AI MODEL RUMBLE at /ai-model-rumble/, AFTER HOURS at /mall/. -->
     <div class="bg" aria-hidden="true">
       <img src="./rivals/art/home-bg.jpg" alt="" />
       <i></i>
@@ -625,7 +634,7 @@
         <section class="intro" aria-labelledby="hub-title">
           <div class="copy">
             <span class="kicker"><i></i>QYNL GAMES · THE LIBRARY</span>
-            <h1 id="hub-title">Four worlds.<br /><em>One tab.</em></h1>
+            <h1 id="hub-title">Five worlds.<br /><em>One tab.</em></h1>
             <p class="lede">
               Hand-built browser games. No downloads, no accounts. Pick a world and it runs in the tab.
             </p>
@@ -636,7 +645,7 @@
             </div>
           </div>
           <div class="stats" aria-label="Library facts">
-            <div><b>04</b><span>GAMES</span></div>
+            <div><b>05</b><span>GAMES</span></div>
             <div><b>0</b><span>INSTALLS</span></div>
             <div><b>100%</b><span>IN BROWSER</span></div>
           </div>
@@ -645,7 +654,7 @@
         <section class="library" id="library" aria-labelledby="library-title">
           <div class="library-head">
             <h2 id="library-title">The library</h2>
-            <span>4 PLAYABLE · MORE SOON</span>
+            <span>5 PLAYABLE · MORE SOON</span>
           </div>
 
           <div class="grid">
@@ -755,6 +764,33 @@
                   <li>SPECTATE</li>
                 </ul>
                 <span class="play">ENTER THE COURT <i>→</i></span>
+              </div>
+            </a>
+
+            <a class="game" href="./mall/" aria-label="Play AFTER HOURS — Mall heist">
+              <div class="game-art">
+                <img
+                  src="./mall/card.jpg"
+                  alt="The atrium of Northgate Mall at night, with glowing VOLT and PLAYHOUSE signs, a glass skylight, polished marble floor and the AFTER HOURS title"
+                />
+                <span class="live"><i></i>LIVE</span>
+                <span class="season">NORTHGATE MALL · 00:42 · DOORS SEALED</span>
+              </div>
+              <div class="game-body">
+                <span class="game-kicker">FIRST-PERSON 3D STEALTH HEIST · SOLO</span>
+                <h3>AFTER HOURS</h3>
+                <p>
+                  Northgate Mall is closed and the night guards are on patrol. Slip through six glowing shops, lift
+                  three Star Drops, kill the lights, hide in lockers and vents, and slip out through P2 Parking
+                  without being seen.
+                </p>
+                <ul class="tags">
+                  <li>3D</li>
+                  <li>STEALTH</li>
+                  <li>FIRST-PERSON</li>
+                  <li>HEIST</li>
+                </ul>
+                <span class="play">ENTER THE MALL <i>→</i></span>
               </div>
             </a>
           </div>
