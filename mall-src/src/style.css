@@ -153,6 +153,7 @@ body.touch-mode .only-touch { display: inline-flex !important; }
 /* ---------- HUD ---------- */
 #hud { position: fixed; inset: 0; z-index: 30; pointer-events: none; opacity: 0; visibility: hidden; transition: opacity 0.35s ease, visibility 0.35s ease; }
 body.state-playing #hud { opacity: 1; visibility: visible; }
+body.state-result #hud, body.state-paused #hud { opacity: 0; visibility: hidden; transition-duration: 0.15s; }
 #hud button, #prompt { pointer-events: auto; }
 .hud-tl { position: absolute; top: max(var(--hud-pad), env(safe-area-inset-top)); left: max(var(--hud-pad), env(safe-area-inset-left)); display: flex; flex-direction: column; gap: 10px; max-width: min(360px, 52vw); }
 .brandline { display: flex; flex-direction: column; gap: 2px; text-shadow: 0 2px 12px rgba(0, 0, 0, 0.8); }

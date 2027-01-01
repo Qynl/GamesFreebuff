@@ -89,6 +89,7 @@ export function createHud(world) {
     resultKicker: $('result-kicker'), resultTitle: $('result-title'), resultCopy: $('result-copy'), resultStats: $('result-stats'),
     hint: document.getElementById('hints'),
   };
+  el.resultCard = el.result.querySelector('.modal-card');
   const ctx2d = el.minimap.getContext('2d');
   const maps = { 0: drawBaseMap(0), 1: drawBaseMap(1) };
   let toastTimer = 0, bannerTimer = 0, lastPrompt = '', lastAlert = '', lastObjective = '', lastDist = '', lastTime = '', lastAmmo = -1, lastMapLevel = -1;
@@ -169,7 +170,10 @@ export function createHud(world) {
   function showResult({ won, time, drops, caughtBy, reason, best }) {
     setState('result');
     setPrompt(false, '', '');
-    el.result.className = 'modal-card result-card';
+    clearTimeout(toastTimer); el.toast.className = '';
+    clearTimeout(bannerTimer); el.banner.classList.remove('show');
+    // Reset the inner card only: the section keeps its overlay classes so it can open and close.
+    if (el.resultCard) el.resultCard.className = 'modal-card result-card';
     if (won) {
       el.resultKicker.textContent = 'HEIST REPORT · CLEAN GETAWAY';
       el.resultKicker.className = 'kicker calm';
@@ -188,7 +192,7 @@ export function createHud(world) {
     el.resultStats.innerHTML = won
       ? `<span><b>${timeStr}</b>time</span><span><b>${drops}/3</b>star drops</span><span><b>${best ? timeStr : '—'}</b>best</span>`
       : `<span><b>${timeStr}</b>time</span><span><b>${drops}/3</b>star drops</span>`;
-    el.result.classList.add('open');
+    el.result.className = 'overlay modal-overlay open';
     setTimeout(() => { const b = $('btn-retry'); if (b) b.focus({ preventScroll: true }); }, 60);
   }
 
