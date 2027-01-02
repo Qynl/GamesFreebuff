@@ -6,7 +6,7 @@ function stalledSign(ctx, zone, tex, w, h, x, y, z, ry, power = 1.45) {
   return ctx.addSign(zone, tex, w, h, x, y, z, ry, { power });
 }
 
-function buildStall(ctx, cx, def) {
+function buildStall(ctx, cx, def, key) {
   const { MAT, box, rbox, plane, solid, std, glowMat, zones } = ctx;
   const w = 4.3, zFront = 21.45, zBack = 23.36, h = 2.95;
   const wallCol = std(def.wall, { roughness: 0.75 });
@@ -21,7 +21,11 @@ function buildStall(ctx, cx, def) {
   rbox(1.2, 0.5, 0.5, 0.05, MAT.steelDark, cx - 1.0, 1.35, zBack - 0.42, { cast: true });
   rbox(0.8, 0.62, 0.48, 0.05, std('#e8e2d8', { roughness: 0.4 }), cx + 1.05, 1.4, zBack - 0.42, { cast: true });
   box(0.5, 0.3, 0.04, glowMat('food', def.accent, 2.0), cx + 1.05, 1.45, zBack - 0.67, { cast: false });
-  for (let i = 0; i < 3; i++) rbox(0.24, 0.2, 0.24, 0.04, std(def.accent, { roughness: 0.5 }), cx - 0.5 + i * 0.32, 1.18, zFront + 0.28, { cast: false });
+  const counterG = new THREE.Group();
+  ctx.root.add(counterG);
+  for (let i = 0; i < 3; i++) rbox(0.24, 0.2, 0.24, 0.04, std(def.accent, { roughness: 0.5 }), cx - 0.5 + i * 0.32, 1.18, zFront + 0.28, { cast: false, parent: counterG });
+  rbox(0.28, 0.22, 0.24, 0.03, MAT.darkMetal, cx + 0.74, 1.2, zFront + 0.28, { cast: false, parent: counterG });
+  ctx.addLootSpot({ id: 'stall' + key, zone: 'food', verb: 'Rob', label: `the ${def.name} counter`, x: cx, z: zFront - 0.32, r: 2.0, generous: true, value: def.loot, count: 4, hide: [counterG], sound: 'cash' });
   // lights under the canopy and menu boards at the back
   box(w - 0.5, 0.05, 0.12, glowMat('food', '#ffe1b0', 2.2), cx, h - 0.02, zFront + 0.55, { cast: false });
   const mOn = new THREE.Color(1.35, 1.35, 1.35), mOff = new THREE.Color(0.05, 0.05, 0.05);
@@ -60,16 +64,16 @@ export function buildFoodCourt(ctx) {
 
   // stalls
   const stallDefs = [
-    { name: 'SLICE SOCIETY', sub: 'WOOD-FIRED PIZZA', color: '#ff8a4c', accent: '#ffcf66', wall: '#3a1712', counter: '#7a2c1f', family: 'display', italic: false, weight: 800, menuTitle: 'SLICE SOCIETY', items: [['Margherita slice', '$4.50'], ['Truffle mushroom', '$6.00'], ['Pepperoni classic', '$5.00'], ['Garlic knots (6)', '$4.00']] },
-    { name: 'NOODLE BAR', sub: 'RAMEN · DUMPLINGS · TEA', color: '#ff6fb5', accent: '#ffd7ec', wall: '#2a1026', counter: '#6a2354', family: 'ui', italic: true, weight: 800, menuTitle: 'NOODLE BAR', items: [['Tonkotsu ramen', '$13.00'], ['Spicy miso ramen', '$13.50'], ['Pork dumplings (8)', '$8.00'], ['Jasmine iced tea', '$3.50']] },
-    { name: 'TACO LOCO', sub: 'STREET TACOS · BURRITOS', color: '#c4f24a', accent: '#fff09a', wall: '#1b2a14', counter: '#3f5d1f', family: 'display', italic: true, weight: 900, menuTitle: 'TACO LOCO', items: [['Carne asada taco', '$4.00'], ['Al pastor taco', '$4.00'], ['Loaded burrito', '$11.00'], ['Street corn', '$5.00']] },
-    { name: 'BREW & BLOOM', sub: 'COFFEE · PASTRY · FLOWERS', color: '#ffcf8a', accent: '#ff9f5a', wall: '#2c1c12', counter: '#5a3a25', family: 'display', italic: false, weight: 700, menuTitle: 'BREW & BLOOM', items: [['Midnight espresso', '$3.50'], ['Oat latte', '$5.00'], ['Almond croissant', '$4.50'], ['Cold brew', '$4.75']] },
-    { name: 'SWEET SWIRL', sub: 'GELATO · SHAKES · WAFFLES', color: '#ff9bd5', accent: '#8feaff', wall: '#241633', counter: '#5a3277', family: 'display', italic: true, weight: 900, menuTitle: 'SWEET SWIRL', items: [['Pistachio gelato', '$4.50'], ['Strawberry swirl', '$4.50'], ['Salted caramel shake', '$6.50'], ['Belgian waffle', '$7.00']] },
+    { name: 'SLICE SOCIETY', sub: 'WOOD-FIRED PIZZA', color: '#ff8a4c', accent: '#ffcf66', wall: '#3a1712', counter: '#7a2c1f', family: 'display', italic: false, weight: 800, loot: 340, menuTitle: 'SLICE SOCIETY', items: [['Margherita slice', '$4.50'], ['Truffle mushroom', '$6.00'], ['Pepperoni classic', '$5.00'], ['Garlic knots (6)', '$4.00']] },
+    { name: 'NOODLE BAR', sub: 'RAMEN · DUMPLINGS · TEA', color: '#ff6fb5', accent: '#ffd7ec', wall: '#2a1026', counter: '#6a2354', family: 'ui', italic: true, weight: 800, loot: 390, menuTitle: 'NOODLE BAR', items: [['Tonkotsu ramen', '$13.00'], ['Spicy miso ramen', '$13.50'], ['Pork dumplings (8)', '$8.00'], ['Jasmine iced tea', '$3.50']] },
+    { name: 'TACO LOCO', sub: 'STREET TACOS · BURRITOS', color: '#c4f24a', accent: '#fff09a', wall: '#1b2a14', counter: '#3f5d1f', family: 'display', italic: true, weight: 900, loot: 320, menuTitle: 'TACO LOCO', items: [['Carne asada taco', '$4.00'], ['Al pastor taco', '$4.00'], ['Loaded burrito', '$11.00'], ['Street corn', '$5.00']] },
+    { name: 'BREW & BLOOM', sub: 'COFFEE · PASTRY · FLOWERS', color: '#ffcf8a', accent: '#ff9f5a', wall: '#2c1c12', counter: '#5a3a25', family: 'display', italic: false, weight: 700, loot: 360, menuTitle: 'BREW & BLOOM', items: [['Midnight espresso', '$3.50'], ['Oat latte', '$5.00'], ['Almond croissant', '$4.50'], ['Cold brew', '$4.75']] },
+    { name: 'SWEET SWIRL', sub: 'GELATO · SHAKES · WAFFLES', color: '#ff9bd5', accent: '#8feaff', wall: '#241633', counter: '#5a3277', family: 'display', italic: true, weight: 900, loot: 410, menuTitle: 'SWEET SWIRL', items: [['Pistachio gelato', '$4.50'], ['Strawberry swirl', '$4.50'], ['Salted caramel shake', '$6.50'], ['Belgian waffle', '$7.00']] },
   ];
   [-27.3, -22.35, -17.4, -12.45, -7.5].forEach((cx, i) => {
     const d = stallDefs[i];
     d.tex = signTexture({ text: d.name, sub: d.sub, w: 1024, h: 190, size: 96, family: d.family, weight: d.weight, italic: d.italic, color: d.color, glowColor: d.accent, subColor: '#f6ebdd', subSize: 28, glowSize: 0.85 });
-    buildStall(ctx, cx, d);
+    buildStall(ctx, cx, d, i);
   });
 
   // big window to the night city (right of the stalls)
@@ -140,13 +144,15 @@ export function buildParking(ctx) {
   addSign('parking', signTexture({ text: 'EXIT · P2', w: 512, h: 120, size: 76, family: 'ui', weight: 800, color: '#8dffc0', glowColor: '#19d67a' }), 2.4, 0.56, 19.0, 3.62, 23.26, Math.PI, { power: 1.35 });
   for (const lx of [17.5, 20.5]) cyl(0.09, 0.09, 0.04, 12, ctx.basicMat('#ffe2a8', 1.8), lx, 1.15, 23.31, { rx: Math.PI / 2, cast: false });
 
-  // crates
-  for (const [cx, cz, cy, cw] of [[18.6, 20.9, 0.4, 0.8], [18.55, 21.78, 0.45, 0.9]]) {
-    rbox(cw, cw * 0.95, cw * 0.95, 0.03, MAT.woodDark, cx, cy - 0.01, cz, { cast: true });
-    box(cw * 0.86, 0.05, cw * 0.12, MAT.woodLight, cx, cy + cw * 0.44, cz, { cast: false });
-    solid(cx - cw / 2, cx + cw / 2, cz - cw * 0.48, cz + cw * 0.48, { y0: 0, y1: cw * 0.95, sight: false, tag: 'crate' });
-  }
+  // crates (the second crate holds a delivery worth taking)
+  const crates = [[18.6, 20.9, 0.4, 0.8], [18.55, 21.78, 0.45, 0.9]].map(([cx, cz, cy, cw]) => {
+    const body = rbox(cw, cw * 0.95, cw * 0.95, 0.03, MAT.woodDark, cx, cy - 0.01, cz, { cast: true });
+    const slat = box(cw * 0.86, 0.05, cw * 0.12, MAT.woodLight, cx, cy + cw * 0.44, cz, { cast: false });
+    const col = solid(cx - cw / 2, cx + cw / 2, cz - cw * 0.48, cz + cw * 0.48, { y0: 0, y1: cw * 0.95, sight: false, tag: 'crate' });
+    return { body, slat, col };
+  });
   ctx.addPickup({ id: 'parkingCan', type: 'can', x: 18.5, y: 1.0, z: 20.9, level: 0, color: '#ffd166' });
+  ctx.addLootSpot({ id: 'parkingCrate', zone: 'parking', verb: 'Take', label: 'the delivery crate', x: 19.15, z: 21.35, r: 1.55, generous: true, value: 240, count: 2, hide: [crates[1].body, crates[1].slat], colliders: [crates[1].col] });
 
   // getaway van, rear cargo doors open toward the mall (facing north)
   const vx = 27.9, vz = 21.1, bodyMat = std('#2b3344', { roughness: 0.3, metalness: 0.72, env: 1.05 });

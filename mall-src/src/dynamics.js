@@ -15,6 +15,7 @@ export function installDynamics(ctx) {
   ctx.hideSpots = [];
   ctx.vending = [];
   ctx.monitors = [];
+  ctx.lootSpots = [];
 
   const shutterTex = shutterTexture();
 
@@ -261,6 +262,21 @@ export function installDynamics(ctx) {
     const b = { id, kind, x, z, y0, y1, radius, level, group, broken: false, shardColor };
     ctx.breakables.push(b);
     return b;
+  };
+
+  /* ---------------- stealable goods: shelves, racks, tills, displays, counters ---------------- */
+  ctx.addLootSpot = ({
+    id, label, verb = 'Steal', zone = '', level = 0, x, z, ix = null, iz = null, r = 2.0, generous = false,
+    value = 100, count = 1, uses = 1, ammo = 0, hide = [], colliders = [], effect = null, sound = 'loot', noiseR = 1.9, available = null,
+  }) => {
+    const n = Math.max(1, count | 0), u = Math.max(1, uses | 0);
+    const spot = {
+      id, label, verb, zone, level, x: ix ?? x, z: iz ?? z, vx: x, vz: z, r, generous, value, count: n, ammo,
+      uses: u, usesLeft: u, hide: hide.filter(Boolean), colliders: colliders.filter(Boolean), effect, sound, noiseR, available,
+      looted: false, totalValue: value * u, totalCount: n * u,
+    };
+    ctx.lootSpots.push(spot);
+    return spot;
   };
 
   /* ---------------- fire alarm ---------------- */

@@ -211,6 +211,7 @@ export function buildMall({ scene, renderer, envMap, quality }) {
   const { zones, doors, doorGroups, shutters, autoDoors, drops, pickups, breakables, hideSpots, screens, alarm } = ctx;
 
   const camColors = { cyan: new THREE.Color(0.28, 0.85, 1.3), red: new THREE.Color(1.9, 0.2, 0.28), off: new THREE.Color(0.04, 0.02, 0.02) };
+  let actors = null; // patrolling guards, so the market auto door also opens for them
 
   function update(dt, t, player) {
     // doors
@@ -229,7 +230,14 @@ export function buildMall({ scene, renderer, envMap, quality }) {
     }
     // automatic sliding doors
     for (const ad of autoDoors) {
-      const near = player && player.level === ad.level && Math.hypot(player.x - ad.mid, player.z - (ad.z + 0.7)) < 2.8;
+      let near = player && player.level === ad.level && Math.hypot(player.x - ad.mid, player.z - (ad.z + 0.7)) < 2.8;
+      if (!near && actors) {
+        for (const a of actors) {
+          if (a.level !== ad.level || a.stunT > 0) continue;
+          if (a.state !== 'respond' && a.state !== 'chase' && a.state !== 'investigate' && a.state !== 'search') continue;
+          if (Math.hypot(a.x - ad.mid, a.z - (ad.z + 0.7)) < 2.8) { near = true; break; }
+        }
+      }
       if (near) ad.hold = 0.8; else ad.hold = Math.max(0, ad.hold - dt);
       const target = ad.hold > 0 ? 1 : 0;
       ad.openT = clamp(ad.openT + Math.sign(target - ad.openT) * Math.min(Math.abs(target - ad.openT), dt / 0.6), 0, 1);
@@ -343,6 +351,11 @@ export function buildMall({ scene, renderer, envMap, quality }) {
     for (const d of drops) { d.collected = false; d.group.visible = true; }
     for (const p of pickups) { p.taken = false; p.group.visible = true; }
     for (const b of breakables) { b.broken = false; b.group.visible = true; }
+    for (const s of ctx.lootSpots) {
+      s.looted = false; s.usesLeft = s.uses;
+      for (const h of s.hide) h.visible = true;
+      for (const c of s.colliders) c.enabled = null;
+    }
     for (const id of Object.keys(zones)) ctx.setZonePower(id, true);
     alarm.active = false; alarm.cooldown = 0; alarm.light.intensity = 0;
     for (const c of cams) { c.online = true; c.alert = false; c.hitTimer = 0; c.alertTimer = 0; c.detect = 0; }
@@ -353,6 +366,7 @@ export function buildMall({ scene, renderer, envMap, quality }) {
     ...ctx,
     shell, escalators, elevator, syncElevator, cams, alarm,
     update, updateFeeds, resetDynamic,
+    setActors(list) { actors = list; },
     monitorCount: ctx.monitors.length,
   };
 }

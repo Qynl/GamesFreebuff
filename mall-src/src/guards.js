@@ -11,7 +11,7 @@ const ROUTES = [
 ];
 
 const VISION = { range: 10.6, half: 0.64, close: 1.45, eye: 1.58 };
-const SPEED = { patrol: 1.28, suspicious: 1.05, investigate: 1.85, chase: 3.42, search: 1.2, return: 1.55 };
+const SPEED = { patrol: 1.28, suspicious: 1.05, investigate: 1.85, respond: 2.35, chase: 3.42, search: 1.2, return: 1.55 };
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 const angDiff = (a, b) => { let d = (a - b) % (Math.PI * 2); if (d > Math.PI) d -= Math.PI * 2; if (d < -Math.PI) d += Math.PI * 2; return d; };
 
@@ -180,7 +180,7 @@ export function createGuards({ world, scene }) {
     return hasLOS(g, player.x, player.z, chest);
   }
 
-  const STATE_BADGE = { suspicious: 'suspicious', investigate: 'investigate', search: 'search', chase: 'chase' };
+  const STATE_BADGE = { suspicious: 'suspicious', investigate: 'investigate', respond: 'investigate', search: 'search', chase: 'chase' };
   function showBadge(g) {
     const key = STATE_BADGE[g.state];
     if (!key) { g.mesh.badge.visible = false; return; }
@@ -190,14 +190,57 @@ export function createGuards({ world, scene }) {
     g.mesh.badge.scale.set(s, s, 1);
   }
 
-  function alertBackup(source, x, z, t) {
+  /* Radio dispatch (GTA-style): send free guards to a reported spot. They do not know where the
+     suspect is now. They only chase after they personally see the suspect. */
+  function dispatch(x, z, level, opts = {}) {
+    const count = opts.count ?? 1, delay = opts.delay ?? 0.85, maxDist = opts.maxDist ?? 70;
+    const picked = [];
+    const cands = list
+      .filter((g) => g.level === level && g.stunT <= 0 && g.state !== 'chase' && g.state !== 'stunned' && g.state !== 'respond' && g.state !== 'suspicious')
+      .map((g) => ({ g, d: Math.hypot(g.x - x, g.z - z) }))
+      .filter((o) => o.d <= maxDist)
+      .sort((a, b) => a.d - b.d);
+    for (const { g } of cands) {
+      if (picked.length >= count) break;
+      if ((g.state === 'investigate' || g.state === 'search') && g.investigate && Math.hypot(g.investigate.x - x, g.investigate.z - z) < 2.6) continue;
+      g.state = 'respond';
+      g.investigate = { x: x + (picked.length ? 1.25 : 0), z: z + (picked.length ? 0.9 : 0) };
+      g.waitT = delay + picked.length * 0.3; g.invT = 0; g.searchT = 0; g.stuckT = 0; g.lostT = 0;
+      g.detect = Math.max(g.detect, 0.22); g.scanBase = g.yaw; g.fromCamera = true; g.announced = false; g.lastSeen = null;
+      picked.push(g);
+    }
+    return picked;
+  }
+
+  /* A camera still watching the suspect keeps the responding guards' target fresh. */
+  function dispatchUpdate(x, z, level, opts = {}) {
+    let retasked = 0;
+    for (const g of list) {
+      if (g.level !== level || g.stunT > 0 || !g.fromCamera) continue;
+      if (g.state !== 'respond' && !(g.state === 'search' && g.searchT > 0)) continue;
+      if (g.state === 'chase' || g.state === 'suspicious') continue;
+      if (Math.hypot(g.x - x, g.z - z) <= 1.4 && g.state === 'respond') { g.investigate = { x, z }; continue; }
+      if (retasked >= 2) break;
+      g.state = 'respond'; g.investigate = { x: x + (retasked ? 1.25 : 0), z: z + (retasked ? 0.9 : 0) };
+      g.detect = Math.max(g.detect, 0.22); g.scanBase = g.yaw; g.stuckT = 0; g.searchT = 0; g.announced = false;
+      if (g.waitT > 0.4) g.waitT = 0.4;
+      retasked++;
+    }
+    if (!retasked) return dispatch(x, z, level, { count: 1, delay: opts.delay ?? 0.5 });
+    return [];
+  }
+
+  function alertBackup(source, x, z) {
     for (const o of list) {
-      if (o === source || o.stunT > 0 || o.state === 'chase') continue;
+      if (o === source || o.stunT > 0 || o.state === 'chase' || o.state === 'respond' || o.state === 'suspicious') continue;
       if (o.level !== source.level) continue;
-      if (Math.hypot(o.x - source.x, o.z - source.z) < 16) {
-        o.state = 'investigate'; o.investigate = { x, z }; o.invT = 0; o.waitT = 0; o.detect = Math.max(o.detect, 0.4); o.scanBase = o.yaw;
+      if (Math.hypot(o.x - source.x, o.z - source.z) < 18) {
+        o.state = 'respond'; o.investigate = { x: x + 1.3, z: z + 0.8 }; o.waitT = 0.7; o.invT = 0; o.searchT = 0; o.stuckT = 0;
+        o.detect = Math.max(o.detect, 0.3); o.scanBase = o.yaw; o.fromCamera = false; o.announced = false; o.lastSeen = null;
+        return [o];
       }
     }
+    return [];
   }
 
   function tryStun(x, y, z, level) {
@@ -205,7 +248,7 @@ export function createGuards({ world, scene }) {
       if (g.level !== level || g.stunT > 0) continue;
       const d = Math.hypot(g.x - x, g.z - z);
       if (d < 0.78 && y > g.y + 0.15 && y < g.y + 2.05) {
-        g.stunT = 5.5; g.state = 'stunned'; g.detect = 0; g.lastSeen = null; g.investigate = null; g.mesh.badge.visible = false;
+        g.stunT = 5.5; g.state = 'stunned'; g.detect = 0; g.lastSeen = null; g.investigate = null; g.fromCamera = false; g.mesh.badge.visible = false;
         return g;
       }
     }
@@ -217,7 +260,7 @@ export function createGuards({ world, scene }) {
     for (const g of list) {
       g.x = g.points[0].x; g.z = g.points[0].z; g.y = g.level * B; g.wp = g.points.length > 1 ? 1 : 0;
       g.state = 'patrol'; g.detect = 0; g.waitT = 0.8 + g.idx * 0.35; g.lastSeen = null; g.investigate = null; g.invT = 0;
-      g.lostT = 0; g.stunT = 0; g.searchT = 0; g.stuckT = 0; g.cooldown = 0; g.yaw = ROUTES[g.idx].startYaw; g.scanBase = g.yaw;
+      g.lostT = 0; g.stunT = 0; g.searchT = 0; g.stuckT = 0; g.cooldown = 0; g.yaw = ROUTES[g.idx].startYaw; g.scanBase = g.yaw; g.fromCamera = false; g.announced = false;
       g.mesh.group.position.set(g.x, g.y, g.z); g.mesh.group.rotation.set(0, g.yaw, 0); g.mesh.badge.visible = false;
     }
   }
@@ -234,11 +277,13 @@ export function createGuards({ world, scene }) {
           if (g.level !== n.level || g.stunT > 0 || g.state === 'chase') continue;
           if (Math.hypot(g.x - n.x, g.z - n.z) > n.radius) continue;
           if (n.kind === 'alarm') {
-            g.state = 'investigate'; g.investigate = { x: n.x + (g.idx % 2 ? 0.9 : -0.9), z: n.z + 0.4 }; g.invT = 0; g.waitT = 0; g.detect = Math.max(g.detect, 0.35); g.scanBase = g.yaw;
+            g.state = 'investigate'; g.investigate = { x: n.x + (g.idx % 2 ? 0.9 : -0.9), z: n.z + 0.4 }; g.invT = 0; g.waitT = 0; g.detect = Math.max(g.detect, 0.35); g.scanBase = g.yaw; g.fromCamera = false;
           } else if (g.state === 'patrol' || g.state === 'return' || g.state === 'search') {
-            g.state = 'investigate'; g.investigate = { x: n.x, z: n.z }; g.invT = 0; g.waitT = 0; g.detect = Math.max(g.detect, 0.25); g.scanBase = g.yaw;
+            g.state = 'investigate'; g.investigate = { x: n.x, z: n.z }; g.invT = 0; g.waitT = 0; g.detect = Math.max(g.detect, 0.25); g.scanBase = g.yaw; g.fromCamera = false;
           } else if (g.state === 'suspicious' || g.state === 'investigate') {
-            g.investigate = { x: n.x, z: n.z }; g.invT = 0;
+            g.investigate = { x: n.x, z: n.z }; g.invT = 0; g.fromCamera = false;
+          } else if (g.state === 'respond') {
+            g.state = 'investigate'; g.investigate = { x: n.x, z: n.z }; g.invT = 0; g.waitT = 0; g.stuckT = 0; g.fromCamera = false;
           }
         }
       }
@@ -270,35 +315,42 @@ export function createGuards({ world, scene }) {
       if (flags.frozen) { /* title screen: guards keep patrolling but do not react */ }
       const distToPlayer = Math.hypot(player.x - g.x, player.z - g.z);
       if (sees && !flags.frozen) {
-        let rate = 0.6 + (distToPlayer < 3.2 ? 0.85 : 0) + (flags.sprinting ? 0.3 : 0) - (player.crouch ? 0.18 : 0);
+        const alertState = g.state === 'suspicious' || g.state === 'investigate' || g.state === 'search' || g.state === 'respond';
+        let rate = 0.36 + (distToPlayer < 3.4 ? 0.3 : 0) + (distToPlayer < VISION.close ? 0.55 : 0) + (flags.sprinting ? 0.24 : 0) - (player.crouch ? 0.12 : 0);
         if (world.isDarkAt(player.x, player.z, player.level)) rate *= 0.62;
-        if (g.state === 'suspicious' || g.state === 'investigate' || g.state === 'search') rate *= 1.25;
-        g.detect = Math.min(1, g.detect + Math.max(0.2, rate) * dt);
+        if (alertState) rate *= 1.25;
+        g.detect = Math.min(1, g.detect + Math.max(0.16, rate) * dt);
         g.lastSeen = { x: player.x, z: player.z };
         if (g.state === 'patrol' || g.state === 'return') {
-          if (g.detect > 0.3) {
+          if (g.detect > 0.25) {
             g.state = 'suspicious'; g.waitT = 0; g.lostT = 0;
             if (noticeCooldown <= 0) { sfx('guardNotice', { pan: clamp((g.x - player.x) / 14, -1, 1), vol: 0.9 }); noticeCooldown = 0.7; }
           }
+        } else if ((g.state === 'respond' || g.state === 'investigate' || g.state === 'search') && g.detect > 0.5) {
+          g.state = 'suspicious'; g.waitT = 0; g.lostT = 0; g.fromCamera = false;
+          if (noticeCooldown <= 0) { sfx('guardNotice', { pan: clamp((g.x - player.x) / 14, -1, 1), vol: 0.9 }); noticeCooldown = 0.7; }
         }
         if (g.detect >= 1 && g.state !== 'chase') {
-          g.state = 'chase'; g.lostT = 0; g.stuckT = 0; g.waitT = 0;
+          g.state = 'chase'; g.lostT = 0; g.stuckT = 0; g.waitT = 0; g.fromCamera = false;
           sfx('guardAlert', { pan: clamp((g.x - player.x) / 12, -1, 1) });
-          alertBackup(g, player.x, player.z, t);
+          alertBackup(g, player.x, player.z);
+          if (flags.onChase) flags.onChase(g);
+          if (flags.radio) flags.radio(`${g.name}: "Stop! Mall security!"`);
         }
       } else {
         if (g.state === 'chase') {
           g.detect = Math.max(0, g.detect - dt * 0.12);
           g.lostT += dt;
           if (g.lostT > 6.5 || !g.lastSeen) {
-            g.state = 'search'; g.searchT = 3.2; g.scanBase = g.yaw; g.waitT = 0;
+            g.state = 'search'; g.searchT = 3.2; g.scanBase = g.yaw; g.waitT = 0; g.fromCamera = false;
             if (g.lastSeen) g.investigate = { ...g.lastSeen };
+            if (flags.radio) flags.radio(`${g.name}: "I lost them. Fan out and search."`);
           }
         } else if (g.state === 'suspicious') {
           g.detect = Math.max(0, g.detect - dt * 0.34);
           if (g.detect <= 0) { g.state = 'return'; g.waitT = 0; }
-        } else if (g.state === 'investigate' || g.state === 'search') {
-          g.detect = Math.max(0, g.detect - dt * 0.2);
+        } else if (g.state === 'investigate' || g.state === 'search' || g.state === 'respond') {
+          g.detect = Math.max(0, g.detect - dt * 0.22);
         } else if (g.state === 'patrol' || g.state === 'return') {
           g.detect = Math.max(0, g.detect - dt * 0.4);
         }
@@ -341,6 +393,23 @@ export function createGuards({ world, scene }) {
           if (sees && distToPlayer < 0.98 && !player.hidden && player.level === g.level && flags.onCaught) flags.onCaught(g);
           break;
         }
+        case 'respond': {
+          // Radio call: acknowledge (short wait), jog to the reported spot, then look around.
+          const p = g.investigate;
+          if (!p) { g.state = 'return'; g.waitT = 0; g.fromCamera = false; break; }
+          if (g.waitT > 0) {
+            g.waitT -= dt;
+            faceYaw = Math.atan2(p.x - g.x, p.z - g.z) + Math.sin(t * 7 + g.idx) * 0.08;
+            break;
+          }
+          const d = Math.hypot(p.x - g.x, p.z - g.z);
+          if (d > 0.62) { target = p; speed = SPEED.respond; }
+          else {
+            g.state = 'search'; g.searchT = 4.2; g.scanBase = g.yaw; g.waitT = 0; g.invT = 0;
+            if (flags.radio && !g.announced) { g.announced = true; flags.radio(`${g.name}: "Nothing here. Keep your eyes open."`); }
+          }
+          break;
+        }
         case 'investigate': {
           const p = g.investigate;
           if (!p) { g.state = 'return'; break; }
@@ -357,7 +426,7 @@ export function createGuards({ world, scene }) {
           g.searchT -= dt;
           faceYaw = g.scanBase + Math.sin(t * 1.6 + g.idx * 1.7) * 1.05;
           if (g.searchT <= 0) {
-            g.investigate = null; g.state = 'return'; g.waitT = 0;
+            g.investigate = null; g.state = 'return'; g.waitT = 0; g.fromCamera = false;
           }
           break;
         }
@@ -390,7 +459,7 @@ export function createGuards({ world, scene }) {
         }
       }
       if (faceYaw !== null) {
-        const turn = (g.state === 'chase' ? 7.5 : 3.6) * dt;
+        const turn = (g.state === 'chase' ? 7.5 : g.state === 'respond' ? 5.4 : 3.6) * dt;
         const diff = angDiff(faceYaw, g.yaw);
         g.yaw += clamp(diff, -turn, turn);
         if (g.state === 'chase' && Math.abs(diff) > 1.2) speed *= 0.35;
@@ -401,6 +470,18 @@ export function createGuards({ world, scene }) {
         if (moved < 0.012 && speed > 0.5) {
           g.stuckT += dt;
           if (g.stuckT > 1.5) { g.state = 'search'; g.searchT = 2.8; g.scanBase = g.yaw; g.waitT = 0; g.investigate = g.lastSeen ? { ...g.lastSeen } : null; }
+        } else g.stuckT = Math.max(0, g.stuckT - dt * 0.5);
+      }
+      // stuck while responding (blocked door, shelf in the way): stop there and search from this spot
+      if (g.state === 'respond' && g.waitT <= 0) {
+        const moved = Math.hypot(g.x - prevX, g.z - prevZ);
+        if (moved < 0.012 && speed > 0.5) {
+          g.stuckT += dt;
+          if (g.stuckT > 1.25) {
+            const p = g.investigate;
+            g.scanBase = p ? Math.atan2(p.x - g.x, p.z - g.z) : g.yaw;
+            g.state = 'search'; g.searchT = 3.4; g.waitT = 0; g.investigate = null; g.stuckT = 0; g.fromCamera = false;
+          }
         } else g.stuckT = Math.max(0, g.stuckT - dt * 0.5);
       }
 
@@ -417,7 +498,7 @@ export function createGuards({ world, scene }) {
         if (g.detect > summary.maxDetect) { summary.maxDetect = g.detect; summary.chaser = g; }
         if (!flags.frozen) summary.anyChase = true;
       }
-      if (g.state === 'suspicious' || g.state === 'investigate' || g.state === 'search' || (sees && g.detect > 0.12)) {
+      if (g.state === 'suspicious' || g.state === 'investigate' || g.state === 'search' || g.state === 'respond' || (sees && g.detect > 0.12)) {
         if (g.detect > summary.maxDetect && g.state !== 'chase') summary.maxDetect = g.detect;
         if (!flags.frozen) summary.anySuspicious = true;
       }
@@ -429,5 +510,5 @@ export function createGuards({ world, scene }) {
     return summary;
   }
 
-  return { list, emitNoise, update, reset, tryStun, summary, ROUTES };
+  return { list, emitNoise, update, reset, tryStun, dispatch, dispatchUpdate, summary, ROUTES };
 }

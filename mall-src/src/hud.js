@@ -79,6 +79,7 @@ export function createHud(world) {
     body: document.body,
     objective: $('objective-text'), dist: $('objective-dist'), pips: [...document.querySelectorAll('#loot-pips .pip')],
     timer: $('timer-val'), alertChip: $('alert-chip'), alertText: $('alert-text'),
+    cashVal: $('cash-val'), cashCount: $('cash-count'), wanted: $('wanted-chip'), wantedStars: [...document.querySelectorAll('#wanted-stars i')],
     reticle: $('reticle'), ring: $('detect-ring'), arc: $('detect-arc'),
     prompt: $('prompt'), promptKey: $('prompt-key'), promptText: $('prompt-text'),
     banner: $('area-banner'), bannerK: $('area-kicker'), bannerN: $('area-name'),
@@ -93,6 +94,7 @@ export function createHud(world) {
   const ctx2d = el.minimap.getContext('2d');
   const maps = { 0: drawBaseMap(0), 1: drawBaseMap(1) };
   let toastTimer = 0, bannerTimer = 0, lastPrompt = '', lastAlert = '', lastObjective = '', lastDist = '', lastTime = '', lastAmmo = -1, lastMapLevel = -1;
+  let lastCash = '', lastLootCount = '', lastWanted = -1, lastWantedPulse = false;
   const cache = {};
 
   function openOverlay(which, on) { el[which].classList.toggle('open', on); }
@@ -115,6 +117,21 @@ export function createHud(world) {
     if (str !== lastTime) { lastTime = str; el.timer.textContent = str; }
   }
   function setAmmo(n) { if (n !== lastAmmo) { lastAmmo = n; el.ammo.textContent = String(n); } }
+  function setCash(n, items, total) {
+    if (!el.cashVal) return;
+    const str = '$' + Math.max(0, Math.round(n)).toLocaleString('en-US');
+    if (str !== lastCash) { lastCash = str; el.cashVal.textContent = str; }
+    const cnt = `${items}/${total}`;
+    if (cnt !== lastLootCount) { lastLootCount = cnt; if (el.cashCount) el.cashCount.textContent = cnt; }
+  }
+  function setWanted(n, pulse) {
+    if (!el.wanted || !el.wantedStars.length) return;
+    if (n === lastWanted && pulse === lastWantedPulse) return;
+    lastWanted = n; lastWantedPulse = pulse;
+    el.wanted.classList.toggle('show', n > 0);
+    el.wanted.classList.toggle('pulse', !!pulse && n > 0);
+    el.wantedStars.forEach((s, i) => s.classList.toggle('on', i < n));
+  }
   function setAlert(kind, text) {
     const key = kind + '|' + text;
     if (key === lastAlert) return;
@@ -167,19 +184,23 @@ export function createHud(world) {
     if (which === 'title') { el.titleBest.textContent = best ? `Best getaway ${best}` : ''; el.titleBest.hidden = !best; }
     if (which === 'pause') el.pauseBest.textContent = best || '—';
   }
-  function showResult({ won, time, drops, caughtBy, reason, best }) {
+  function showResult({ won, time, drops, caughtBy, reason, best, cash = 0, items = 0, totalItems = 0 }) {
     setState('result');
     setPrompt(false, '', '');
     clearTimeout(toastTimer); el.toast.className = '';
     clearTimeout(bannerTimer); el.banner.classList.remove('show');
     // Reset the inner card only: the section keeps its overlay classes so it can open and close.
     if (el.resultCard) el.resultCard.className = 'modal-card result-card';
+    const t = Math.floor(time);
+    const timeStr = `${String(Math.floor(t / 60)).padStart(2, '0')}:${String(t % 60).padStart(2, '0')}`;
+    const moneyStr = '$' + Math.round(cash).toLocaleString('en-US');
+    const bare = totalItems > 0 && items >= totalItems * 0.85;
     if (won) {
       el.resultKicker.textContent = 'HEIST REPORT · CLEAN GETAWAY';
       el.resultKicker.className = 'kicker calm';
       el.resultTitle.textContent = 'Clean getaway.';
       el.resultTitle.className = 'calm';
-      el.resultCopy.innerHTML = best ? `All three Star Drops are out the door. <b>New best time!</b>` : `All three Star Drops are out the door. The van rolls out of P2 with the engine purring.`;
+      el.resultCopy.innerHTML = `All three Star Drops are out the door — and <b>${moneyStr}</b> in mall goods rides along.${bare ? ' You left the shelves almost bare.' : ''}${best ? ' <b>New best time!</b>' : ''}`;
     } else {
       el.resultKicker.textContent = 'HEIST REPORT · BUSTED';
       el.resultKicker.className = 'kicker busted';
@@ -187,16 +208,13 @@ export function createHud(world) {
       el.resultTitle.className = 'busted';
       el.resultCopy.textContent = reason || (caughtBy ? `${caughtBy} caught up with you. Next time use the dark, a locker or a thrown can.` : 'A guard caught up with you. Next time use the dark, a locker or a thrown can.');
     }
-    const t = Math.floor(time);
-    const timeStr = `${String(Math.floor(t / 60)).padStart(2, '0')}:${String(t % 60).padStart(2, '0')}`;
-    el.resultStats.innerHTML = won
-      ? `<span><b>${timeStr}</b>time</span><span><b>${drops}/3</b>star drops</span><span><b>${best ? timeStr : '—'}</b>best</span>`
-      : `<span><b>${timeStr}</b>time</span><span><b>${drops}/3</b>star drops</span>`;
+    const stats = `<span><b>${timeStr}</b>time</span><span><b>${drops}/3</b>star drops</span><span><b>${moneyStr}</b>haul</span><span><b>${items}/${totalItems}</b>items stolen</span>`;
+    el.resultStats.innerHTML = won ? `${stats}${best ? '<span><b>NEW</b>best time</span>' : ''}` : stats;
     el.result.className = 'overlay modal-overlay open';
     setTimeout(() => { const b = $('btn-retry'); if (b) b.focus({ preventScroll: true }); }, 60);
   }
 
-  const COL = { patrol: '#9aa7bd', suspicious: '#ffb347', investigate: '#ffb347', chase: '#ff5470', stunned: '#6fe6ff', search: '#8feaff' };
+  const COL = { patrol: '#9aa7bd', suspicious: '#ffb347', investigate: '#ffb347', respond: '#ffb347', chase: '#ff5470', stunned: '#6fe6ff', search: '#8feaff' };
 
   function drawMinimap(player, guards, cams, drops, target) {
     const lvl = player.level;
@@ -217,6 +235,12 @@ export function createHud(world) {
       c.beginPath(); c.arc(cx, cy, 4, 0, Math.PI * 2);
       c.fillStyle = !cam.online ? '#59647a' : cam.alert ? '#ff5470' : '#6fe6ff'; c.fill();
       c.strokeStyle = 'rgba(6,10,18,0.9)'; c.lineWidth = 1.5; c.stroke();
+    }
+    // steal spots still full of goods on this floor
+    for (const s of world.lootSpots) {
+      if (s.looted || s.level !== lvl) continue;
+      c.fillStyle = 'rgba(242, 200, 121, 0.6)';
+      c.fillRect(X(s.vx) - 1.6, Y(s.vz) - 1.6, 3.2, 3.2);
     }
     // drops
     for (const d of drops) {
@@ -260,7 +284,7 @@ export function createHud(world) {
   }
 
   return {
-    el, setState, openTitle, openPause, closePause, openOverlay, setObjective, setTimer, setAmmo, setAlert, setPrompt, setRing,
+    el, setState, openTitle, openPause, closePause, openOverlay, setObjective, setTimer, setAmmo, setCash, setWanted, setAlert, setPrompt, setRing,
     toast, banner, zoneBanner, veil, flash, setBest, showResult, drawMinimap, cache,
   };
 }

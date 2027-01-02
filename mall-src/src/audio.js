@@ -190,6 +190,22 @@ export class AudioEngine {
         this.tone({ f: 740, type: 'triangle', dur: 0.1, vol: 0.12 * vol, pan });
         this.tone({ f: 1110, type: 'triangle', dur: 0.14, vol: 0.1 * vol, delay: 0.06, pan });
         break;
+      case 'loot':
+        this.noise({ dur: 0.1, vol: 0.11 * vol, type: 'bandpass', freq: 1500, freq2: 2600, q: 1.1, pan, attack: 0.01 });
+        this.noise({ dur: 0.16, vol: 0.07 * vol, type: 'lowpass', freq: 420, pan, delay: 0.03 });
+        [1174.66, 1567.98].forEach((f, i) => this.tone({ f, type: 'triangle', dur: 0.12, vol: 0.08 * vol, delay: i * 0.055, pan }));
+        break;
+      case 'cash':
+        this.tone({ f: 90, f2: 60, type: 'square', dur: 0.07, vol: 0.09 * vol, pan });
+        this.tone({ f: 1318.5, type: 'triangle', dur: 0.22, vol: 0.1 * vol, delay: 0.07, pan });
+        this.tone({ f: 1760, type: 'sine', dur: 0.34, vol: 0.09 * vol, delay: 0.14, pan });
+        this.noise({ dur: 0.22, vol: 0.05 * vol, type: 'highpass', freq: 5200, delay: 0.1, pan });
+        break;
+      case 'radio':
+        this.noise({ dur: 0.07, vol: 0.06 * vol, type: 'bandpass', freq: 1900, q: 3, pan });
+        this.tone({ f: 1480, type: 'square', dur: 0.045, vol: 0.035 * vol, pan });
+        this.tone({ f: 1180, type: 'square', dur: 0.05, vol: 0.03 * vol, delay: 0.06, pan });
+        break;
       case 'gem':
         [783.99, 987.77, 1174.66, 1567.98, 1975.5].forEach((f, i) => {
           this.tone({ f, type: 'sine', dur: 0.75, vol: 0.12 * vol, delay: i * 0.065, pan });

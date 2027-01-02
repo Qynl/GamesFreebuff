@@ -4,7 +4,7 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, user-scalable=no" />
     <meta name="theme-color" content="#060912" />
-    <meta name="description" content="AFTER HOURS is a first-person 3D stealth heist inside Northgate Mall after closing time. Explore six shops, dodge night guards and CCTV, use lights, shutters, vents, lockers and the fire alarm, steal three Star Drops and escape through P2 Parking." />
+    <meta name="description" content="AFTER HOURS is a first-person 3D stealth heist inside Northgate Mall after closing time. Steal everything on the shelves and tills across the whole mall, grab three Star Drops, dodge night guards and CCTV that radio your last seen spot, and escape through P2 Parking." />
     <title>AFTER HOURS — Mall heist after closing time</title>
     <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23060912'/%3E%3Cpath d='M32 10l7 13 14 2-10 10 2.5 14L32 42.5 18.5 49 21 35 11 25l14-2z' fill='%23f2c879'/%3E%3C/svg%3E" />
   </head>
@@ -33,7 +33,7 @@
           <a class="backlink" href="../">← QYNL GAMES</a>
           <span class="kicker">NORTHGATE MALL · 00:42 · DOORS SEALED</span>
           <h1 id="game-title">After <em>Hours</em></h1>
-          <p class="tagline">The mall is closed. The guards are not. Slip through six shops, lift three <b>Star Drops</b> and vanish through the parking garage — without being seen.</p>
+          <p class="tagline">The mall is closed. The guards are not. Strip every shelf, lift three <b>Star Drops</b> and vanish through the parking garage — without being seen.</p>
           <div class="cta-row">
             <button id="btn-start" type="button" class="btn primary">Enter the mall <span aria-hidden="true">→</span></button>
             <button id="btn-howto-title" type="button" class="btn ghost">How to play</button>
@@ -47,7 +47,7 @@
         <div class="title-facts" aria-hidden="true">
           <div><b>05</b><span>NIGHT GUARDS</span></div>
           <div><b>06</b><span>CCTV CAMERAS</span></div>
-          <div><b>06</b><span>SHOPS TO EXPLORE</span></div>
+          <div><b>37</b><span>SPOTS TO CLEAN OUT</span></div>
         </div>
       </section>
 
@@ -63,10 +63,15 @@
               <span id="objective-dist"></span>
             </div>
           </div>
+          <div id="wanted-chip" class="wanted-chip" aria-label="Wanted level">
+            <span class="w-k">WANTED</span>
+            <div class="wanted-stars" id="wanted-stars"><i>★</i><i>★</i><i>★</i><i>★</i><i>★</i></div>
+          </div>
         </div>
 
         <div class="hud-tr">
           <div class="chip timer-chip"><span>TIME</span><b id="timer-val">00:00</b></div>
+          <div id="cash-chip" class="chip cash-chip"><span>HAUL</span><b id="cash-val">$0</b><em id="cash-count">0/0</em></div>
           <div id="alert-chip" class="chip alert-chip undetected"><i></i><span id="alert-text">UNDETECTED</span></div>
           <button id="btn-pause" class="icon-btn" type="button" aria-label="Pause game" title="Pause (Esc)">❚❚</button>
           <button id="btn-mute" class="icon-btn" type="button" aria-label="Mute sound" title="Sound (M)">♪</button>
@@ -118,10 +123,10 @@
           <span class="kicker">HEIST BRIEFING</span>
           <h2 id="howto-title">How to get away</h2>
           <div class="howto-grid">
-            <div><b>01 · The loot</b><p>Take three Star Drops: <em>Aurora handheld</em> at VOLT, the <em>Golden Robot</em> at PLAYHOUSE and <em>Reel Seven</em> in the Lumière projection booth. The gold beacon and floor plan always point to the next one.</p></div>
-            <div><b>02 · The guards</b><p>Five night guards patrol and six cameras sweep. Amber means someone is checking. Red means run. Stay out of flashlight fans, crouch to shrink your outline, and switch off shop lights to make it darker.</p></div>
+            <div><b>01 · The loot</b><p>Take three Star Drops: <em>Aurora handheld</em> at VOLT, the <em>Golden Robot</em> at PLAYHOUSE and <em>Reel Seven</em> in the Lumière projection booth. Then steal everything else: <em>37 shelves, racks, tills, displays and counters</em> across the whole mall pay cash. The gold beacon points to the next Star Drop; small gold squares on the floor plan mark what is left to steal.</p></div>
+            <div><b>02 · The guards</b><p>Five night guards patrol and six cameras sweep. If a camera flags you, the guards run to <em>where it saw you</em> — not where you are now. Move, break line of sight and let them search the wrong spot. Amber means someone is checking. Red means run. Wanted stars fade when you stay out of sight.</p></div>
             <div><b>03 · The tricks</b><p>Use shutters, hinged doors, vending machines, the fire alarm, lockers and vents. Pick up cans and balls, then throw them to make noise or stun a guard. Glass shatters loudly, so plan for it.</p></div>
-            <div><b>04 · The way out</b><p>With all three drops, reach the getaway van in P2 Parking at the back-right of the mall. Ride the escalators to the Sky Deck for the cinema and the CCTV room. The elevator in P2 links both floors.</p></div>
+            <div><b>04 · The way out</b><p>With all three drops, reach the getaway van in P2 Parking at the back-right of the mall. Ride the escalators to the Sky Deck for the cinema and the CCTV room — the film projector and the CCTV recorder are worth a lot. The elevator in P2 links both floors.</p></div>
           </div>
           <div class="howto-controls">
             <div>

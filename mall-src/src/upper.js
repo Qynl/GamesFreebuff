@@ -107,10 +107,11 @@ function buildSecurity(ctx) {
   // keyboard + console
   rbox(0.17, 0.04, 0.46, 0.02, MAT.black, -24.34, B + 0.84, 15.86, { cast: false });
   box(0.13, 0.02, 0.38, glowMat('security', '#5fe9ff', 1.4), -24.34, B + 0.865, 15.86, { cast: false });
-  rbox(0.24, 0.055, 0.36, 0.02, MAT.steelDark, -24.5, B + 0.85, 16.76, { cast: true });
+  const dvr = rbox(0.24, 0.055, 0.36, 0.02, MAT.steelDark, -24.5, B + 0.85, 16.76, { cast: true });
   const consoleLed = new THREE.MeshBasicMaterial({ color: new THREE.Color('#5cffb0'), toneMapped: true });
   box(0.02, 0.03, 0.27, consoleLed, -24.37, B + 0.885, 16.76, { cast: false });
   ctx.consoleLedMats = [consoleLed];
+  ctx.addLootSpot({ id: 'securityDvr', zone: 'security', level: 1, verb: 'Take', label: 'the CCTV recorder', x: -24.05, z: 15.25, r: 1.45, generous: false, value: 950, count: 1, hide: [dvr], effect: 'dvr', noiseR: 1.6 });
   for (let i = 0; i < 3; i++) box(0.035, 0.03, 0.035, ctx.basicMat(i === 0 ? '#ff4d5e' : i === 1 ? '#ffd166' : '#57e6ff', 1.5), -24.46, B + 0.895, 16.68 + i * 0.07, { cast: false });
   // stool
   cyl(0.22, 0.24, 0.08, 18, std('#27364d', { roughness: 0.7 }), -23.88, B + 0.52, 16.55, { cast: true });
@@ -199,12 +200,15 @@ function buildCinema(ctx) {
   box(0.5, 0.025, 0.5, glowMat('cinema', '#ffd27a', 2.2), 8.05, B + 0.99, 20.2, { cast: false });
   solid(7.74, 8.36, 19.89, 20.51, { level: 1, y0: B, y1: B + 1.0, sight: true, tag: 'boothPedestal' });
   ctx.addDrop({ id: 'dropCinema', name: 'Reel Seven', shop: 'LUMIÈRE', x: 8.05, z: 20.2, baseY: B + 1.76, interactY: B + 1.76, level: 1, pedestalTop: B + 1.0 });
-  // projector on its stand
-  box(0.24, 0.92, 0.24, MAT.darkMetal, 8.62, B + 0.46, 19.22, { cast: true });
-  rbox(0.46, 0.24, 0.52, 0.04, std('#1a2231', { roughness: 0.4, metalness: 0.6, env: 0.8 }), 8.62, B + 1.03, 19.22, { cast: true });
-  cyl(0.085, 0.1, 0.18, 14, MAT.black, 8.62, B + 1.05, 19.52, { rx: Math.PI / 2, cast: false });
-  cyl(0.065, 0.065, 0.02, 14, ctx.basicMat('#8fe6ff', 2.0), 8.62, B + 1.05, 19.62, { rx: Math.PI / 2, cast: false });
-  box(0.06, 0.03, 0.04, ctx.basicMat('#5cffb0', 2.0), 8.45, B + 1.14, 18.95, { cast: false });
+  // projector on its stand (the whole rig can be stolen)
+  const projG = new THREE.Group();
+  root.add(projG);
+  box(0.24, 0.92, 0.24, MAT.darkMetal, 8.62, B + 0.46, 19.22, { cast: true, parent: projG });
+  rbox(0.46, 0.24, 0.52, 0.04, std('#1a2231', { roughness: 0.4, metalness: 0.6, env: 0.8 }), 8.62, B + 1.03, 19.22, { cast: true, parent: projG });
+  cyl(0.085, 0.1, 0.18, 14, MAT.black, 8.62, B + 1.05, 19.52, { rx: Math.PI / 2, cast: false, parent: projG });
+  cyl(0.065, 0.065, 0.02, 14, ctx.basicMat('#8fe6ff', 2.0), 8.62, B + 1.05, 19.62, { rx: Math.PI / 2, cast: false, parent: projG });
+  box(0.06, 0.03, 0.04, ctx.basicMat('#5cffb0', 2.0), 8.45, B + 1.14, 18.95, { cast: false, parent: projG });
+  ctx.addLootSpot({ id: 'cinemaProjector', zone: 'cinema', level: 1, verb: 'Take', label: 'the film projector', x: 8.62, z: 19.22, r: 1.65, generous: true, value: 1400, count: 1, hide: [projG], noiseR: 2.4 });
   // projection sign over the doorway (faces west)
   addSign(null, plainTextTexture({ text: 'PROJECTION', w: 512, h: 100, size: 52, color: '#ffe2ad', bg: 'rgba(10,8,12,0.86)', letterSpacing: 4 }), 1.1, 0.22, 6.6, B + 2.22, 19.7, -Math.PI / 2, { power: 1.05 });
 

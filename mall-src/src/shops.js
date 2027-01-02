@@ -34,6 +34,7 @@ function mannequin(ctx, x, z, dressColor, skin = '#efe4d2') {
   ring.rotation.x = Math.PI / 2;
   ring.position.set(0, 1.5, 0);
   g.add(ring);
+  return g;
 }
 
 function buildClothing(ctx) {
@@ -63,30 +64,34 @@ function buildClothing(ctx) {
   solid(-31.3, -27.55, -21.2, -20.86, { y0: 0, y1: 2.6, sight: true, tag: 'fitting' });
   box(0.5, 0.42, 0.42, std('#2a1622', { roughness: 0.8 }), -30.1, 0.21, -21.5, { cast: false });
 
-  // clothes racks
-  const clothes = [];
-  const addRackRow = (x1, x2, z) => {
+  // clothes racks (every rack is its own stealable display)
+  const clothMat = std('#ffffff', { roughness: 0.88, env: 0.15 });
+  const clothGeo = new THREE.BoxGeometry(1, 1, 1);
+  const rackMesh = (items) => (items.length ? ctx.instanced(clothGeo, clothMat, items) : null);
+  const addRackRow = (x1, x2, z, id, label, value) => {
     cyl(0.025, 0.025, 1.74, 8, MAT.brass, x1, 0.87, z, { cast: true });
     cyl(0.025, 0.025, 1.74, 8, MAT.brass, x2, 0.87, z, { cast: true });
     box(x2 - x1, 0.035, 0.035, MAT.brass, (x1 + x2) / 2, 1.72, z, { cast: true });
+    const items = [];
     for (let x = x1 + 0.24; x < x2 - 0.1; x += 0.36) {
-      clothes.push({ x, y: 1.2, z: z + (Math.random() - 0.5) * 0.06, sx: 0.33, sy: 0.86 + Math.random() * 0.16, sz: 0.46, color: CLOTH_COLORS[Math.floor(Math.random() * CLOTH_COLORS.length)] });
+      items.push({ x, y: 1.2, z: z + (Math.random() - 0.5) * 0.06, sx: 0.33, sy: 0.86 + Math.random() * 0.16, sz: 0.46, color: CLOTH_COLORS[Math.floor(Math.random() * CLOTH_COLORS.length)] });
     }
     solid(x1 - 0.08, x2 + 0.08, z - 0.34, z + 0.34, { y0: 0, y1: 1.82, sight: true, tag: 'rack' });
+    ctx.addLootSpot({ id, zone, verb: 'Strip', label, x: (x1 + x2) / 2, z, r: 2.75, value, count: items.length, hide: [rackMesh(items)] });
   };
-  addRackRow(-31.15, -26.95, -19.65);
-  addRackRow(-31.15, -26.95, -17.75);
+  addRackRow(-31.15, -26.95, -19.65, 'rackOne', 'rack one', 680);
+  addRackRow(-31.15, -26.95, -17.75, 'rackTwo', 'rack two', 720);
   // rack along the east side
   const rz1 = -22.2, rz2 = -18.3, rx = -21.0;
   cyl(0.025, 0.025, 1.74, 8, MAT.brass, rx, 0.87, rz1, { cast: true });
   cyl(0.025, 0.025, 1.74, 8, MAT.brass, rx, 0.87, rz2, { cast: true });
   box(0.035, 0.035, rz2 - rz1, MAT.brass, rx, 1.72, (rz1 + rz2) / 2, { cast: true });
+  const eastItems = [];
   for (let z = rz1 + 0.24; z < rz2 - 0.1; z += 0.36) {
-    clothes.push({ x: rx + (Math.random() - 0.5) * 0.06, y: 1.2, z, sx: 0.46, sy: 0.86 + Math.random() * 0.16, sz: 0.33, color: CLOTH_COLORS[Math.floor(Math.random() * CLOTH_COLORS.length)] });
+    eastItems.push({ x: rx + (Math.random() - 0.5) * 0.06, y: 1.2, z, sx: 0.46, sy: 0.86 + Math.random() * 0.16, sz: 0.33, color: CLOTH_COLORS[Math.floor(Math.random() * CLOTH_COLORS.length)] });
   }
   solid(rx - 0.34, rx + 0.34, rz1 - 0.08, rz2 + 0.08, { y0: 0, y1: 1.82, sight: true, tag: 'rack' });
-  const clothMat = std('#ffffff', { roughness: 0.88, env: 0.15 });
-  ctx.instanced(new THREE.BoxGeometry(1, 1, 1), clothMat, clothes);
+  ctx.addLootSpot({ id: 'rackWindow', zone, verb: 'Strip', label: 'the window rack', x: rx, z: (rz1 + rz2) / 2, r: 2.75, value: 760, count: eastItems.length, hide: [rackMesh(eastItems)] });
 
   // lockers on the west wall (hiding spot)
   for (let i = 0; i < 3; i++) {
@@ -105,14 +110,17 @@ function buildClothing(ctx) {
   for (const sx of [-0.9, 0.9]) for (const sz of [-0.4, 0.4]) box(0.07, 0.78, 0.07, MAT.brass, -25.6 + sx, 0.4, -15.9 + sz, { cast: true });
   const knit = [];
   for (let i = 0; i < 5; i++) for (let j = 0; j < 2; j++) knit.push({ x: -26.35 + i * 0.38, y: 0.92 + j * 0.085, z: -16.12 + j * 0.36, sx: 0.3, sy: 0.075, sz: 0.3, color: CLOTH_COLORS[(i * 3 + j) % CLOTH_COLORS.length] });
-  ctx.instanced(new THREE.BoxGeometry(1, 1, 1), clothMat, knit);
+  const knitMesh = ctx.instanced(clothGeo, clothMat, knit);
   solid(-26.72, -24.48, -16.46, -15.34, { y0: 0, y1: 0.92, sight: true, tag: 'table' });
+  ctx.addLootSpot({ id: 'knitTable', zone, verb: 'Clear', label: 'the folded knitwear table', x: -25.6, z: -15.9, r: 2.15, generous: true, value: 390, count: knit.length, hide: [knitMesh] });
 
-  // mannequins in the windows
-  mannequin(ctx, -29.8, -13.35, '#c0465f');
-  mannequin(ctx, -26.5, -13.35, '#d8b37c');
-  mannequin(ctx, -21.35, -13.35, '#2e6f6a');
-  for (const [mx, mz] of [[-29.8, -13.35], [-26.5, -13.35], [-21.35, -13.35]]) solid(mx - 0.3, mx + 0.3, mz - 0.3, mz + 0.3, { y0: 0, y1: 1.9, sight: false, tag: 'mannequin' });
+  // mannequins in the windows (their outfits can be stolen)
+  [['#c0465f', 'the burgundy window outfit'], ['#d8b37c', 'the gold slip dress'], ['#2e6f6a', 'the teal evening dress']].forEach(([col, label], i) => {
+    const mx = [-29.8, -26.5, -21.35][i], mz = -13.35;
+    const g = mannequin(ctx, mx, mz, col);
+    const mc = solid(mx - 0.3, mx + 0.3, mz - 0.3, mz + 0.3, { y0: 0, y1: 1.9, sight: false, tag: 'mannequin' });
+    ctx.addLootSpot({ id: 'mannequin' + i, zone, verb: 'Strip', label, x: mx, z: mz, ix: mx, iz: mz + 0.9, r: 1.75, generous: true, value: 450, count: 1, hide: [g], colliders: [mc] });
+  });
   // window display pods
   for (const dx of [-28.15, -20.2]) rbox(3.0, 0.16, 1.2, 0.04, MAT.brassDark, dx, 0.08, -13.4, { cast: true });
 
@@ -157,48 +165,68 @@ function buildVolt(ctx) {
     { x: -10.6, y: 3.0, w: 2.1, h: 1.12, kind: 'voltC' },
     { x: -10.6, y: 1.65, w: 2.1, h: 1.12, kind: 'voltA' },
   ];
+  const tvStacks = [new THREE.Group(), new THREE.Group(), new THREE.Group()];
+  tvStacks.forEach((g) => root.add(g));
+  const tvStackFor = (x) => (x < -15.5 ? tvStacks[0] : x > -12.5 ? tvStacks[2] : tvStacks[1]);
   screenDefs.forEach((sd, i) => {
     box(sd.w + 0.14, sd.h + 0.14, 0.08, MAT.black, sd.x, sd.y, -23.34, { cast: false });
     const live = liveScreen(sd.kind);
     const onC = new THREE.Color(1.45, 1.45, 1.45), offC = new THREE.Color(0.045, 0.045, 0.05);
     const mat = new THREE.MeshBasicMaterial({ map: live.texture, color: onC.clone(), toneMapped: true });
-    plane(sd.w, sd.h, mat, sd.x, sd.y, -23.295, { renderOrder: 1 });
+    plane(sd.w, sd.h, mat, sd.x, sd.y, -23.295, { renderOrder: 1, parent: tvStackFor(sd.x) });
     zones.volt.mats.push({ mat, on: onC, off: offC });
     ctx.screens.push({ draw: live.draw, acc: i * 0.07, kind: sd.kind });
   });
+  ctx.addLootSpot({ id: 'voltTvL', zone, verb: 'Unhook', label: 'the left TV stack', x: -17.4, z: -22.55, r: 2.35, generous: true, value: 560, count: 2, hide: [tvStacks[0]], noiseR: 2.6 });
+  ctx.addLootSpot({ id: 'voltTvC', zone, verb: 'Unhook', label: 'the 85-inch centre TV', x: -14.0, z: -22.55, r: 2.35, generous: true, value: 980, count: 1, hide: [tvStacks[1]], noiseR: 2.6 });
+  ctx.addLootSpot({ id: 'voltTvR', zone, verb: 'Unhook', label: 'the right TV stack', x: -10.6, z: -22.55, r: 2.35, generous: true, value: 560, count: 2, hide: [tvStacks[2]], noiseR: 2.6 });
   addSign(zone, signTexture({ text: 'VOLT', w: 512, h: 160, size: 126, family: 'ui', weight: 800, italic: true, color: '#5fe9ff', glowColor: '#19b8ff' }), 2.4, 0.75, -14.0, 4.18, -23.25, 0, { power: 1.4 });
 
-  // side shelves
-  const shelfBoxes = [];
+  // side shelves (each half is its own stealable display)
   const shelfColors = ['#5fe9ff', '#ff5fa2', '#ffd166', '#b388ff', '#7dffb6', '#f4f4f4'];
+  const shelfMat = std('#ffffff', { roughness: 0.45, metalness: 0.2 });
+  const shelfGeo = new THREE.BoxGeometry(1, 1, 1);
   for (const side of [-1, 1]) {
     const shelfX = side < 0 ? -19.5 : -8.5;
+    const inner = side < 0 ? 1 : -1;
+    const sideName = side < 0 ? 'west' : 'east';
     box(0.52, 0.14, 8.0, MAT.darkMetal, shelfX, 0.09, -17.6, { cast: true });
     box(0.5, 0.06, 8.0, MAT.steelDark, shelfX, 2.34, -17.6, { cast: true });
-    for (const sy of [0.62, 1.16, 1.7]) {
-      box(0.46, 0.04, 8.0, MAT.steelDark, shelfX, sy, -17.6, { cast: false });
-      for (let z = -21.3; z < -13.8; z += 0.44) {
-        shelfBoxes.push({ x: shelfX + (side < 0 ? 0.08 : -0.08), y: sy + 0.19, z, sx: 0.26, sy: 0.3, sz: 0.32, color: shelfColors[Math.floor(Math.random() * shelfColors.length)] });
-      }
-    }
-    box(0.03, 3.2, 8.0, std('#0e1626', { roughness: 0.6 }), shelfX + (side < 0 ? -0.27 : 0.27), 1.65, -17.6, { cast: false });
+    for (const sy of [0.62, 1.16, 1.7]) box(0.46, 0.04, 8.0, MAT.steelDark, shelfX, sy, -17.6, { cast: false });
+    box(0.03, 3.2, 8.0, std('#0e1626', { roughness: 0.6 }), shelfX - inner * 0.27, 1.65, -17.6, { cast: false });
     solid(shelfX - 0.3, shelfX + 0.3, -21.7, -13.5, { y0: 0, y1: 2.38, sight: true, tag: 'shelf' });
+    for (const [hi, zLo, zHi] of [[0, -21.32, -17.62], [1, -17.5, -13.8]]) {
+      const items = [];
+      for (const sy of [0.62, 1.16, 1.7]) {
+        for (let z = zLo; z < zHi; z += 0.44) {
+          items.push({ x: shelfX + inner * 0.08, y: sy + 0.19, z, sx: 0.26, sy: 0.3, sz: 0.32, color: shelfColors[Math.floor(Math.random() * shelfColors.length)] });
+        }
+      }
+      const mesh = ctx.instanced(shelfGeo, shelfMat, items);
+      ctx.addLootSpot({
+        id: `voltShelf${side < 0 ? 'W' : 'E'}${hi}`, zone, verb: 'Clear', label: `the ${sideName} shelf (${hi ? 'front' : 'back'} half)`,
+        x: shelfX + inner * 0.6, z: (zLo + zHi) / 2, r: 2.55, generous: true,
+        value: hi ? (side < 0 ? 360 : 460) : (side < 0 ? 420 : 540), count: items.length, hide: [mesh],
+      });
+    }
   }
-  ctx.instanced(new THREE.BoxGeometry(1, 1, 1), std('#ffffff', { roughness: 0.45, metalness: 0.2 }), shelfBoxes);
 
   // demo tables
-  const demoBoxes = [];
-  for (const tx of [-17.2, -10.8]) {
+  const demoMat = std('#ffffff', { roughness: 0.3, metalness: 0.5, env: 0.9 });
+  const demoGeo = new THREE.BoxGeometry(1, 1, 1);
+  [['the tablet display', -17.2, 560], ['the phone display', -10.8, 520]].forEach(([label, tx, value], ti) => {
     rbox(2.2, 0.1, 1.0, 0.04, std('#123049', { roughness: 0.25, metalness: 0.4, env: 0.8 }), tx, 0.88, -18.6, { cast: true });
     for (const sx of [-0.9, 0.9]) box(0.16, 0.82, 0.74, MAT.darkMetal, tx + sx, 0.42, -18.6, { cast: true });
     box(2.1, 0.035, 0.05, glowMat(zone, '#37dcff', 2.2), tx, 0.94, -18.11, { cast: false });
+    const items = [];
     for (let k = 0; k < 4; k++) {
-      demoBoxes.push({ x: tx - 0.78 + k * 0.52, y: 1.04, z: -18.72, sx: 0.34, sy: 0.035, sz: 0.5, color: k % 2 ? '#dfe9f5' : '#1b2333' });
-      demoBoxes.push({ x: tx - 0.78 + k * 0.52, y: 0.985, z: -18.72, sx: 0.28, sy: 0.05, sz: 0.4, color: '#0b1322' });
+      items.push({ x: tx - 0.78 + k * 0.52, y: 1.04, z: -18.72, sx: 0.34, sy: 0.035, sz: 0.5, color: k % 2 ? '#dfe9f5' : '#1b2333' });
+      items.push({ x: tx - 0.78 + k * 0.52, y: 0.985, z: -18.72, sx: 0.28, sy: 0.05, sz: 0.4, color: '#0b1322' });
     }
     solid(tx - 1.12, tx + 1.12, -19.12, -18.08, { y0: 0, y1: 0.95, sight: true, tag: 'demoTable' });
-  }
-  ctx.instanced(new THREE.BoxGeometry(1, 1, 1), std('#ffffff', { roughness: 0.3, metalness: 0.5, env: 0.9 }), demoBoxes);
+    const mesh = ctx.instanced(demoGeo, demoMat, items);
+    ctx.addLootSpot({ id: 'voltDemo' + ti, zone, verb: 'Grab', label, x: tx, z: -18.4, r: 2.0, generous: true, value, count: 4, hide: [mesh] });
+  });
 
   // pedestal for the first Star Drop
   rbox(0.82, 0.95, 0.82, 0.05, std('#111827', { roughness: 0.22, metalness: 0.55, env: 0.9 }), -14.0, 0.48, -21.3, { cast: true });
@@ -213,6 +241,7 @@ function buildVolt(ctx) {
   box(2.2, 0.035, 1.2, glowMat(zone, '#37dcff', 2.0), -10.5, 1.075, -12.8, { cast: false });
   rbox(0.42, 0.34, 0.12, 0.03, MAT.black, -9.9, 1.25, -12.5, { cast: true });
   solid(-11.86, -9.14, -13.56, -12.04, { y0: 0, y1: 1.1, sight: true, tag: 'counter' });
+  ctx.addLootSpot({ id: 'voltTill', zone, verb: 'Rob', label: 'the VOLT register', x: -10.5, z: -11.95, r: 1.35, generous: true, value: 480, count: 1, sound: 'cash' });
 
   // breakable glass display cabinet
   rbox(1.34, 0.56, 0.62, 0.04, std('#151c2b', { roughness: 0.35, metalness: 0.5, env: 0.7 }), -17.1, 0.28, -14.6, { cast: true });
@@ -249,8 +278,10 @@ function buildToys(ctx) {
   box(9.2, 0.07, 0.1, glowMat(zone, '#ffd166', 2.2), 14.0, 4.22, -22.2, { cast: false });
   box(9.2, 0.07, 0.1, glowMat(zone, '#ffd166', 2.2), 14.0, 4.22, -12.4, { cast: false });
 
-  // toy shelves (double-sided gondolas)
-  const buildGondola = (cx, z1, z2, seed) => {
+  // toy shelves (double-sided gondolas, each one is a stealable display)
+  const toyBoxGeo = new THREE.BoxGeometry(1, 1, 1), toyBallGeo = new THREE.SphereGeometry(0.155, 12, 9);
+  const toyBoxMat = std('#ffffff', { roughness: 0.62, env: 0.2 }), toyBallMat = std('#ffffff', { roughness: 0.85, env: 0.1 });
+  const buildGondola = (cx, z1, z2, seed, id, label, value) => {
     const r = rng(seed);
     const len = z2 - z1, zc = (z1 + z2) / 2;
     box(0.08, 2.08, len, MAT.cream, cx, 1.04, zc, { cast: true });
@@ -267,12 +298,14 @@ function buildToys(ctx) {
         }
       }
     }
-    ctx.instanced(new THREE.BoxGeometry(1, 1, 1), std('#ffffff', { roughness: 0.62, env: 0.2 }), boxes);
-    ctx.instanced(new THREE.SphereGeometry(0.155, 12, 9), std('#ffffff', { roughness: 0.85, env: 0.1 }), balls);
+    const hide = [];
+    if (boxes.length) hide.push(ctx.instanced(toyBoxGeo, toyBoxMat, boxes));
+    if (balls.length) hide.push(ctx.instanced(toyBallGeo, toyBallMat, balls));
     solid(cx - 0.44, cx + 0.44, z1 - 0.06, z2 + 0.06, { y0: 0, y1: 2.12, sight: true, tag: 'toyShelf' });
+    ctx.addLootSpot({ id, zone, verb: 'Sweep', label, x: cx, z: zc, r: 2.85, generous: true, value, count: boxes.length + balls.length, hide });
   };
-  buildGondola(9.75, -19.8, -15.4, 12);
-  buildGondola(17.38, -19.8, -15.4, 19);
+  buildGondola(9.75, -19.8, -15.4, 12, 'toyGondolaW', 'the west toy shelves', 580);
+  buildGondola(17.38, -19.8, -15.4, 19, 'toyGondolaE', 'the east toy shelves', 620);
 
   // back shelf, left of the prize corner
   box(4.8, 2.1, 0.48, MAT.cream, 13.6, 1.05, -23.08, { cast: true });
@@ -287,40 +320,47 @@ function buildToys(ctx) {
       else backBoxes.push({ x, y: sy + 0.2, z: -22.76, sx: 0.28, sy: 0.3, sz: 0.26, color: c });
     }
   }
-  ctx.instanced(new THREE.BoxGeometry(1, 1, 1), std('#ffffff', { roughness: 0.62, env: 0.2 }), backBoxes);
-  ctx.instanced(new THREE.SphereGeometry(0.155, 12, 9), std('#ffffff', { roughness: 0.85, env: 0.1 }), backBalls);
+  const backMeshB = ctx.instanced(toyBoxGeo, toyBoxMat, backBoxes);
+  const backMeshS = ctx.instanced(toyBallGeo, toyBallMat, backBalls);
+  ctx.addLootSpot({ id: 'toyBackShelf', zone, verb: 'Clear', label: 'the back shelves', x: 13.6, z: -22.45, r: 2.5, generous: true, value: 520, count: backBoxes.length + backBalls.length, hide: [backMeshB, backMeshS] });
 
-  // giant teddy bear in the back-left corner
+  // giant teddy bear in the back-left corner (a whole group, so the player can carry it off)
+  const bearG = new THREE.Group();
+  root.add(bearG);
   const bearMat = std('#8b5a36', { roughness: 0.95, env: 0.08 });
   const bellyMat = std('#d8b48b', { roughness: 0.95, env: 0.08 });
-  sphere(root, 0.72, bearMat, 10.2, 0.86, -21.55, { cast: true, sy: 1.12 });
-  sphere(root, 0.44, bellyMat, 10.2, 0.84, -20.92, { sx: 1, sy: 1.15, sz: 0.5, cast: false });
-  sphere(root, 0.5, bearMat, 10.2, 2.02, -21.5, { cast: true });
-  sphere(root, 0.17, bearMat, 9.85, 2.5, -21.42, { cast: true });
-  sphere(root, 0.17, bearMat, 10.55, 2.5, -21.42, { cast: true });
-  sphere(root, 0.22, bellyMat, 10.2, 1.9, -21.03, { sx: 1, sy: 0.85, sz: 0.65, cast: false });
-  sphere(root, 0.07, ctx.basicMat('#22140c', 0.8), 10.02, 2.12, -21.05, { receive: false });
-  sphere(root, 0.07, ctx.basicMat('#22140c', 0.8), 10.38, 2.12, -21.05, { receive: false });
-  sphere(root, 0.095, ctx.basicMat('#2a160d', 0.8), 10.2, 1.94, -20.84, { receive: false });
-  sphere(root, 0.32, bearMat, 9.45, 1.12, -21.0, { sx: 1, sy: 0.9, cast: true });
-  sphere(root, 0.32, bearMat, 10.95, 1.12, -21.0, { sx: 1, sy: 0.9, cast: true });
-  sphere(root, 0.36, bearMat, 9.62, 0.34, -20.55, { sx: 1.3, sy: 0.8, cast: true });
-  sphere(root, 0.36, bearMat, 10.78, 0.34, -20.55, { sx: 1.3, sy: 0.8, cast: true });
-  solid(9.2, 11.2, -22.6, -20.35, { y0: 0, y1: 2.6, sight: true, tag: 'bear' });
+  sphere(root, 0.72, bearMat, 10.2, 0.86, -21.55, { cast: true, sy: 1.12, parent: bearG });
+  sphere(root, 0.44, bellyMat, 10.2, 0.84, -20.92, { sx: 1, sy: 1.15, sz: 0.5, cast: false, parent: bearG });
+  sphere(root, 0.5, bearMat, 10.2, 2.02, -21.5, { cast: true, parent: bearG });
+  sphere(root, 0.17, bearMat, 9.85, 2.5, -21.42, { cast: true, parent: bearG });
+  sphere(root, 0.17, bearMat, 10.55, 2.5, -21.42, { cast: true, parent: bearG });
+  sphere(root, 0.22, bellyMat, 10.2, 1.9, -21.03, { sx: 1, sy: 0.85, sz: 0.65, cast: false, parent: bearG });
+  sphere(root, 0.07, ctx.basicMat('#22140c', 0.8), 10.02, 2.12, -21.05, { receive: false, parent: bearG });
+  sphere(root, 0.07, ctx.basicMat('#22140c', 0.8), 10.38, 2.12, -21.05, { receive: false, parent: bearG });
+  sphere(root, 0.095, ctx.basicMat('#2a160d', 0.8), 10.2, 1.94, -20.84, { receive: false, parent: bearG });
+  sphere(root, 0.32, bearMat, 9.45, 1.12, -21.0, { sx: 1, sy: 0.9, cast: true, parent: bearG });
+  sphere(root, 0.32, bearMat, 10.95, 1.12, -21.0, { sx: 1, sy: 0.9, cast: true, parent: bearG });
+  sphere(root, 0.36, bearMat, 9.62, 0.34, -20.55, { sx: 1.3, sy: 0.8, cast: true, parent: bearG });
+  sphere(root, 0.36, bearMat, 10.78, 0.34, -20.55, { sx: 1.3, sy: 0.8, cast: true, parent: bearG });
+  const bearCol = solid(9.2, 11.2, -22.6, -20.35, { y0: 0, y1: 2.6, sight: true, tag: 'bear' });
   // big bow
-  box(0.26, 0.2, 0.1, std('#e94b3c', { roughness: 0.7 }), 9.85, 1.55, -20.76, { rz: 0.3, cast: false });
-  box(0.26, 0.2, 0.1, std('#e94b3c', { roughness: 0.7 }), 10.55, 1.55, -20.76, { rz: -0.3, cast: false });
+  box(0.26, 0.2, 0.1, std('#e94b3c', { roughness: 0.7 }), 9.85, 1.55, -20.76, { rz: 0.3, cast: false, parent: bearG });
+  box(0.26, 0.2, 0.1, std('#e94b3c', { roughness: 0.7 }), 10.55, 1.55, -20.76, { rz: -0.3, cast: false, parent: bearG });
+  ctx.addLootSpot({ id: 'toyBear', zone, verb: 'Take', label: 'the giant teddy bear', x: 10.2, z: -20.0, r: 1.9, generous: true, value: 450, count: 1, hide: [bearG], colliders: [bearCol] });
 
   // toy train table
   rbox(2.2, 0.1, 1.26, 0.05, std('#2f8f7f', { roughness: 0.6 }), 12.95, 0.78, -19.3, { cast: true });
   for (const sx of [-0.95, 0.95]) for (const sz of [-0.48, 0.48]) box(0.08, 0.74, 0.08, MAT.woodLight, 12.95 + sx, 0.37, -19.3 + sz, { cast: true });
   solid(11.8, 14.1, -19.98, -18.62, { y0: 0, y1: 0.86, sight: true, tag: 'trainTable' });
-  // wooden track loop + little train
+  // wooden track loop + little train (the whole set can be lifted)
+  const trainG = new THREE.Group();
+  root.add(trainG);
   const trackMat = std('#d9b06a', { roughness: 0.6 });
-  for (const [tx, tz, sx, sz] of [[12.95, -19.75, 1.9, 0.07], [12.95, -18.85, 1.9, 0.07], [12.03, -19.3, 0.07, 0.9], [13.87, -19.3, 0.07, 0.9]]) box(sx, 0.035, sz, trackMat, tx, 0.845, tz, { cast: false });
-  box(0.34, 0.16, 0.2, std('#e94b3c', { roughness: 0.5 }), 12.5, 0.94, -19.75, { cast: false });
-  box(0.18, 0.12, 0.16, std('#f5b82e', { roughness: 0.5 }), 12.86, 0.93, -19.75, { cast: false });
-  for (const wx of [12.36, 12.62, 12.86, 13.0]) cyl(0.055, 0.055, 0.05, 10, MAT.black, wx, 0.9, -19.64, { rx: Math.PI / 2, cast: false });
+  for (const [tx, tz, sx, sz] of [[12.95, -19.75, 1.9, 0.07], [12.95, -18.85, 1.9, 0.07], [12.03, -19.3, 0.07, 0.9], [13.87, -19.3, 0.07, 0.9]]) box(sx, 0.035, sz, trackMat, tx, 0.845, tz, { cast: false, parent: trainG });
+  box(0.34, 0.16, 0.2, std('#e94b3c', { roughness: 0.5 }), 12.5, 0.94, -19.75, { cast: false, parent: trainG });
+  box(0.18, 0.12, 0.16, std('#f5b82e', { roughness: 0.5 }), 12.86, 0.93, -19.75, { cast: false, parent: trainG });
+  for (const wx of [12.36, 12.62, 12.86, 13.0]) cyl(0.055, 0.055, 0.05, 10, MAT.black, wx, 0.9, -19.64, { rx: Math.PI / 2, cast: false, parent: trainG });
+  ctx.addLootSpot({ id: 'toyTrain', zone, verb: 'Take', label: 'the model train set', x: 12.95, z: -18.35, r: 1.9, generous: true, value: 360, count: 1, hide: [trainG] });
   // loose giant blocks
   for (const [bx, by, bz, c, ry] of [[14.7, 0.24, -17.9, '#3d7bd9', 0.3], [15.15, 0.24, -17.7, '#f5b82e', 0.8], [14.9, 0.65, -17.82, '#e94b3c', 0.15]]) {
     box(0.46, 0.46, 0.46, std(c, { roughness: 0.55 }), bx, by, bz, { ry, cast: true });
@@ -344,6 +384,7 @@ function buildToys(ctx) {
   }
   ctx.instanced(new THREE.SphereGeometry(0.13, 10, 8), std('#ffffff', { roughness: 0.35, env: 0.4 }), balls);
   ctx.addPickup({ id: 'toyBall', type: 'ball', x: 16.47, y: 0.63, z: -13.05, level: 0, color: '#ffd23f' });
+  ctx.addLootSpot({ id: 'toyBallPit', zone, verb: 'Grab', label: 'balls from the ball pit', x: pitX, z: pitZ + 1.6, r: 1.7, generous: true, value: 15, count: 2, uses: 3, ammo: 2, noiseR: 1.5 });
 
   // breakable claw machine (left window bay)
   const clawX = 10.35, clawZ = -13.55;
@@ -409,11 +450,13 @@ function buildMarket(ctx) {
       produce.push({ x: bx + (rq() - 0.5) * 0.44, y: 0.95 + rq() * 0.13, z: bz + (rq() - 0.5) * 0.36, sx: 1, sy: 1, sz: 1, color: col });
     }
   }
-  ctx.instanced(new THREE.SphereGeometry(0.085, 10, 8), std('#ffffff', { roughness: 0.55, env: 0.25 }), produce);
+  const produceMesh = ctx.instanced(new THREE.SphereGeometry(0.085, 10, 8), std('#ffffff', { roughness: 0.55, env: 0.25 }), produce);
+  ctx.addLootSpot({ id: 'marketProduce', zone, verb: 'Bag', label: 'the fresh produce crates', x: 21.9, z: -12.05, r: 2.2, generous: true, value: 240, count: 16, hide: [produceMesh] });
   addSign(zone, signTexture({ text: 'FRESH PICKS', w: 512, h: 120, size: 66, family: 'ui', weight: 800, color: '#f6ffd8', glowColor: '#59c46a' }), 1.8, 0.42, px, 3.1, -14.35, 0, { power: 1.25 });
 
-  // aisle gondolas
-  const buildGondola = (cx, seed) => {
+  // aisle gondolas (each aisle is a stealable display)
+  const mBoxGeo = new THREE.BoxGeometry(1, 1, 1), mBoxMat = std('#ffffff', { roughness: 0.5, env: 0.25 });
+  const buildGondola = (cx, seed, id, label, value) => {
     const z1 = -22.2, z2 = -16.2, len = z2 - z1, zc = (z1 + z2) / 2;
     const r = rng(seed);
     box(0.08, 1.98, len, std('#e9ece6', { roughness: 0.6 }), cx, 0.99, zc, { cast: true });
@@ -429,14 +472,18 @@ function buildMarket(ctx) {
         }
       }
     }
-    ctx.instanced(new THREE.BoxGeometry(1, 1, 1), std('#ffffff', { roughness: 0.5, env: 0.25 }), boxes);
+    const mesh = ctx.instanced(mBoxGeo, mBoxMat, boxes);
     solid(cx - 0.45, cx + 0.45, z1 - 0.06, z2 + 0.06, { y0: 0, y1: 2.06, sight: true, tag: 'marketShelf' });
     // end-cap promo
     box(0.86, 0.58, 0.5, std('#2a8a5c', { roughness: 0.6 }), cx, 0.3, z2 + 0.32, { cast: true });
     for (let k = 0; k < 4; k++) box(0.16, 0.26, 0.16, std(MARKET_COLORS[(seed + k) % MARKET_COLORS.length], { roughness: 0.5 }), cx - 0.3 + k * 0.2, 0.72, z2 + 0.32, { cast: true });
     solid(cx - 0.47, cx + 0.47, z2 + 0.05, z2 + 0.6, { y0: 0, y1: 0.86, sight: false, tag: 'endcap' });
+    ctx.addLootSpot({ id, zone, verb: 'Empty', label, x: cx, z: zc, r: 3.35, generous: true, value, count: boxes.length, hide: [mesh] });
   };
-  buildGondola(21.6, 5); buildGondola(24.4, 11); buildGondola(27.2, 17); buildGondola(30.0, 23);
+  buildGondola(21.6, 5, 'marketAisle1', 'aisle one', 540);
+  buildGondola(24.4, 11, 'marketAisle2', 'aisle two', 580);
+  buildGondola(27.2, 17, 'marketAisle3', 'aisle three', 620);
+  buildGondola(30.0, 23, 'marketAisle4', 'aisle four', 560);
 
   // checkout counter
   rbox(2.6, 1.0, 1.0, 0.05, std('#e9ece6', { roughness: 0.55 }), 29.7, 0.5, -14.4, { cast: true });
@@ -446,6 +493,7 @@ function buildMarket(ctx) {
   box(0.3, 0.2, 0.025, glowMat(zone, '#7dffb6', 2.2), 30.25, 1.28, -14.47, { cast: false });
   solid(28.32, 31.08, -14.98, -13.82, { y0: 0, y1: 1.1, sight: true, tag: 'checkout' });
   ctx.addPickup({ id: 'marketCan', type: 'can', x: 29.1, y: 1.19, z: -14.2, level: 0, color: '#ff4d5e' });
+  ctx.addLootSpot({ id: 'marketTill', zone, verb: 'Rob', label: 'the FRESH checkout till', x: 29.7, z: -13.45, r: 1.6, generous: true, value: 520, count: 1, sound: 'cash' });
   addSign(zone, signTexture({ text: 'FRESH', w: 512, h: 150, size: 110, family: 'ui', weight: 800, color: '#7dffb6', glowColor: '#19d67a' }), 2.0, 0.6, 30.2, 3.2, -13.0, Math.PI, { power: 1.2 });
 
   // breakable bottle crate

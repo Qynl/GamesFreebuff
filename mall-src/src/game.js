@@ -51,6 +51,9 @@ export function startGame({ renderer, envMap, quality, audio }) {
   scene.add(camera);
   const world = buildMall({ scene, renderer, envMap, quality });
   const gs = createGuards({ world, scene });
+  world.setActors(gs.list);
+  const totalItems = world.lootSpots.reduce((n, s) => n + s.totalCount, 0);
+  const totalValue = world.lootSpots.reduce((n, s) => n + s.totalValue, 0);
   const hud = createHud(world);
   const elevator = world.elevator;
   const glowTex = glowTexture();
@@ -70,6 +73,8 @@ export function startGame({ renderer, envMap, quality, audio }) {
   /* ---------------- state ---------------- */
   let state = 'title';
   let runTime = 0, loot = 0, ammo = 0, curZone = null, consoleCool = 0, alarmT = 0, alarmBellT = 0, vendCount = 0;
+  let cash = 0, itemsLooted = 0, cashShown = 0;
+  let wanted = 0, wantedPulse = 0, wantedBumpCool = 0, calmT = 0;
   let best = null;
   try { const s = parseFloat(localStorage.getItem(BEST_KEY)); if (isFinite(s) && s > 0) best = s; } catch { /* private mode */ }
   const bestStr = () => (best ? `${Math.floor(best / 60)}:${String(Math.floor(best % 60)).padStart(2, '0')}` : null);
@@ -136,6 +141,9 @@ export function startGame({ renderer, envMap, quality, audio }) {
   function panFor(x, z) { return clamp((x - player.x) * 0.09, -1, 1); }
   function noise(x, z, level, radius, kind = 'impact') { gs.emitNoise(x, z, level, radius, kind); }
   function schedule(delay, fn) { timeline.push({ t: runTime + delay, fn }); }
+  function zoneNameAt(x, z, level) { const zid = world.zoneAt(x, z, level); return zid && world.zones[zid] ? world.zones[zid].label : 'the mall'; }
+  function radio(line, ms = 3200) { hud.toast(`RADIO · ${line}`, 'radio', ms); sfx('radio', { vol: 0.7 }); }
+  function raiseWanted(n) { const next = Math.min(5, Math.max(wanted, n)); if (next !== wanted) { wanted = next; wantedPulse = 1; } calmT = 0; }
 
   /* ---------------- particles ---------------- */
   const fxGeo = new THREE.TetrahedronGeometry(0.05, 0);
@@ -198,6 +206,12 @@ export function startGame({ renderer, envMap, quality, audio }) {
     for (const v of world.vending) {
       if (v.level !== lvl || (v.cool || 0) > 0) continue;
       add({ kind: 'vending', ref: v, x: v.front.x, z: v.front.z, r: 1.55, label: `Use ${VEND_NAME[v.id] || 'vending'} machine` });
+    }
+    for (const s of world.lootSpots) {
+      if (s.looted || s.level !== lvl) continue;
+      if (s.available && !s.available()) continue;
+      const left = s.usesLeft > 1 ? ` · ${s.usesLeft} left` : '';
+      add({ kind: 'loot', ref: s, x: s.x, z: s.z, r: s.r, generous: s.generous, label: `${s.verb} ${s.label} · $${s.value}${left}` });
     }
     for (const p of world.pickups) {
       if (p.taken || p.level !== lvl) continue;
@@ -276,6 +290,7 @@ export function startGame({ renderer, envMap, quality, audio }) {
         break;
       }
       case 'vending': useVending(c.ref); break;
+      case 'loot': lootSpot(c.ref); break;
       case 'pickup': takePickup(c.ref); break;
       case 'drop': collectDrop(c.ref); break;
       case 'hide': enterHide(c.ref); break;
@@ -308,6 +323,37 @@ export function startGame({ renderer, envMap, quality, audio }) {
     p.taken = true; p.group.visible = false; ammo++;
     sfx('pickup'); hud.setAmmo(ammo);
     hud.toast(p.type === 'ball' ? 'Rubber ball picked up. Press F to throw.' : 'Drink can picked up. Press F to throw.', '', 1700);
+  }
+  function lootSpot(s) {
+    if (!s || s.looted) return;
+    s.usesLeft -= 1;
+    const done = s.usesLeft <= 0;
+    cash += s.value; itemsLooted += s.count;
+    if (s.ammo) { ammo += s.ammo; hud.setAmmo(ammo); }
+    if (done) {
+      s.looted = true;
+      for (const h of s.hide) h.visible = false;
+      for (const c of s.colliders) c.enabled = null;
+    }
+    if (s.effect === 'dvr') dvrTaken();
+    sfx(s.sound, { pan: panFor(s.vx, s.vz), vol: 0.9 });
+    spawnFx(s.vx, s.level * B + 1.2, s.vz, '#ffe2a0', 6, 1.6, { life: 0.55, power: 1.8 });
+    noise(s.vx, s.vz, s.level, s.noiseR, 'loot');
+    const extra = s.ammo ? ` +${s.ammo} throwables` : '';
+    hud.toast(done ? `+$${s.value} · ${s.label.charAt(0).toUpperCase() + s.label.slice(1)} cleared.${extra}` : `+$${s.value}${extra}`, 'gold', done ? 2000 : 1400);
+    if (done && s.zone && world.zones[s.zone]) {
+      const zs = world.lootSpots.filter((q) => q.zone === s.zone);
+      if (zs.length > 1 && zs.every((q) => q.looted)) {
+        hud.toast(`${world.zones[s.zone].label} is picked clean.`, 'gold', 2600);
+        sfx('success', { vol: 0.8 });
+      }
+    }
+  }
+  function dvrTaken() {
+    for (const c of world.cams) { c.online = false; c.offlineT = 55; c.alert = false; c.detect = 0; c.alertTimer = 0; c.lkp = null; c.hitTimer = 1.2; }
+    sfx('spark'); sfx('cameraDown');
+    hud.flash('#6fe6ff', 0.12);
+    hud.toast('CCTV recorder taken. Every camera is dark for 55 seconds.', 'gold', 2800);
   }
   function collectDrop(d) {
     if (d.collected) return;
@@ -632,7 +678,10 @@ export function startGame({ renderer, envMap, quality, audio }) {
 
     // ---- world + guards + cameras ----
     world.update(dt, simT, player);
-    gs.update(dt, simT, player, { frozen: false, sprinting: player.sprinting, sfx, onCaught: (g) => caught(g) });
+    gs.update(dt, simT, player, {
+      frozen: false, sprinting: player.sprinting, sfx, radio, onCaught: (g) => caught(g),
+      onChase: () => { if (wantedBumpCool <= 0) { raiseWanted(Math.max(2, wanted + 1)); wantedBumpCool = 4; } calmT = 0; },
+    });
     world.updateFeeds(dt, player);
 
     camMaxDetect = 0; camAnyAlert = false;
@@ -664,25 +713,50 @@ export function startGame({ renderer, envMap, quality, audio }) {
         const rate = 0.72 + (player.crouch ? -0.12 : 0.1) + (player.sprinting ? 0.2 : 0);
         c.detect = Math.min(1, c.detect + Math.max(0.25, rate) * dt);
         if (c.detect > camMaxDetect) camMaxDetect = c.detect;
-        if (c.detect >= 0.8 && !c.alert) {
-          c.alert = true; c.alertTimer = 6; camAnyAlert = true;
-          sfx('cameraAlert', { pan: panFor(c.x, c.z) });
-          hud.toast('A camera has flagged you!', 'warn', 2200);
-          let bg = null, bd = 99;
-          for (const g of gs.list) {
-            if (g.stunT > 0 || g.state === 'chase' || g.level !== c.level) continue;
-            const dd = Math.hypot(g.x - c.x, g.z - c.z);
-            if (dd < bd) { bd = dd; bg = g; }
-          }
-          if (bg) {
-            bg.state = 'investigate'; bg.investigate = { x: c.x + Math.sin(c.yaw) * 4.5, z: c.z + Math.cos(c.yaw) * 4.5 };
-            bg.invT = 0; bg.waitT = 0; bg.detect = Math.max(bg.detect, 0.45);
+        if (c.alert) {
+          // The camera keeps its eye on you and radios the new spot to the responding guards.
+          if (!c.lkp) c.lkp = { x: player.x, z: player.z };
+          c.lkp.x = player.x; c.lkp.z = player.z;
+          c.reportT -= dt;
+          if (c.reportT <= 0) {
+            c.reportT = 2.4;
+            const extra = gs.dispatchUpdate(c.lkp.x, c.lkp.z, c.level, { delay: 0.5 });
+            if (extra.length) radio(`Camera ${c.index + 1} still has eyes on the suspect in ${zoneNameAt(c.lkp.x, c.lkp.z, c.level)}. ${extra.map((g) => g.name).join(' and ')} — move in.`);
           }
         }
-      } else c.detect = Math.max(0, c.detect - dt * 0.45);
+        if (c.detect >= 0.8 && !c.alert) {
+          // GTA-style dispatch: the camera reports where it sees you. Guards go THERE, not to your live position.
+          c.alert = true; c.alertTimer = 5.5; camAnyAlert = true; c.hitTimer = 0;
+          c.lkp = { x: player.x, z: player.z };
+          c.reportT = 2.4;
+          const zname = zoneNameAt(c.lkp.x, c.lkp.z, c.level);
+          sfx('cameraAlert', { pan: panFor(c.x, c.z) });
+          raiseWanted(Math.min(5, wanted + 1));
+          const sent = gs.dispatch(c.lkp.x, c.lkp.z, c.level, { count: wanted >= 2 ? 2 : 1, delay: 0.85 });
+          radio(`Camera ${c.index + 1} has movement in ${zname}.${sent.length ? ' ' + sent.map((g) => g.name).join(' and ') + ', check it out.' : ' No unit is free.'}`);
+        }
+      } else {
+        c.detect = Math.max(0, c.detect - dt * 0.45);
+        if (c.alert) c.reportT = Math.min(c.reportT, 0.9);
+      }
       if (c.alert) camAnyAlert = true;
       if (c.detect > camMaxDetect) camMaxDetect = c.detect;
     }
+
+    // wanted level (stars): active heat keeps it up; quiet time fades it one star at a time
+    wantedBumpCool = Math.max(0, wantedBumpCool - dt);
+    wantedPulse = Math.max(0, wantedPulse - dt * 2.2);
+    if (wanted > 0) {
+      const heat = camAnyAlert || gs.list.some((g) => g.state === 'chase' || g.state === 'suspicious' || g.state === 'respond' || g.state === 'search');
+      if (heat) calmT = 0;
+      else {
+        calmT += dt;
+        if (calmT > 8.5) {
+          calmT = 0; wanted = Math.max(0, wanted - 1); wantedPulse = 1;
+          if (wanted === 0) radio('Suspect lost. All units, resume patrols.');
+        }
+      }
+    } else calmT = 0;
 
     // console + alarm timers
     if (consoleCool > 0) {
@@ -720,6 +794,7 @@ export function startGame({ renderer, envMap, quality, audio }) {
     if (sum.anyChase) hud.setAlert('spotted', 'SPOTTED');
     else if (player.hidden) hud.setAlert('hidden', 'HIDDEN');
     else if (sum.anySuspicious || camAnyAlert) hud.setAlert('suspicious', 'SUSPICIOUS');
+    else if (wanted > 0) hud.setAlert('wanted', 'WANTED');
     else hud.setAlert('undetected', 'UNDETECTED');
     hud.setRing(player.hidden ? 0 : maxDetect, hot);
 
@@ -727,8 +802,11 @@ export function startGame({ renderer, envMap, quality, audio }) {
     const distM = Math.abs(target.x - player.x) + Math.abs(target.z - player.z);
     const realDist = Math.hypot(target.x - player.x, target.z - player.z);
     const distTxt = target.level === player.level ? `${Math.round(realDist * 1.08)} m` : `${Math.round(realDist * 1.08)} m · ${target.level === 1 ? 'SKY DECK' : 'GROUND FLOOR'}`;
-    hud.setObjective(loot >= 3 ? 'Reach the getaway van in P2 Parking' : `Steal the ${target.name} at ${target.shop}`, loot, distTxt);
+    hud.setObjective(loot >= 3 ? 'Reach the getaway van in P2 Parking — or keep looting' : `Steal the ${target.name} at ${target.shop}`, loot, distTxt);
     hud.setTimer(runTime); hud.setAmmo(ammo);
+    cashShown = Math.abs(cash - cashShown) < 0.8 ? cash : lerp(cashShown, cash, Math.min(1, dt * 9));
+    hud.setCash(cashShown, itemsLooted, totalItems);
+    hud.setWanted(wanted, wantedPulse > 0.05);
 
     // beacon
     const by = target.level * B + target.y;
@@ -767,7 +845,7 @@ export function startGame({ renderer, envMap, quality, audio }) {
     for (const p of fx) { scene.remove(p.m); p.mat.dispose(); }
     fx.length = 0;
     timeline.length = 0;
-    for (const c of world.cams) { c.offlineT = 0; c.alertTimer = 0; c.detect = 0; c.alert = false; c.online = true; c.hitTimer = 0; }
+    for (const c of world.cams) { c.offlineT = 0; c.alertTimer = 0; c.detect = 0; c.alert = false; c.online = true; c.hitTimer = 0; c.lkp = null; c.reportT = 0; }
     for (const v of world.vending) v.cool = 0;
     const al = world.alarm; al.active = false; al.cooldown = 0; alarmT = 0; alarmBellT = 0;
     consoleCool = 0; if (world.consoleLedMats[0]) world.consoleLedMats[0].color.set('#5cffb0');
@@ -775,8 +853,10 @@ export function startGame({ renderer, envMap, quality, audio }) {
     world.syncElevator(elevator);
     Object.assign(player, { x: 0.4, z: 4.4, y: 0, level: 0, yaw: 0, pitch: -0.02, crouch: false, sprinting: false, eyeY: EYE, bob: 0, bobPhase: 0, strideAcc: 0, hidden: null, riding: null, hiddenPrev: null, moving: false });
     esc = null; runTime = 0; loot = 0; ammo = 0; curZone = null; promptCand = null;
+    cash = 0; itemsLooted = 0; cashShown = 0; wanted = 0; wantedPulse = 0; wantedBumpCool = 0; calmT = 0;
     keys.clear(); joy.x = joy.y = 0; joy.id = null; mRun = false; dragLook = null;
     hud.veil(null); hud.setPrompt(false, '', ''); hud.setAmmo(0); hud.setRing(0, false);
+    hud.setCash(0, 0, totalItems); hud.setWanted(0, false);
   }
 
   function startRun() {
@@ -786,7 +866,8 @@ export function startGame({ renderer, envMap, quality, audio }) {
     wantLock = true; requestLock();
     try { audio.init().then(() => audio.play('click')); } catch { /* noop */ }
     // small hint after the first seconds
-    schedule(0.9, () => { if (state === 'playing') hud.toast(touchMode ? 'Left stick to move, drag to look. Tap USE to interact.' : 'WASD to move, mouse to look, E to interact. Stay out of the light.', '', 3200); });
+    schedule(0.9, () => { if (state === 'playing') hud.toast(touchMode ? 'Left stick to move, drag to look. Tap USE to steal and interact.' : 'WASD to move, mouse to look, E to steal and interact. Stay out of the light.', '', 3200); });
+    schedule(11, () => { if (state === 'playing' && wanted === 0) hud.toast('Cameras radio guards to your last seen spot. Break line of sight and let them search the wrong place.', '', 4200); });
   }
   function pauseGame() {
     if (state !== 'playing') return;
@@ -816,7 +897,7 @@ export function startGame({ renderer, envMap, quality, audio }) {
     if (!best || runTime < best) { best = runTime; newBest = true; try { localStorage.setItem(BEST_KEY, String(best)); } catch { /* noop */ } }
     sfx('win'); hud.flash('#fff2d0', 0.4);
     hud.setBest(bestStr(), 'title'); hud.setBest(bestStr(), 'pause');
-    hud.showResult({ won: true, time: runTime, drops: loot, best: newBest });
+    hud.showResult({ won: true, time: runTime, drops: loot, best: newBest, cash, items: itemsLooted, totalItems });
   }
   function caught(g) {
     if (state !== 'playing') return;
@@ -824,7 +905,8 @@ export function startGame({ renderer, envMap, quality, audio }) {
     if (document.pointerLockElement === canvas) { try { document.exitPointerLock(); } catch { /* noop */ } }
     sfx('caught'); hud.flash('#ff3b52', 0.35);
     hud.setPrompt(false, '', '');
-    hud.showResult({ won: false, time: runTime, drops: loot, caughtBy: g ? g.name : null, reason: g ? `${g.name} the night guard caught up with you in ${g.zoneName || 'the mall'}. Next time use the dark, a locker or a thrown can.` : null });
+    const haulTxt = cash > 0 ? ` You were carrying $${cash.toLocaleString('en-US')} of mall goods.` : '';
+    hud.showResult({ won: false, time: runTime, drops: loot, caughtBy: g ? g.name : null, cash, items: itemsLooted, totalItems, reason: g ? `${g.name} the night guard caught up with you in ${g.zoneName || 'the mall'}.${haulTxt} Next time break line of sight, use the dark or a locker.` : null });
   }
 
   /* ---------------- pointer lock + input ---------------- */
@@ -1017,6 +1099,7 @@ export function startGame({ renderer, envMap, quality, audio }) {
   /* debug / test API */
   const api = {
     get state() { return state; }, get time() { return runTime; }, get loot() { return loot; }, get ammo() { return ammo; },
+    get cash() { return cash; }, get items() { return itemsLooted; }, get wanted() { return wanted; }, totalItems, totalValue,
     player, guards: gs, world, hud, elevator, camera, scene, renderer, frameTimes, audio, prof, composer, bloomPass,
     get best() { return best; },
     startRun, pause: pauseGame, resume: resumeGame, backToTitle, interact, throwItem,
@@ -1026,6 +1109,8 @@ export function startGame({ renderer, envMap, quality, audio }) {
     },
     setYaw(yaw, pitch = 0) { player.yaw = yaw; player.pitch = pitch; },
     collectAll() { for (const d of world.drops) if (!d.collected) collectDrop(d); },
+    loot(id) { const s = world.lootSpots.find((q) => q.id === id); if (s) lootSpot(s); return s ? s.looted : false; },
+    stealAll() { for (const s of world.lootSpots) while (!s.looted) lootSpot(s); },
     collectNext() { const d = world.drops.find((q) => !q.collected); if (d) collectDrop(d); return d ? d.id : null; },
     setCrouch(v) { player.crouch = !!v; },
     advance(sec, step = 1 / 30) {
